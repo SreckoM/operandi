@@ -6771,6 +6771,22 @@ Built as an Operandi improvement (Jason, 2026-11-14), not a reference match.
     all match to 1e-4, axis for axis. Open: the legacy reader keeps Z as
     stored while phase 1 negates it; which is right for each format?
 
+- **LEG-Q08** (2026-12-13, ACS3 format 4.1 samples at 6805cdf). *Provisional*:
+  the observed 72-byte layer settings for Bolo and Dog and the IDSD, IDSS,
+  PSTL, RPBM, RSIF, RSIS, RSIT and RSXL tags do not affect the cage. The layer matrix must
+  still be identity. LXPR character presets carry inline setup action names
+  (CHNN/CHNL and CHNS); gradients without a name table are skipped.
+- **LEG-Q09** (2026-12-13, ACS3 Car and Bolo). *Provisional*: skip legacy
+  mesh instances, schematic and rig bookkeeping links, and Dynamic Parent
+  and Matrix Compose wiring. Keep the source geometry and static placement.
+- **LEG-Q10** (2026-12-13, ACS3 format 4.1 hierarchy). *Provisional*: keep a
+  mesh under its plain locator ancestry and read visibility as the corresponding
+  native eye state. Unsupported transform stacks still leave the group out.
+- **LEG-Q11** (2026-12-13, ACS3 character rig reconstruction). *Provisional*:
+  choose Quad/Rex/Car from the distinctive module kinds and Retarget Biped from
+  the preset tag. Fit the guides that match. Use the saved influence map names
+  and item links to rebuild supported skin and rigid attachments.
+
 ## Modo material presets (.lxp), BEHAVIOR-LXP-MATERIALS v1.1 (branch `lxp-materials`, 2026-11-15)
 
 Builder questions, all *provisional*:
@@ -11728,3 +11744,30 @@ Spec ac-axis-fields-2026-12-12 (AAX-01..18).
 
 - **ACS3-2D-01 (provisional).** With an eyelid's closed point out of the fitted lid's pitch plane, set Eye Open to 0. Operandi projects the closed point into that plane. The reference's out-of-plane response is open.
 - **ACS3-2D-02 (provisional).** With a muscle's endpoints coincident, or with reversed stretch limits, pose the rig. Operandi keeps the head's forward direction on coincidence, gives Maximum Stretch precedence, and retains a positive span for scale evaluation.
+
+### ACS3 sample poses and actions (lane 3d, 2026-12-13)
+
+- **ACSF-3D-01 (provisional).** Load ACS3's Bolo or Biped `Idle` pose onto our Biped. Channels for controllers ours lacks are skipped: chain Bend controllers (Neck, fingers), the arms' and legs' SpaceOffset and ElbowIK rotY, Base RootMotion (lane 3b), the Head space switcher, the Dog's ear third segment. Which of these should our rigs grow?
+- **ACSF-3D-02 (provisional).** ACS3 keys a loaded pose at the current time; ours does the same through the existing pose path, and an action's curves keep the file's key times in seconds.
+
+### ACSF-3B-Q01 Base root motion on imported rigs
+
+The original Base property detects the `rootMotion` piece. Import currently detects its bind locator by the preset's standard `Base_RootMotion` name. A source rig with a renamed bind locator needs a piece-identity check. The rebuilt controller uses the source piece's pyramid shape at an Operandi reference-size ratio.
+
+- **ACSF-3A-Q01 (provisional).** On a built Auto Rig, switch to Alternate.
+  Operandi uses its existing local part spellings with ACS3's Alternate
+  prefix and side tokens. Should internal or custom part names use any
+  additional tokens?
+- **ACSF-3A-Q02 (provisional).** Switch the palette on a rig with guides
+  and controllers. The viewport glyph uses one swatch per item. The root
+  guide uses the root swatch where available and other guides use the
+  primary guide swatch. Legacy rigs use the existing theme colours until a
+  scheme is chosen. Which guide roles should use secondary swatches?
+
+
+### ACS3 Rig Clay (lane 3c)
+
+- **ACSF-3C-Q01.** Starting with a built rig that has several visible controllers in one module, click its region. Which controller should it prefer for each preset and pose? Provisionally use the first visible controller in build order. A controller-specific region picks the named controller.
+- **ACSF-3C-Q02.** On a rig mesh, rebuild from polygon selection sets. Which imported region naming schemes should be accepted? Provisionally match exact module IDs and controller roles and report overlaps.
+- **ACSF-3C-Q03.** Run mirrored Auto Setup where both sides already have source assignments. Which side wins a disagreement? Provisionally preserve each source assignment and fill only unclaimed counterparts across mesh-local X or topology.
+- **ACSF-3C-Q04.** Rename a rig module or replace its mesh topology after assigning a region. Which edits should transfer regions to new owners or faces? Provisionally retain known polygon survivors and resolve owners by role. Reassign regions whose role or polygon has been replaced.

@@ -21,6 +21,12 @@
 - **Channel sets** come in with their names, their channels in the same order, and the same set current, so the channel panel opens as it was. Whole items placed in a set, and channels Operandi has no equivalent for (such as a mesh's visibility), are left out. Key sets and other kinds of group are not channel sets and stay out.
 - **Render pass groups** come in with **File > Open** and show in the **Render Passes** panel: each group with its name, its channels and items, and its passes in the same order with their names, their **Render** setting and the values each pass stores. Material settings a pass changes, such as a colour, come in as that material's channels. No pass is active when the scene opens, so it shows its base values; click a pass to switch to it. Values on channels Operandi has no equivalent for are left out, and the report counts them.
 
+## ACS3 characters and older samples
+
+Use **File > Open…** for an ACS3 sample scene (`.lxo`) or a format 4.1 character preset (`.lxp`). The importer keeps mesh cages and their weight maps, and rebuilds recognized Biped, Retarget Biped, Quadruped, Rex and Car rigs using Operandi's Auto Rig. Bolo's skin uses the matching weight maps. Dog's proxy meshes follow their matching joints.
+
+The import report lists unsupported rig modules, skipped instances and any maps or attachments that could not be matched. Save your imported character as an Operandi scene to keep editing it.
+
 ## What is left out
 
 The import report lists everything it didn't bring in, by kind. The common ones:

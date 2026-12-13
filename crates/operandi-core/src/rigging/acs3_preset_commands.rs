@@ -39,50 +39,64 @@ pub fn run(e: &mut Editor, name: &str, a: &Args) -> Result<Option<Command>> {
         }
         "operandi.acs.presetLoad" => {
             let preset = presets::read(path)?;
-            if preset.template != rig.preset {
-                return Err(format!(
-                    "This preset is for a {} rig, not {}",
-                    preset.template, rig.preset
-                ));
-            }
-            let label = format!("Load {} Preset", preset.kind.label());
-            match preset.kind {
-                Kind::Guide => setup_step(e, root, &label, |e| {
-                    Ok(presets::apply_guide(&mut e.scene, &rig, &preset)? > 0)
-                })?,
-                Kind::Pose => {
-                    let auto = || presets::lands_opposite(&preset, &rig, e.scene.selection.item);
-                    let mirror = match a.get("mirror") {
-                        None | Some(Value::Null) => auto(),
-                        Some(Value::Bool(b)) => *b,
-                        Some(Value::String(s)) => match s.trim() {
-                            "auto" => auto(),
-                            "true" | "on" | "yes" => true,
-                            "false" | "off" | "no" => false,
-                            other => {
-                                return Err(format!("mirror is auto, true or false, not {other}"));
-                            }
-                        },
-                        Some(_) => return Err("mirror is auto, true or false".into()),
-                    };
-                    let values = if mirror {
-                        presets::mirror_pose(&e.scene, &rig, &preset.values)?
-                    } else {
-                        preset.values.clone()
-                    };
-                    e.anim_step(&label, |e| {
-                        Ok(presets::apply_pose(&mut e.scene, &rig, &values)? > 0)
-                    })?
-                }
-                Kind::Rig => setup_step(e, root, &label, |e| {
-                    Ok(presets::apply_rig(&mut e.scene, &rig, &preset)? > 0)
-                })?,
-                Kind::Action => e.anim_step(&label, |e| {
-                    Ok(presets::apply_action(&mut e.scene, &rig, &preset)? > 0)
-                })?,
-            }
+            load_preset(e, root, &rig, &preset, a)?;
         }
         _ => return Err(format!("Unknown command {name}")),
     }
     Ok(None)
+}
+
+/// Loads `preset` onto `rig` (root `root`), one undo step: guides and rig
+/// presets in Setup, poses (mirrored as `mirror` says) and actions as
+/// animation steps.
+pub fn load_preset(
+    e: &mut Editor,
+    root: u64,
+    rig: &crate::character_rig::CharacterRig,
+    preset: &presets::RigPreset,
+    a: &Args,
+) -> Result<()> {
+    if preset.template != rig.preset {
+        return Err(format!(
+            "This preset is for a {} rig, not {}",
+            preset.template, rig.preset
+        ));
+    }
+    let label = format!("Load {} Preset", preset.kind.label());
+    match preset.kind {
+        Kind::Guide => setup_step(e, root, &label, |e| {
+            Ok(presets::apply_guide(&mut e.scene, rig, preset)? > 0)
+        })?,
+        Kind::Pose => {
+            let auto = || presets::lands_opposite(preset, rig, e.scene.selection.item);
+            let mirror = match a.get("mirror") {
+                None | Some(Value::Null) => auto(),
+                Some(Value::Bool(b)) => *b,
+                Some(Value::String(s)) => match s.trim() {
+                    "auto" => auto(),
+                    "true" | "on" | "yes" => true,
+                    "false" | "off" | "no" => false,
+                    other => {
+                        return Err(format!("mirror is auto, true or false, not {other}"));
+                    }
+                },
+                Some(_) => return Err("mirror is auto, true or false".into()),
+            };
+            let values = if mirror {
+                presets::mirror_pose(&e.scene, rig, &preset.values)?
+            } else {
+                preset.values.clone()
+            };
+            e.anim_step(&label, |e| {
+                Ok(presets::apply_pose(&mut e.scene, rig, &values)? > 0)
+            })?
+        }
+        Kind::Rig => setup_step(e, root, &label, |e| {
+            Ok(presets::apply_rig(&mut e.scene, rig, preset)? > 0)
+        })?,
+        Kind::Action => e.anim_step(&label, |e| {
+            Ok(presets::apply_action(&mut e.scene, rig, preset)? > 0)
+        })?,
+    }
+    Ok(())
 }

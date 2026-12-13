@@ -58,8 +58,7 @@ pub const SPINE_STRETCH: &str = "StretchAmount";
 pub const SHOW_CONTROLLERS: &str = "IndControllersVisible";
 /// How far a limb's IK/FK blend steps (1: IK only at 100%, as ACS3 starts).
 pub const AUTO_STEPPED: &str = "AutoSteppedBlending";
-/// The Base panel's Cycle Mode (ACS3 carries it for root motion; nothing in
-/// the Biped reads it).
+/// The Base panel's Cycle Mode drives the root-motion counter transform.
 pub const CYCLE_MODE: &str = "CycleMode";
 
 /// Whether `role` is a panel controller.

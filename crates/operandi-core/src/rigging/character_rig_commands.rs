@@ -9,6 +9,7 @@ use crate::character_rig::{
 /// these (the app reaches core's rig modules through this one).
 pub use crate::rigging::acs3_attach_commands::{ResolutionChoice, selected_resolutions};
 pub use crate::rigging::acs3_bind_commands::{BindMapChoice, BindMapRow, bind_map_choice};
+pub use crate::rigging::acs3_rig_clay;
 pub use crate::rigging::acs3_space_commands::{SpaceChoice, selected_spaces};
 use crate::{Command, Editor, Result, Scene};
 use glam::DVec3;
@@ -610,6 +611,9 @@ fn rig_json(scene: &Scene, c: &CharacterRig) -> Value {
         "root": c.root,
         "name": scene.item(c.root).map(|i| i.name.clone()),
         "preset": c.preset,
+        "namingScheme": if c.alternate_names.is_some() { "alternate" } else { "standard" },
+        "colorScheme": c.colour_scheme,
+        "itemColors": c.item_colours,
         "context": c.context.name(),
         "symmetry": c.symmetry,
         "referenceSize": c.reference_size,

@@ -364,6 +364,7 @@ pub const KINDS: &[&str] = &[
     // The Auto Rig's retarget skeleton drive (acs3_retarget_skeleton.rs); not in the menus.
     "retargetDrive",
     super::acs3_eyelids::CONSTRAINT,
+    super::acs3_root_motion::KIND,
     super::acs3_muscle_joint::CONSTRAINT,
     crate::rigging::acs3_car::KIND,
     crate::rigging::acs3_car::BODY_PIVOT,

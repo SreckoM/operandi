@@ -139,7 +139,10 @@ impl Preset {
     fn joint(self, rig: &CharacterRig, role: &str) -> Option<(&'static str, [i8; 3])> {
         // Today's Biped uses a top bind joint in place of the
         // separate Base root-motion joint found in the presets.
-        let role = if rig.is_acs3() && role == "root.C.main" {
+        let role = if rig.is_acs3()
+            && role == "root.C.main"
+            && rig.joint(super::acs3_root_motion::ROLE).is_none()
+        {
             "base.C.rootMotion"
         } else {
             role

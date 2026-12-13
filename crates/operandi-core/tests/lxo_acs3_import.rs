@@ -74,6 +74,8 @@ fn biped_rig() -> AcsRig {
     AcsRig {
         name: "Bob".into(),
         preset_id: String::new(),
+        alternate_names: false,
+        colour_scheme: None,
         modules,
         guides,
         panels: Vec::new(),

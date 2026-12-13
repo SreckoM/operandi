@@ -1073,10 +1073,10 @@ impl<'a> WorldFrame<'a> {
                 &mut draw.overlay,
             );
         }
-        // MeshBlend strips, hovered and selected (#114).
-        if self.strips.item == Some(item.id) && !self.strips.marks.is_empty() {
+        // MeshBlend strips (#114) and the hovered Rig Clay region.
+        if let Some(faces) = self.strips.faces(item.id) {
             draw.overlay_look = group;
-            let mut marks: Vec<_> = self.strips.marks.iter().collect();
+            let mut marks: Vec<_> = faces.iter().collect();
             marks.sort_unstable_by_key(|(f, _)| **f);
             for (&f, &color) in marks {
                 crate::gpu_scene::highlight(

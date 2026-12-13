@@ -2,6 +2,7 @@
 
 - **Two graphics cards no longer share memory (2026-12-13, branch cycles-multi-gpu-no-shared-memory).** A tester's 2x RTX 5080 (Windows) crashed at the start of renders over 2048 px and was slower with both cards. Cycles was storing each texture/buffer on one card and letting the other read it over PCIe, because the driver reports the cards can reach each other. The combined device now turns that off (as Blender does unless asked), so each card keeps its own copy. No ABI change; rebuild Cycles (build-cycles.sh). Provisional until the tester confirms.
 - **Windows crashes outside Rust now get a crash report (2026-12-13, branch windows-native-crash-report).** A crash in a C++ library or driver (Cycles, CUDA, a GPU driver) never reached the panic hook, so Windows users got no "Report Crash" (tester's two-card render, 2026-12-13). `files/native_crash.rs` installs an unhandled-exception filter plus a C-runtime SIGABRT handler that write a report prepared at launch into `crashes/native-crash.pending` (no heap use: code, description, DLL name + offset formatted on the stack); the next launch turns it into a normal crash file. Windows' own error reporting still runs. Not on Linux (Rust's own SIGSEGV handler); macOS already reads the system's reports. Untested on a real Windows crash; CI compiles it.
+- **Auto Rig: ACS3 sample poses and actions (lane 3d).** ACS3's own pose and action presets (`.lxp`) load onto a matching rig through **Load Preset…** / `operandi.acs.presetLoad`, matched by controller name (`lxo/acs3_preset_read.rs`, `rigging/acs3_lxp_presets.rs`). ACS3's sample poses (Biped, Bolo, Dog, Rex) and Car action ship in `assets/acs3` (MIT) and are copied into Rig Presets/ACS3 Samples the first time the panel opens. Not yet: the Bolo and Dog sample characters (their files are legacy LXO 4.1, which the importer can't read yet). ACSF-3D-01/02.
 - **Auto Rig Biped variants (lane 2d).** Game, Unreal and Advanced presets use the template table. Advanced includes four skin-driven muscle spans. The Eyes property adds paired lids with local and shared blink controls. The source module inventories match (21 Game, 21 Unreal, 30 Advanced). Root motion, limb holders and corrective morph wiring remain open.
 - **Auto Rig Car (ACS3 lane 2e).** Builds six binds by default, copies a selected curve into an editable path mesh and animates body position, wheel roll, front steering and banking from the Body panel. Axle count changes rebuild in one undo step. Curve boundary behavior and control shapes are provisional (ACSF-Car-Q01).
 - **Render item User Channels (RS-T10, 2026-12-12, branch render-user-channels).** The Render item ends with a User Channels tab. Its channels live in the rig under `layer_channels::RENDER_ITEM_KEY` (layer 0, which no Shader Tree node uses), so they key, link and save like a layer's (`layer:0:<name>`). Open: a Tags tab on the Render item (no storage yet).
@@ -5562,3 +5563,10 @@ Provisional material, lighting and overlay choices are recorded under
   rest using its existing focus, aperture and iris. It defaults off and
   shares the progressive AA history and memory budget. The preview’s 32-frame
   budget and camera prerequisite are provisional (§8).
+
+- Auto Rig Base Root Motion adds an animatable export joint, supports Base Cycle Mode and keys the joint in Skeleton Bake. Imported ACS3 rigs with the standard root-motion bind name enable the option (ACSF-3B-Q01).
+- **Auto Rig schemes (ACS3 lane 3a).** Standard and Alternate naming,
+  guide and controller palettes, and per-item palette overrides. Native
+  version 129 stores the optional settings. LXO rebuilds carry root
+  scheme channels forward. Guide swatch assignment is provisional
+  (ACSF-3A-Q01–Q02).
