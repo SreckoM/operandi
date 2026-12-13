@@ -1,4 +1,4 @@
-<!-- help-ids: operandi.acs.rigAdd, operandi.acs.eyelids, operandi.acs.muscleDeform, operandi.acs.carSetPathFromMesh, operandi.acs.carSelectPathMesh, operandi.acs.carRearAxles, operandi.acs.carFrontAxle, operandi.acs.guideFit, operandi.acs.guideMove, operandi.acs.guideMirror, operandi.acs.guideFlip, operandi.acs.guideReset, operandi.acs.options, operandi.acs.context, operandi.acs.ikfk, operandi.acs.animSpace, operandi.acs.spaceSet, operandi.acs.spaceAdd, operandi.acs.spaceRemove, operandi.acs.spaceDefault, operandi.acs.spaceAnimated, operandi.acs.panelSet, operandi.acs.controllerMove, operandi.acs.controllerScale, operandi.acs.controllerTurn, operandi.acs.build, operandi.acs.bind, operandi.acs.meshAssign, operandi.acs.meshUnassign, operandi.acs.unbind, operandi.acs.bindFromMap, operandi.acs.bindMap, operandi.acs.bindCopy, operandi.acs.bindTransfer, operandi.acs.mirrorWeights, operandi.acs.optimize, operandi.acs.selectDeforming, operandi.acs.rigidAttach, operandi.acs.detach, operandi.acs.proxyAutoSetup, operandi.acs.boxProxyAutoSetup, operandi.acs.resolutionAdd, operandi.acs.resolutionRemove, operandi.acs.resolutionRename, operandi.acs.resolutionSet, operandi.acs.resolutionAssign, operandi.acs.resolutionUnassign, operandi.acs.mergeRigid, operandi.acs.bindMapDialog, operandi.acs.query ; template: tool ; since: 0.1.0 -->
+<!-- help-ids: operandi.acs.rigAdd, operandi.acs.rootMotion, operandi.acs.eyelids, operandi.acs.muscleDeform, operandi.acs.carSetPathFromMesh, operandi.acs.carSelectPathMesh, operandi.acs.carRearAxles, operandi.acs.carFrontAxle, operandi.acs.guideFit, operandi.acs.guideMove, operandi.acs.guideMirror, operandi.acs.guideFlip, operandi.acs.guideReset, operandi.acs.options, operandi.acs.context, operandi.acs.ikfk, operandi.acs.animSpace, operandi.acs.spaceSet, operandi.acs.spaceAdd, operandi.acs.spaceRemove, operandi.acs.spaceDefault, operandi.acs.spaceAnimated, operandi.acs.panelSet, operandi.acs.controllerMove, operandi.acs.controllerScale, operandi.acs.controllerTurn, operandi.acs.build, operandi.acs.bind, operandi.acs.meshAssign, operandi.acs.meshUnassign, operandi.acs.unbind, operandi.acs.bindFromMap, operandi.acs.bindMap, operandi.acs.bindCopy, operandi.acs.bindTransfer, operandi.acs.mirrorWeights, operandi.acs.optimize, operandi.acs.selectDeforming, operandi.acs.rigidAttach, operandi.acs.detach, operandi.acs.proxyAutoSetup, operandi.acs.boxProxyAutoSetup, operandi.acs.resolutionAdd, operandi.acs.resolutionRemove, operandi.acs.resolutionRename, operandi.acs.resolutionSet, operandi.acs.resolutionAssign, operandi.acs.resolutionUnassign, operandi.acs.mergeRigid, operandi.acs.bindMapDialog, operandi.acs.query, operandi.acs.namingScheme, operandi.acs.colorScheme, operandi.acs.itemColor, operandi.acs.clayMode, operandi.acs.clayAutoSetup, operandi.acs.clayAssign, operandi.acs.clayClear ; template: tool ; since: 0.1.0 -->
 # Auto Rig
 
 **Auto Rig** builds a skeleton for your character. Fit the guides, build the skeleton, then bind the mesh to it.
@@ -245,6 +245,15 @@ Presets save part of a rig to a `.rigpreset` file and load it onto any Biped:
 
 A pose saved from one side's controllers (a left hand, say) lands mirrored when you load it with the other side's controller selected.
 
+### ACS3 sample poses and actions
+
+Operandi ships the sample poses and actions that come with ACS3 (by Lukasz Pazera, MIT licence). The first time you open **Load Preset…**, they're copied into an **ACS3 Samples** folder in your Rig Presets folder:
+
+- **Poses/Biped**, **Poses/Bolo** (with **Hands** and **Advanced**), **Poses/Dog** and **Poses/Rex**.
+- **Actions/Car**: a sample ride for the Car rig.
+
+Load one onto the matching rig: Bolo and Biped poses onto a Biped (the **Advanced** ones onto Biped Advanced), Dog poses onto a Quadruped, Rex poses onto a Rex. **Load Preset…** also opens any other ACS3 pose or action preset (`.lxp`). Each channel goes to the controller with the same name; channels for controllers your rig doesn't have (a space switcher, say) are skipped. A preset none of whose channels match is refused.
+
 ## Opening ACS3 scenes
 
 An LXO scene with an ACS3 rig in it opens with that rig rebuilt as an Auto Rig, module by module, instead of as ACS3's own items:
@@ -287,3 +296,41 @@ The import report lists what was left out and why.
 ## Related
 
 - [Python scripting](../scripting/python.md): every Auto Rig button is a command (`operandi.acs.*`; retargeting is `operandi.acs.retarget*`, presets `operandi.acs.presetSave` and `presetLoad`) you can run from scripts and the test bridge. `operandi.acs.panelSet panel:leg.L channel:IKStretching value:1` sets a panel channel, and `operandi.acs.controllerScale controller:leg.L.stretch scale:1,1,1.2` scales a Stretch controller.
+
+## Root Motion
+
+Root Motion gives a character its own animated export root. Its controller starts at the Base, and the joint follows the controller's position and rotation.
+
+1. Select the character rig. In the command entry, run `operandi.acs.rootMotion on:true`.
+2. Build the skeleton if you are still fitting guides. A built rig updates as soon as you run the command.
+3. In Animate, select **Base_RootMotion (Ctrl)**. Move, rotate and key it to define the motion.
+4. Turn on **Cycle Mode** in the Base panel to counter the controller's movement on the character while the root-motion joint keeps moving.
+5. Run Skeleton Bake to key the root-motion joint along with the other joints. The Unreal presets name this joint `root`.
+
+Run `operandi.acs.rootMotion on:false` to remove the controller and joint. Undo restores both, including the controller's keys.
+
+## Name and colour schemes
+
+Select an Auto Rig or one of its parts, then enter a command in the command line.
+
+- `operandi.acs.namingScheme scheme:alternate` renames the rig's parts in one undo step. For example, `Left.Arm_Forearm (Guide)` becomes `Hero_GUIDE_LEFT_Arm_Forearm` on a rig named Hero. Use `scheme:standard` to restore the original names.
+- `operandi.acs.colorScheme scheme:rbstd` sets the guide and controller palette. Use `rbstd` (Red and Blue), `rbdrk` (Red and Blue AVP), `rbvvd` (Vivid Red and Blue), `rgstd` (Red and Green), `rgdrk` (Dark Red and Green), `ymono` (Yellow Mono), or `default` (viewport theme colours).
+- Select a guide or controller and run `operandi.acs.itemColor color:ctrl1Wire` to assign a palette colour. Use `color:none` to clear it. The chosen colour follows the palette when you change schemes. If the new palette lacks that colour, the item uses its usual colour until you switch to a palette that has it.
+
+Scheme settings travel with the saved scene. When an imported ACS3 rig can be rebuilt, its recognised root scheme settings carry over.
+
+
+## Pick controllers from the mesh
+
+**Rig Clay** lets you select a controller by clicking the character's mesh.
+
+1. Build an Auto Rig and assign its meshes. Bind the body and attach any rigid pieces you want to pick.
+2. In the **Rig** tab, open **Auto Setup Rig Clay…** and choose **Bind Weights and Attachments**. Choose a symmetry option.
+3. Switch to **Animate Context** and turn on **Rig Clay**.
+4. Hover over the mesh to see a region. Click to select its controller. Shift-click to add another controller.
+
+Use **Bind Weights** or **Attached Meshes** to set up one mesh type at a time. Auto Setup uses the selected rig meshes or the rig's current resolution. **Polygon Selection Sets** uses polygon sets named after a module ID such as `arm.L` or a controller role such as `arm.L.hand`.
+
+To edit a region, select surface polygons on a rig mesh in **Polygon** mode. Open **Assign Polygon Region…** and choose the module or controller. **Clear Polygon Region…** clears that region from the rig meshes. **Axis** finds counterparts across each mesh's local X plane. **Topological** follows matching connectivity. **None** uses the supplied polygons as they are.
+
+Assignments, setup and clearing each take one undo step. Regions save with the scene. Turn on **Rig Clay** again after reopening it. If rebuilding the mesh replaces its polygons, run Auto Setup again or reassign the affected regions.

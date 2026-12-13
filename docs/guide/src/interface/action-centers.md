@@ -283,8 +283,8 @@ It works in every selection mode, on any mesh you can see, and on parts that are
 
 The axes come from what you picked:
 
-- **Z** (blue) points along its normal. An edge or a point uses the polygons that touch it.
-- **X** (red) runs along an edge you picked. For a polygon or a point it is the world X direction, laid flat against the surface.
+- **X** (red) runs exactly along an edge you picked. For a polygon or a point it is the world X direction, laid flat against the surface.
+- **Z** (blue) points along the normal. An edge or a point uses the normals of the polygons that touch it. For an edge, Z is made square to the edge.
 - **Y** (green) is the direction left over.
 
 Until you pick something, the handle is at the world origin with the World axes. A point or an edge with no polygons has no normal, so it gets the World axes too.

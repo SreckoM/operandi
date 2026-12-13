@@ -21,7 +21,29 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = RIG_MODULES_VERSION;
+const CURRENT_VERSION: u32 = RIG_CLAY_VERSION;
+
+/// Version 130: stable polygon identities and Auto Rig Clay regions.
+const RIG_CLAY_VERSION: u32 = 130;
+
+fn has_rig_clay(scene: &Scene) -> bool {
+    scene
+        .character_rigs()
+        .iter()
+        .any(|rig| rig.clay_regions.is_some())
+        || scene.items.iter().any(|item| {
+            crate::rigging::acs3_rig_clay::has_polygon_ids(item.mesh.read().as_read().attributes())
+        })
+}
+
+/// Version 129: Auto Rig naming and colour schemes and item colour overrides.
+const RIG_SCHEMES_VERSION: u32 = 129;
+
+fn has_rig_schemes(scene: &Scene) -> bool {
+    scene.character_rigs().iter().any(|rig| {
+        rig.alternate_names.is_some() || rig.colour_scheme.is_some() || !rig.item_colours.is_empty()
+    })
+}
 
 /// Version 127: an Auto Rig's own module list (`CharacterRig::modules`,
 /// acs3_modules.rs). A rig on its preset's list saves none and keeps its
@@ -1430,7 +1452,9 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 30] = [
+    let checks: [(VersionCheck, u32); 32] = [
+        (has_rig_clay, RIG_CLAY_VERSION),
+        (has_rig_schemes, RIG_SCHEMES_VERSION),
         (has_rig_modules, RIG_MODULES_VERSION),
         (has_layer_tags, LAYER_TAGS_VERSION),
         (has_render_performance_rows, RENDER_PERFORMANCE_VERSION),
@@ -2216,6 +2240,16 @@ fn check_newer_render_rows(doc: &Document) -> Result<()> {
 
 /// [`check_newer_features`] for versions 120 and later.
 fn check_features_from_120(doc: &Document) -> Result<()> {
+    if doc.version < RIG_CLAY_VERSION && has_rig_clay(&doc.scene) {
+        return Err(format!(
+            "Rig Clay requires native version {RIG_CLAY_VERSION}"
+        ));
+    }
+    if doc.version < RIG_SCHEMES_VERSION && has_rig_schemes(&doc.scene) {
+        return Err(format!(
+            "Auto Rig schemes require native version {RIG_SCHEMES_VERSION}"
+        ));
+    }
     if doc.version < RIG_MODULES_VERSION && has_rig_modules(&doc.scene) {
         return Err(format!(
             "An Auto Rig's own module list requires native version {RIG_MODULES_VERSION}"

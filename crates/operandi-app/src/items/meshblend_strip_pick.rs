@@ -267,6 +267,8 @@ fn strip_of(document: &Scene, faces: usize, item: u64, face: usize) -> Option<St
 pub(crate) struct StripMarks {
     pub item: Option<u64>,
     pub marks: std::collections::HashMap<usize, Color32>,
+    /// A Rig Clay region may span several meshes.
+    pub clay: std::collections::BTreeMap<u64, std::collections::HashMap<usize, Color32>>,
     /// MSS-90: a picked selection row's edges (point pairs) and points on
     /// `item`, drawn in `line_colour`; its polygons are in `marks`.
     pub edges: Vec<(u32, u32)>,
@@ -275,11 +277,18 @@ pub(crate) struct StripMarks {
 }
 
 impl StripMarks {
+    /// The marked polygons on this mesh.
+    pub(crate) fn faces(&self, item: u64) -> Option<&std::collections::HashMap<usize, Color32>> {
+        if self.item == Some(item) && !self.marks.is_empty() {
+            Some(&self.marks)
+        } else {
+            self.clay.get(&item)
+        }
+    }
+
     /// The colour of `face` of `item`, if it is marked.
     pub(crate) fn of(&self, item: u64, face: usize) -> Option<Color32> {
-        (self.item == Some(item))
-            .then(|| self.marks.get(&face).copied())
-            .flatten()
+        self.faces(item)?.get(&face).copied()
     }
 }
 

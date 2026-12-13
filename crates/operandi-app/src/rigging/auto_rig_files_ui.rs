@@ -23,6 +23,8 @@ fn word(s: &str) -> String {
 const PRESET_EXTENSION: &str = "rigpreset";
 /// The retarget map files' extension (JSON text).
 const MAP_EXTENSION: &str = "json";
+/// What Load Rig Preset lists: ours and ACS3's own pose/action presets.
+const LOAD_PRESET_EXTENSIONS: &[&str] = &[PRESET_EXTENSION, "lxp"];
 
 /// What a file button asks for.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -55,10 +57,6 @@ impl RigFile {
             RigFile::SaveMap => "Save Retarget Map",
             RigFile::LoadMap => "Load Retarget Map",
         }
-    }
-
-    fn is_preset(self) -> bool {
-        matches!(self, RigFile::SavePreset(_) | RigFile::LoadPreset)
     }
 
     fn saves(self) -> bool {
@@ -130,14 +128,17 @@ impl Operandi {
     fn ask_rig_file(&mut self, file: RigFile) {
         let folder = self.rig_presets_folder();
         let _ = std::fs::create_dir_all(&folder);
-        let (filter, extension) = if file.is_preset() {
-            ("Auto Rig preset", PRESET_EXTENSION)
-        } else {
-            ("Retarget map", MAP_EXTENSION)
+        // Lane 3d: ACS3's sample poses and actions sit beside the user's
+        // presets (written once, the first time the panel opens).
+        let _ = operandi_core::character_rig::acs3_samples::install(&folder);
+        let (filter, extensions): (_, &'static [&'static str]) = match file {
+            RigFile::LoadPreset => ("Auto Rig or ACS3 preset", LOAD_PRESET_EXTENSIONS),
+            RigFile::SavePreset(_) => ("Auto Rig preset", &[PRESET_EXTENSION]),
+            _ => ("Retarget map", &[MAP_EXTENSION]),
         };
         let name = file.saves().then(|| {
             let stem = file.title().trim_start_matches("Save ").replace(' ', "_");
-            format!("{stem}.{extension}")
+            format!("{stem}.{}", extensions[0])
         });
         let line = file.line();
         let request = Choose::RigFile {
@@ -145,7 +146,7 @@ impl Operandi {
             title: file.title(),
             name,
             filter,
-            extension,
+            extensions,
         };
         if !self.choose(request, Purpose::RigFile(line)) {
             self.status = format!(

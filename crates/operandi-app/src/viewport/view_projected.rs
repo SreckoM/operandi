@@ -683,7 +683,9 @@ impl Operandi {
                     || (item_style && whole_rollover == Some(item.id));
                 if !wireframe {
                     let fill_on = palette::selection_fill_strength() > 0.;
-                    let base = smooth_base(&mut looks, item, source, selected && fill_on, pre);
+                    let base = marks.strips.of(item.id, source).unwrap_or_else(|| {
+                        smooth_base(&mut looks, item, source, selected && fill_on, pre)
+                    });
                     let fill = crate::display_shading::face_color(
                         look.style,
                         base,

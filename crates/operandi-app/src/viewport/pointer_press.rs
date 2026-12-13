@@ -672,6 +672,10 @@ impl Operandi {
             ui.ctx().request_repaint();
             return true;
         }
+        if !self.text_editor_focused(ui.ctx()) && self.rig_clay_press(pos, r, modifiers) {
+            ui.ctx().request_repaint();
+            return true;
+        }
         // ACS-30: in a rig's Guide context, a press on a guide
         // drags it (no tool active; Alt stays navigation).
         if input::navigation(modifiers).is_none()

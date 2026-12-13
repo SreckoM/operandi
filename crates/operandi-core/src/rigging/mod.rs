@@ -35,6 +35,9 @@ pub(crate) mod acs3_retarget_reach;
 pub mod acs3_retarget_root;
 pub mod acs3_retarget_skeleton;
 pub mod acs3_retarget_skeleton_commands;
+pub mod acs3_rig_clay;
+pub mod acs3_root_motion;
+pub mod acs3_samples;
 pub mod acs3_skeleton_bake;
 pub mod acs3_space_commands;
 pub mod acs3_spaces;
@@ -71,4 +74,6 @@ pub mod skin_commands;
 pub mod skin_influence;
 pub mod skin_weights;
 
+pub mod acs3_colour_scheme;
+pub mod acs3_naming;
 pub mod acs3_standardize;

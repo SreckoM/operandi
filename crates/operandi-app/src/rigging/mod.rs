@@ -3,6 +3,7 @@
 //! `crate::<module>` paths still work.
 
 pub(crate) mod acs3_resolution_field;
+pub(crate) mod acs3_rig_clay_ui;
 pub(crate) mod acs3_space_field;
 pub(crate) mod auto_rig_files_ui;
 pub(crate) mod bind_dialog_ui;

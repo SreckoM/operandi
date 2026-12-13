@@ -137,7 +137,7 @@ pub fn add_joint(
 
 /// Sets `id`'s world matrix; its children keep their world places (the
 /// Skeleton tool's Compensation, SK-13, and alignment, SK-16).
-fn set_world_keep_children(scene: &mut Scene, id: u64, world: DMat4) -> Result<()> {
+pub(super) fn set_world_keep_children(scene: &mut Scene, id: u64, world: DMat4) -> Result<()> {
     let kids: Vec<(u64, DMat4)> = scene
         .items
         .iter()

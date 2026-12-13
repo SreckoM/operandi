@@ -40,6 +40,11 @@ pub(crate) fn guide_marks(at: DVec3, parent: Option<DVec3>, size: f64) -> Vec<Ma
 /// A guide's colour by its side (ACS-11's default scheme, PROVISIONAL):
 /// left green, right red, centre blue, like IK goals (the axis colours).
 pub(crate) fn guide_color(scene: &operandi_core::Scene, id: u64) -> Color32 {
+    // UIC-01: the caller applies the selection accent before rig colours.
+    if let Some(rgb) = scene.rig_item_rgb(id) {
+        let [r, g, b] = rgb.map(|channel| (channel * 255.0).round() as u8);
+        return Color32::from_rgb(r, g, b);
+    }
     let [red, green, blue] = theme::viewport::grid_axes();
     match scene
         .character_rig_of(id)

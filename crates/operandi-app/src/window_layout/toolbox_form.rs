@@ -730,6 +730,7 @@ impl Operandi {
     /// The escape hatch's custom widgets (`command_form::WIDGETS`).
     fn form_widget(&mut self, ui: &mut Ui, widget: &str) {
         match widget {
+            "acs.clayControls" => self.rig_clay_controls(ui),
             "acs.resolutionField" => self.acs_resolution_field(ui),
             "acs.spaceField" => self.acs_space_field(ui),
             "uv.mapField" => self.uv_map_field(ui),

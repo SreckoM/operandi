@@ -2521,7 +2521,7 @@ impl Operandi {
         if form && !interchange::is_importable(&path)
             || path
                 .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("lxo"))
+                .is_some_and(|e| e.eq_ignore_ascii_case("lxo") || e.eq_ignore_ascii_case("lxp"))
         {
             self.begin_lxo(path);
             return;
