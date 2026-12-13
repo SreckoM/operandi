@@ -31,6 +31,10 @@
 //! Mesh centres each guide.
 use crate::acs3_biped;
 use crate::locator::LocatorKind;
+/// The module system, for other crates and tests (the `rigging` area is
+/// private; new names stay off the crate root).
+pub use crate::rigging::acs3_modules;
+use crate::rigging::acs3_modules::ModuleInstance;
 use crate::scene::{Scene, Transform};
 use crate::{Result, rig::clean};
 use glam::{DMat4, DVec3};
@@ -254,6 +258,12 @@ pub struct CharacterRig {
     /// skeleton and its links. Native 87.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retarget: Option<crate::rigging::acs3_retarget::Retarget>,
+    /// The rig's own module list (acs3_modules.rs) when it is not its
+    /// preset's, as for an imported or edited rig; `None`: the preset's
+    /// list (`module_instances`), so Biped scenes keep their older
+    /// version. Native 127.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modules: Option<Vec<ModuleInstance>>,
 }
 
 fn yes() -> bool {
@@ -317,12 +327,37 @@ impl CharacterRig {
             guide_name(role)
         }
     }
-    /// Its modules: kind, side, options.
-    pub fn modules(&self) -> Vec<(&'static str, Side, &'static [&'static str])> {
+    /// Its modules: name, side, options.
+    pub fn modules(&self) -> Vec<(String, Side, Vec<String>)> {
         if self.is_acs3() {
-            acs3_biped::modules()
+            self.module_instances()
+                .into_iter()
+                .map(|m| (m.name, m.side, m.options))
+                .collect()
         } else {
             biped_modules()
+                .into_iter()
+                .map(|(kind, side, opts)| {
+                    let opts = opts.iter().map(|o| (*o).to_string()).collect();
+                    (kind.to_string(), side, opts)
+                })
+                .collect()
+        }
+    }
+    /// Its modules of `kind` (`acs3_modules::ARM` ...), in list order.
+    pub fn modules_of_kind(&self, kind: &str) -> Vec<ModuleInstance> {
+        self.module_instances()
+            .into_iter()
+            .filter(|m| m.kind == kind)
+            .collect()
+    }
+    /// Its module list (acs3_modules.rs): its own when it has one,
+    /// otherwise its preset's (none for the Simple Biped).
+    pub fn module_instances(&self) -> Vec<ModuleInstance> {
+        match &self.modules {
+            Some(list) => list.clone(),
+            None if self.is_acs3() => acs3_biped::module_list(),
+            None => Vec::new(),
         }
     }
     /// The side whose guides lead when symmetry has to pick one: ACS3's
@@ -856,6 +891,7 @@ pub fn add_biped(
         resolutions: Vec::new(),
         resolution: None,
         retarget: None,
+        modules: None,
     });
     Ok(root)
 }
@@ -1231,7 +1267,7 @@ pub fn build_skeleton(scene: &mut Scene, root: u64) -> Result<(usize, usize, usi
         Ok(world_pos(scene, id))
     };
     let plan = if rig.is_acs3() {
-        acs3_biped::joints(&rig.options, &at)?
+        acs3_biped::joints(&rig.module_instances(), &rig.options, &at)?
     } else {
         biped_joints(&rig.options, &at)?
     };

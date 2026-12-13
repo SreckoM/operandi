@@ -26,6 +26,7 @@ use crate::Result;
 use crate::acs3_controllers::{ControllerPlan, Look};
 use crate::character_rig::{BipedOptions, JointPlan, Side};
 use glam::DVec3;
+use serde::{Deserialize, Serialize};
 
 /// A single joint with an optional tip (ACS3 `std.joint`).
 pub const JOINT: &str = "std.joint";
@@ -44,7 +45,8 @@ pub const ARM: &str = "std.arm.v2";
 pub const BIPED_LEG: &str = "std.bipedLeg.v2";
 
 /// Where a module plugs in: a socket of another module.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Plug {
     /// The other module's id (`shoulder.L`).
     pub module: String,
@@ -52,31 +54,59 @@ pub struct Plug {
     pub socket: String,
 }
 
-/// One module of a rig.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// One module of a rig. Saved on the rig when its list is not its
+/// preset's own (`CharacterRig::modules`, native version 127).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ModuleInstance {
     /// The instance name, the first part of its pieces' roles (`arm`,
     /// `thumb`).
     pub name: String,
     /// Its kind (`std.arm.v2`).
     pub kind: String,
+    #[serde(with = "side_token")]
     pub side: Side,
     /// Its plug; `None` for the rig's root module.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plug: Option<Plug>,
     /// The module it is a submodule of (fingers of their arm).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
     /// Its mirror twin (`arm.R` for `arm.L`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub twin: Option<String>,
     /// The rig options it reads, in its kind's order (a chain's segment
     /// count; an arm's upper arm and forearm twist joints).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
     /// A fixed segment count, for a chain that reads no option.
+    #[serde(default)]
     pub count: u32,
     /// The guide its tip joint sits on; `None`: no tip joint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tip: Option<String>,
     /// Whether it has an FK controller (the Eyes Controller's is made by
     /// the aim module instead).
     pub controller: bool,
+}
+
+/// A side saved as its role token (`C`, `L`, `R`).
+mod side_token {
+    use crate::character_rig::Side;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(side: &Side, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(side.token())
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Side, D::Error> {
+        match String::deserialize(d)?.as_str() {
+            "C" => Ok(Side::Centre),
+            "L" => Ok(Side::Left),
+            "R" => Ok(Side::Right),
+            other => Err(serde::de::Error::custom(format!("no side {other}"))),
+        }
+    }
 }
 
 impl ModuleInstance {
