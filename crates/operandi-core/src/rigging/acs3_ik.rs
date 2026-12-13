@@ -52,7 +52,7 @@ use crate::rig::Piece;
 use crate::rigging::acs3_links as links;
 use crate::scene::Scene;
 use crate::{Result, ik};
-use glam::{DMat4, DVec3};
+use glam::{DMat4, DQuat, DVec3};
 
 fn role(module: &str, side: Side, piece: &str) -> String {
     format!("{module}.{}.{piece}", side.token())
@@ -160,6 +160,40 @@ pub fn default_blend(module: &str) -> f64 {
     if module == "leg" { 1. } else { 0. }
 }
 
+/// What every limb's IK build reads, and the IK controllers made so far.
+struct IkBuild<'a> {
+    rig: &'a CharacterRig,
+    tag: String,
+    /// The item the IK goals and poles hang from.
+    space: u64,
+    size: f64,
+    root_q: DQuat,
+    /// The rig's front (its root's +Z).
+    forward: DVec3,
+    made: Vec<Part>,
+}
+
+impl IkBuild<'_> {
+    /// At `p`, square to the rig root.
+    fn square(&self, p: DVec3) -> DMat4 {
+        DMat4::from_rotation_translation(self.root_q, p)
+    }
+}
+
+fn world(s: &Scene, id: u64) -> DMat4 {
+    s.world_matrix(id).unwrap_or(DMat4::IDENTITY)
+}
+
+fn at(s: &Scene, id: u64) -> DVec3 {
+    world(s, id).w_axis.truncate()
+}
+
+/// At `p`, turned like `m`.
+fn turned_like(m: DMat4, p: DVec3) -> DMat4 {
+    let (_, q, _) = m.to_scale_rotation_translation();
+    DMat4::from_rotation_translation(q, p)
+}
+
 /// Makes (or, rebuilding, moves) the IK controllers and pieces of an
 /// ACS3 rig whose FK controllers are built. Keeps ids, keys and each
 /// limb's IK amount.
@@ -170,211 +204,228 @@ pub fn build(scene: &mut Scene, root: u64) -> Result<()> {
     let Some(space) = rig.controller("root.C.main") else {
         return Ok(());
     };
-    let size = rig.reference_size;
-    let root_world = scene.world_matrix(root)?;
-    let (_, root_q, _) = root_world.to_scale_rotation_translation();
-    let forward = root_q * DVec3::Z;
-    let world = |s: &Scene, id: u64| s.world_matrix(id).unwrap_or(DMat4::IDENTITY);
-    let at = |s: &Scene, id: u64| world(s, id).w_axis.truncate();
-    let square = |p: DVec3| DMat4::from_rotation_translation(root_q, p);
-    let turned_like = |m: DMat4, p: DVec3| {
-        let (_, q, _) = m.to_scale_rotation_translation();
-        DMat4::from_rotation_translation(q, p)
+    let (_, root_q, _) = scene.world_matrix(root)?.to_scale_rotation_translation();
+    let mut b = IkBuild {
+        rig: &rig,
+        tag,
+        space,
+        size: rig.reference_size,
+        root_q,
+        forward: root_q * DVec3::Z,
+        made: Vec::new(),
     };
-    let mut made: Vec<Part> = Vec::new();
     for side in [Side::Left, Side::Right] {
-        // ---- the leg
-        let j = |piece: &str| rig.joint(&role("leg", side, piece));
-        let g = |piece: &str| rig.guide(&role("leg", side, piece));
-        let c = |piece: &str| rig.controller(&role("leg", side, piece));
-        if let (
-            Some(thigh_j),
-            Some(shin_j),
-            Some(foot_j),
-            Some(toes_j),
-            Some(heel_g),
-            Some(tip_g),
-            Some(inner_g),
-            Some(outer_g),
-            Some(thigh_c),
-            Some(shin_c),
-            Some(foot_c),
-            Some(toes_c),
-        ) = (
-            j("thigh"),
-            j("shin"),
-            j("foot"),
-            j("footToes"),
-            g("heel"),
-            g("footTipPivot"),
-            g("bankInner"),
-            g("bankOuter"),
-            c("thigh"),
-            c("shin"),
-            c("foot"),
-            c("footToes"),
-        ) {
-            let (knee, hip, ankle) = (at(scene, shin_j), at(scene, thigh_j), at(scene, foot_j));
-            let pole_at = knee + bend_side(hip, knee, ankle, forward) * (0.36 * size);
-            // The foot twist ring lies flat (its Z up); the knee ring
-            // goes round the hip-to-ankle line.
-            let flat = DMat4::from_rotation_translation(
-                root_q * glam::DQuat::from_rotation_x(-std::f64::consts::FRAC_PI_2),
-                at(scene, toes_j),
-            );
-            let knee_q = glam::DQuat::from_rotation_arc(
-                DVec3::Z,
-                (ankle - hip).try_normalize().unwrap_or(DVec3::NEG_Y),
-            );
-            let places = [
-                ("ikHeel", Some(space), square(at(scene, heel_g))),
-                ("ikTip", None, square(at(scene, tip_g))),
-                ("bankInner", None, square(at(scene, inner_g))),
-                ("bankOuter", None, square(at(scene, outer_g))),
-                ("ballDriven", None, square(at(scene, toes_j))),
-                ("footTwist", None, flat),
-                ("ikBall", None, square(at(scene, toes_j))),
-                (
-                    "ikToes",
-                    None,
-                    turned_like(world(scene, toes_j), at(scene, toes_j)),
-                ),
-                ("ikGoal", None, turned_like(world(scene, foot_j), ankle)),
-                (
-                    "kneeOrient",
-                    Some(shin_c),
-                    DMat4::from_rotation_translation(knee_q, knee),
-                ),
-                ("pole", Some(space), square(pole_at)),
-            ];
-            // Parents: Heel under the space; Tip under Heel; the bank
-            // pivots, ball pivot, twist ring and goal in a chain under
-            // Tip; Ball (a driver) and Toes under Tip.
-            let mut ids: Vec<(String, u64)> = Vec::new();
-            for (piece, parent, m) in places {
-                let made_id = |key: &str| ids.iter().find(|i| i.0 == key).map(|i| i.1);
-                let parent = match (piece, parent) {
-                    ("ikTip", _) => made_id("ikHeel"),
-                    ("bankInner" | "ikBall" | "ikToes", _) => made_id("ikTip"),
-                    ("bankOuter", _) => made_id("bankInner"),
-                    ("ballDriven", _) => made_id("bankOuter"),
-                    ("footTwist", _) => made_id("ballDriven"),
-                    ("ikGoal", _) => made_id("footTwist"),
-                    (_, p) => p,
-                };
-                let r = role("leg", side, piece);
-                let id = place(scene, &rig, &r, &name(side, "leg", piece), parent, m)?;
-                ids.push((piece.into(), id));
-                made.push(Part { role: r, item: id });
-            }
-            let id = |piece: &str| {
-                ids.iter()
-                    .find(|i| i.0 == piece)
-                    .map(|i| i.1)
-                    .expect("made")
-            };
-            limb_ik(
-                scene,
-                &rig,
-                [thigh_c, shin_c, foot_c],
-                id("ikGoal"),
-                id("pole"),
-                default_blend("leg"),
-            )?;
-            follow_turn(scene, toes_c, id("ikToes"), foot_c)?;
-            // The ball controller drives the pivots (ACS3's min/max
-            // split of its turn).
-            let ball = id("ikBall");
-            links::math_with_zero(
-                scene,
-                &tag,
-                "max",
-                (ball, "rot.X"),
-                (id("ballDriven"), "rot.X"),
-            )?;
-            let (up_side, down_side) = if side == Side::Left {
-                ("bankInner", "bankOuter")
-            } else {
-                ("bankOuter", "bankInner")
-            };
-            links::math_with_zero(scene, &tag, "max", (ball, "rot.Z"), (id(up_side), "rot.Z"))?;
-            links::math_with_zero(
-                scene,
-                &tag,
-                "min",
-                (ball, "rot.Z"),
-                (id(down_side), "rot.Z"),
-            )?;
-            if let Some(ik) = scene
-                .animation
-                .rig
-                .pieces
-                .iter()
-                .find(|p| p.item == thigh_c && p.kind == ik::TWO_BONE)
-                .map(|p| p.id)
-            {
-                // Its turn from rest about its own Z (the hip-to-ankle line).
-                let knee_c = id("kneeOrient");
-                let rest = scene.item(knee_c).map_or(0., |i| i.transform.rotation.z);
-                links::expression(
-                    scene,
-                    &tag,
-                    &[("r", knee_c, "rot.Z")],
-                    &format!("r - {}", links::number(rest)),
-                    (ik, "orient"),
-                )?;
-            }
-        }
-        // ---- the arm
-        let j = |piece: &str| rig.joint(&role("arm", side, piece));
-        let c = |piece: &str| rig.controller(&role("arm", side, piece));
-        if let (Some(arm_j), Some(fore_j), Some(hand_j), Some(arm_c), Some(fore_c), Some(hand_c)) = (
-            j("arm"),
-            j("forearm"),
-            j("hand"),
-            c("arm"),
-            c("forearm"),
-            c("hand"),
-        ) {
-            let (shoulder, elbow, wrist) = (at(scene, arm_j), at(scene, fore_j), at(scene, hand_j));
-            let pole_at = elbow + bend_side(shoulder, elbow, wrist, -forward) * (0.3 * size);
-            let hand_id = place(
-                scene,
-                &rig,
-                &role("arm", side, "ikHand"),
-                &name(side, "arm", "ikHand"),
-                Some(space),
-                turned_like(world(scene, hand_j), wrist),
-            )?;
-            let pole_id = place(
-                scene,
-                &rig,
-                &role("arm", side, "pole"),
-                &name(side, "arm", "pole"),
-                Some(space),
-                square(pole_at),
-            )?;
-            made.push(Part {
-                role: role("arm", side, "ikHand"),
-                item: hand_id,
-            });
-            made.push(Part {
-                role: role("arm", side, "pole"),
-                item: pole_id,
-            });
-            limb_ik(
-                scene,
-                &rig,
-                [arm_c, fore_c, hand_c],
-                hand_id,
-                pole_id,
-                default_blend("arm"),
-            )?;
-        }
+        build_leg(scene, &mut b, side)?;
+        build_arm(scene, &mut b, side)?;
     }
+    let made = b.made;
     let c = scene.character_rig_mut(root).expect("checked");
     c.controllers.retain(|p| !is_ik_role(&p.role));
     c.controllers.extend(made);
+    Ok(())
+}
+
+/// The leg on `side`: reverse foot, knee pole and the two-bone IK.
+fn build_leg(scene: &mut Scene, b: &mut IkBuild, side: Side) -> Result<()> {
+    let rig = b.rig;
+    let j = |piece: &str| rig.joint(&role("leg", side, piece));
+    let g = |piece: &str| rig.guide(&role("leg", side, piece));
+    let c = |piece: &str| rig.controller(&role("leg", side, piece));
+    if let (
+        Some(thigh_j),
+        Some(shin_j),
+        Some(foot_j),
+        Some(toes_j),
+        Some(heel_g),
+        Some(tip_g),
+        Some(inner_g),
+        Some(outer_g),
+        Some(thigh_c),
+        Some(shin_c),
+        Some(foot_c),
+        Some(toes_c),
+    ) = (
+        j("thigh"),
+        j("shin"),
+        j("foot"),
+        j("footToes"),
+        g("heel"),
+        g("footTipPivot"),
+        g("bankInner"),
+        g("bankOuter"),
+        c("thigh"),
+        c("shin"),
+        c("foot"),
+        c("footToes"),
+    ) {
+        let (knee, hip, ankle) = (at(scene, shin_j), at(scene, thigh_j), at(scene, foot_j));
+        let pole_at = knee + bend_side(hip, knee, ankle, b.forward) * (0.36 * b.size);
+        // The foot twist ring lies flat (its Z up); the knee ring
+        // goes round the hip-to-ankle line.
+        let flat = DMat4::from_rotation_translation(
+            b.root_q * glam::DQuat::from_rotation_x(-std::f64::consts::FRAC_PI_2),
+            at(scene, toes_j),
+        );
+        let knee_q = glam::DQuat::from_rotation_arc(
+            DVec3::Z,
+            (ankle - hip).try_normalize().unwrap_or(DVec3::NEG_Y),
+        );
+        let places = [
+            ("ikHeel", Some(b.space), b.square(at(scene, heel_g))),
+            ("ikTip", None, b.square(at(scene, tip_g))),
+            ("bankInner", None, b.square(at(scene, inner_g))),
+            ("bankOuter", None, b.square(at(scene, outer_g))),
+            ("ballDriven", None, b.square(at(scene, toes_j))),
+            ("footTwist", None, flat),
+            ("ikBall", None, b.square(at(scene, toes_j))),
+            (
+                "ikToes",
+                None,
+                turned_like(world(scene, toes_j), at(scene, toes_j)),
+            ),
+            ("ikGoal", None, turned_like(world(scene, foot_j), ankle)),
+            (
+                "kneeOrient",
+                Some(shin_c),
+                DMat4::from_rotation_translation(knee_q, knee),
+            ),
+            ("pole", Some(b.space), b.square(pole_at)),
+        ];
+        // Parents: Heel under the b.space; Tip under Heel; the bank
+        // pivots, ball pivot, twist ring and goal in a chain under
+        // Tip; Ball (a driver) and Toes under Tip.
+        let mut ids: Vec<(String, u64)> = Vec::new();
+        for (piece, parent, m) in places {
+            let made_id = |key: &str| ids.iter().find(|i| i.0 == key).map(|i| i.1);
+            let parent = match (piece, parent) {
+                ("ikTip", _) => made_id("ikHeel"),
+                ("bankInner" | "ikBall" | "ikToes", _) => made_id("ikTip"),
+                ("bankOuter", _) => made_id("bankInner"),
+                ("ballDriven", _) => made_id("bankOuter"),
+                ("footTwist", _) => made_id("ballDriven"),
+                ("ikGoal", _) => made_id("footTwist"),
+                (_, p) => p,
+            };
+            let r = role("leg", side, piece);
+            let id = place(scene, rig, &r, &name(side, "leg", piece), parent, m)?;
+            ids.push((piece.into(), id));
+            b.made.push(Part { role: r, item: id });
+        }
+        let id = |piece: &str| {
+            ids.iter()
+                .find(|i| i.0 == piece)
+                .map(|i| i.1)
+                .expect("made")
+        };
+        limb_ik(
+            scene,
+            rig,
+            [thigh_c, shin_c, foot_c],
+            id("ikGoal"),
+            id("pole"),
+            default_blend("leg"),
+        )?;
+        follow_turn(scene, toes_c, id("ikToes"), foot_c)?;
+        // The ball controller drives the pivots (ACS3's min/max
+        // split of its turn).
+        let ball = id("ikBall");
+        links::math_with_zero(
+            scene,
+            &b.tag,
+            "max",
+            (ball, "rot.X"),
+            (id("ballDriven"), "rot.X"),
+        )?;
+        let (up_side, down_side) = if side == Side::Left {
+            ("bankInner", "bankOuter")
+        } else {
+            ("bankOuter", "bankInner")
+        };
+        links::math_with_zero(
+            scene,
+            &b.tag,
+            "max",
+            (ball, "rot.Z"),
+            (id(up_side), "rot.Z"),
+        )?;
+        links::math_with_zero(
+            scene,
+            &b.tag,
+            "min",
+            (ball, "rot.Z"),
+            (id(down_side), "rot.Z"),
+        )?;
+        if let Some(ik) = scene
+            .animation
+            .rig
+            .pieces
+            .iter()
+            .find(|p| p.item == thigh_c && p.kind == ik::TWO_BONE)
+            .map(|p| p.id)
+        {
+            // Its turn from rest about its own Z (the hip-to-ankle line).
+            let knee_c = id("kneeOrient");
+            let rest = scene.item(knee_c).map_or(0., |i| i.transform.rotation.z);
+            links::expression(
+                scene,
+                &b.tag,
+                &[("r", knee_c, "rot.Z")],
+                &format!("r - {}", links::number(rest)),
+                (ik, "orient"),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// The arm on `side`: IK hand, elbow pole and the two-bone IK.
+fn build_arm(scene: &mut Scene, b: &mut IkBuild, side: Side) -> Result<()> {
+    let rig = b.rig;
+    let j = |piece: &str| rig.joint(&role("arm", side, piece));
+    let c = |piece: &str| rig.controller(&role("arm", side, piece));
+    if let (Some(arm_j), Some(fore_j), Some(hand_j), Some(arm_c), Some(fore_c), Some(hand_c)) = (
+        j("arm"),
+        j("forearm"),
+        j("hand"),
+        c("arm"),
+        c("forearm"),
+        c("hand"),
+    ) {
+        let (shoulder, elbow, wrist) = (at(scene, arm_j), at(scene, fore_j), at(scene, hand_j));
+        let pole_at = elbow + bend_side(shoulder, elbow, wrist, -b.forward) * (0.3 * b.size);
+        let hand_id = place(
+            scene,
+            rig,
+            &role("arm", side, "ikHand"),
+            &name(side, "arm", "ikHand"),
+            Some(b.space),
+            turned_like(world(scene, hand_j), wrist),
+        )?;
+        let pole_id = place(
+            scene,
+            rig,
+            &role("arm", side, "pole"),
+            &name(side, "arm", "pole"),
+            Some(b.space),
+            b.square(pole_at),
+        )?;
+        b.made.push(Part {
+            role: role("arm", side, "ikHand"),
+            item: hand_id,
+        });
+        b.made.push(Part {
+            role: role("arm", side, "pole"),
+            item: pole_id,
+        });
+        limb_ik(
+            scene,
+            rig,
+            [arm_c, fore_c, hand_c],
+            hand_id,
+            pole_id,
+            default_blend("arm"),
+        )?;
+    }
     Ok(())
 }
 
