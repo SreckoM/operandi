@@ -20,6 +20,7 @@
 //! each through [`OpDef::scene_reads`], so linking one never waits on (or
 //! loops through) that item's own mesh stack.
 use crate::animation::{ChannelKey, TRANSFORM_CHANNELS};
+use crate::meshop_types::InputScope;
 use crate::meshop_types::{Field, FieldKind, OpContext, OpDef};
 use crate::{Mesh, Result, Scene};
 use glam::{DMat4, DQuat, DVec3};
@@ -151,6 +152,10 @@ fn parse(values: &serde_json::Value) -> Result<SkinValues> {
 }
 
 impl OpDef for SkinDef {
+    fn input_scope(&self, _values: &serde_json::Value, _scene: &crate::Scene) -> InputScope {
+        InputScope::Items
+    }
+
     fn id(&self) -> &str {
         SKIN_OP
     }

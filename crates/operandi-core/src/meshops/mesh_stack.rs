@@ -25,13 +25,18 @@
 //! the op. A loop is refused when made and broken on load (SAFE-07); a
 //! link to a deleted item fails only that op (SAFE-08); hidden items
 //! evaluate as usual (SAFE-09).
+#[cfg(test)]
+mod orbit_tests;
+mod recipe_stamp;
+mod substitution;
 use crate::meshop_selection::SelOp;
 use crate::meshop_selection_items::SelLink;
-use crate::meshop_types::{Linked, OpContext, OpDef, Source, op_def};
+use crate::meshop_types::{InputScope, Linked, OpContext, OpDef, Source, op_def};
 pub use crate::meshop_types::{op_defs, register};
 use crate::time_tick::Tick;
 use crate::{Mesh, Result, Shared};
 use glam::DMat4;
+use recipe_stamp::{RecipeStamp, Request};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -1079,6 +1084,7 @@ struct Entry {
 /// `ops[0..=i]` on `base`.
 #[derive(Clone)]
 struct Chain {
+    stamp: Option<Arc<RecipeStamp>>,
     base: Shared<Mesh>,
     entries: Vec<Entry>,
     /// The top result without group sets, made once so readers (links,
@@ -1176,6 +1182,7 @@ fn run_chain(
         .last()
         .map_or_else(|| base.clone(), |e| e.output.clone());
     Some(Chain {
+        stamp: None,
         base: base.clone(),
         shown: crate::meshop_selection::strip_groups(&top),
         entries,
@@ -1247,6 +1254,7 @@ fn evaluated(chain: &Chain, current: bool) -> Evaluated {
 // ---- the runtime: cache and background evaluation (SAFE-02, SAFE-15) ----
 
 struct Job {
+    stamp: Option<Arc<RecipeStamp>>,
     base: Shared<Mesh>,
     ops: Vec<MeshOp>,
     inputs: Vec<OpInputs>,
@@ -1255,6 +1263,7 @@ struct Job {
 
 #[derive(Default)]
 struct State {
+    substitution: Option<Arc<substitution::Substitution>>,
     chains: HashMap<u64, Chain>,
     jobs: HashMap<u64, Job>,
     background: bool,
@@ -1262,6 +1271,16 @@ struct State {
     limits: Limits,
     /// What a pointer drag in the app does to evaluations (#980).
     interaction: Interaction,
+}
+
+impl State {
+    fn clear_results(&mut self) {
+        self.chains.clear();
+        self.substitution = None;
+        for (_, job) in self.jobs.drain() {
+            job.cancel.store(true, Ordering::SeqCst);
+        }
+    }
 }
 
 /// How background evaluations behave while the app's pointer is held down
@@ -1294,6 +1313,8 @@ pub struct Runtime {
     state: Arc<Mutex<State>>,
     /// Ops run so far (tests check MO-03 with it).
     runs: Arc<AtomicU64>,
+    #[cfg(test)]
+    input_checks: Arc<AtomicU64>,
 }
 impl PartialEq for Runtime {
     /// The cache is not document state.
@@ -1313,12 +1334,7 @@ impl Runtime {
     /// Drops every cached result, so each stack runs again: a kit's
     /// mesh operations became runnable or stopped (kit_meshop.rs).
     pub fn forget_results(&self) {
-        let mut s = self.lock();
-        s.chains.clear();
-        for job in s.jobs.values() {
-            job.cancel.store(true, Ordering::SeqCst);
-        }
-        s.jobs.clear();
+        self.lock().clear_results();
     }
     /// Background mode: `result` never blocks; evaluations run on worker
     /// threads and `waker` asks for a repaint when one lands.
@@ -1350,7 +1366,7 @@ impl Runtime {
     pub fn set_limits(&self, limits: Limits) {
         let mut s = self.lock();
         s.limits = limits;
-        s.chains.clear();
+        s.clear_results();
     }
     /// Ops run so far.
     pub fn op_runs(&self) -> u64 {
@@ -1372,7 +1388,7 @@ impl Runtime {
         reader: u64,
         id: u64,
         want: Want,
-        visiting: &mut Vec<u64>,
+        request: &mut Request,
     ) -> Option<Linked> {
         let fail = |reason: &str| {
             Some(Linked {
@@ -1380,7 +1396,8 @@ impl Runtime {
                 source: Err(reason.into()),
             })
         };
-        if id == reader || visiting.contains(&id) {
+        if id == reader || request.visiting.contains(&id) {
+            request.reads.scope = InputScope::Live;
             return fail(LOOP_INPUT);
         }
         // Joints link too, for the skin (skin.rs): their mesh is empty.
@@ -1391,12 +1408,9 @@ impl Runtime {
             return fail(MISSING_INPUT);
         };
         let mesh = if source.mesh_stack.is_some() {
-            visiting.push(reader);
-            let result = match want {
-                Want::Display => self.result_in(scene, source, visiting),
-                Want::Final => self.current_in(scene, source, visiting),
-            };
-            visiting.pop();
+            request.visiting.push(reader);
+            let result = self.request(scene, source, want, request);
+            request.visiting.pop();
             match result {
                 Some(e) if e.current => e.mesh,
                 _ => return None,
@@ -1432,8 +1446,10 @@ impl Runtime {
         item: &crate::Item,
         ops: &[MeshOp],
         want: Want,
-        visiting: &mut Vec<u64>,
+        request: &mut Request,
     ) -> Option<Vec<OpInputs>> {
+        #[cfg(test)]
+        self.input_checks.fetch_add(1, Ordering::Relaxed);
         let mut out = Vec::with_capacity(ops.len());
         for op in ops {
             if !op.enabled {
@@ -1442,9 +1458,18 @@ impl Runtime {
             }
             let kind = op.kind.revived();
             let time = kind.uses_time().then_some(scene.time.current);
+            request.reads.time |= time.is_some();
+            request.reads.selections |= !op.selection.is_empty();
+            let scope = match (kind.as_ref(), kind.def()) {
+                (OpKind::Op { values, .. }, Some(def)) => def.input_scope(values, scene),
+                _ => InputScope::Live,
+            };
+            request.reads.scope = request.reads.scope.max(scope);
             let mut links = Vec::new();
             for id in kind.links(scene) {
-                links.push(self.resolve(scene, item.id, id, want, visiting)?);
+                request.reads.placement(scene, item.id);
+                request.reads.placement(scene, id);
+                links.push(self.resolve(scene, item.id, id, want, request)?);
             }
             let falloffs = if crate::meshop_tool_chain::takes_falloff(kind.type_id()) {
                 crate::meshop_tool_chain::resolve(scene, item.id, &op.falloffs)
@@ -1452,7 +1477,11 @@ impl Runtime {
                 Default::default()
             };
             let selection = op.selection_rows(&scene.selection_items);
+            if !op.falloffs.is_empty() {
+                request.reads.scope = request.reads.scope.max(InputScope::Items);
+            }
             let selection_world = if crate::meshop_selection::uses_world(&selection) {
+                request.reads.placement(scene, item.id);
                 scene.world_matrix(item.id).unwrap_or(DMat4::IDENTITY)
             } else {
                 DMat4::IDENTITY
@@ -1482,7 +1511,7 @@ impl Runtime {
     ) -> Option<Vec<crate::splat_stack::OpInput>> {
         let stack = item.mesh_stack.as_ref()?;
         let want = if current { Want::Final } else { Want::Display };
-        let inputs = self.inputs_for(scene, item, &stack.ops, want, &mut Vec::new())?;
+        let inputs = self.inputs_for(scene, item, &stack.ops, want, &mut Request::default())?;
         Some(
             inputs
                 .into_iter()
@@ -1500,31 +1529,70 @@ impl Runtime {
     /// `None` before the first one (SAFE-17 placeholder). Synchronous mode
     /// always returns a current result.
     pub fn result(&self, scene: &crate::Scene, item: &crate::Item) -> Option<Evaluated> {
-        self.result_in(scene, item, &mut Vec::new())
+        self.request(scene, item, Want::Display, &mut Request::default())
+    }
+    fn request(
+        &self,
+        scene: &crate::Scene,
+        item: &crate::Item,
+        want: Want,
+        request: &mut Request,
+    ) -> Option<Evaluated> {
+        {
+            let s = self.lock();
+            if let Some(chain) = s.chains.get(&item.id)
+                && let Some(stamp) = &chain.stamp
+                && stamp.matches(scene, item)
+            {
+                stamp.inherit(request);
+                return Some(evaluated(chain, true));
+            }
+            if want == Want::Display
+                && s.background
+                && let Some(stamp) = s.jobs.get(&item.id).and_then(|job| job.stamp.as_ref())
+                && stamp.matches(scene, item)
+            {
+                return s.chains.get(&item.id).map(|chain| evaluated(chain, false));
+            }
+        }
+        // A child records its own dependencies, then passes them up to the
+        // reader. Sibling stacks in the display list stay independent.
+        let mut parent = std::mem::take(&mut request.reads);
+        let result = match want {
+            Want::Display => self.result_in(scene, item, request),
+            Want::Final => self.current_in(scene, item, request),
+        };
+        if !request.visiting.is_empty() {
+            parent.include(&request.reads);
+        }
+        request.reads = parent;
+        result
     }
     fn result_in(
         &self,
         scene: &crate::Scene,
         item: &crate::Item,
-        visiting: &mut Vec<u64>,
+        request: &mut Request,
     ) -> Option<Evaluated> {
         let stack = item.mesh_stack.as_ref()?;
         let last = |s: &State| s.chains.get(&item.id).map(|c| evaluated(c, false));
-        let Some(inputs) = self.inputs_for(scene, item, &stack.ops, Want::Display, visiting) else {
+        let Some(inputs) = self.inputs_for(scene, item, &stack.ops, Want::Display, request) else {
             // A linked item is still evaluating: keep the last result.
             return last(&self.lock());
         };
+        let stamp = RecipeStamp::capture(scene, item, request);
         let mut s = self.lock();
         let limits = s.limits;
-        if let Some(chain) = s.chains.get(&item.id)
+        if let Some(chain) = s.chains.get_mut(&item.id)
             && chain.complete(item.mesh.shared(), &stack.ops, &inputs)
         {
+            chain.stamp = stamp;
             return Some(evaluated(chain, true));
         }
         if !s.background {
             let reuse = s.chains.get(&item.id).cloned();
             drop(s);
-            let chain = run_chain(
+            let mut chain = run_chain(
                 item.mesh.shared(),
                 &stack.ops,
                 &inputs,
@@ -1533,6 +1601,7 @@ impl Runtime {
                 limits,
                 &self.runs,
             )?;
+            chain.stamp = stamp;
             let out = evaluated(&chain, true);
             self.lock().chains.insert(item.id, chain);
             return Some(out);
@@ -1559,6 +1628,7 @@ impl Runtime {
             s.jobs.insert(
                 item.id,
                 Job {
+                    stamp,
                     base: item.mesh.clone().into(),
                     ops: stack.ops.clone(),
                     inputs: inputs.clone(),
@@ -1600,8 +1670,9 @@ impl Runtime {
             if !newest {
                 return;
             }
-            s.jobs.remove(&id);
-            if let Some(chain) = chain {
+            let job = s.jobs.remove(&id);
+            if let Some(mut chain) = chain {
+                chain.stamp = job.and_then(|job| job.stamp);
                 s.chains.insert(id, chain);
             }
             s.waker.clone()
@@ -1677,26 +1748,28 @@ impl Runtime {
     /// items too). Freeze and export use it: they need the result of the
     /// recipe as it is now (SAFE-14), never a stale one.
     pub fn current(&self, scene: &crate::Scene, item: &crate::Item) -> Option<Evaluated> {
-        self.current_in(scene, item, &mut Vec::new())
+        self.request(scene, item, Want::Final, &mut Request::default())
     }
     fn current_in(
         &self,
         scene: &crate::Scene,
         item: &crate::Item,
-        visiting: &mut Vec<u64>,
+        request: &mut Request,
     ) -> Option<Evaluated> {
         let stack = item.mesh_stack.as_ref()?;
-        let inputs = self.inputs_for(scene, item, &stack.ops, Want::Final, visiting)?;
+        let inputs = self.inputs_for(scene, item, &stack.ops, Want::Final, request)?;
+        let stamp = RecipeStamp::capture(scene, item, request);
         let (reuse, limits) = {
-            let s = self.lock();
+            let mut s = self.lock();
+            if let Some(chain) = s.chains.get_mut(&item.id)
+                && chain.complete(item.mesh.shared(), &stack.ops, &inputs)
+            {
+                chain.stamp = stamp;
+                return Some(evaluated(chain, true));
+            }
             (s.chains.get(&item.id).cloned(), s.limits)
         };
-        if let Some(c) = &reuse
-            && c.complete(item.mesh.shared(), &stack.ops, &inputs)
-        {
-            return Some(evaluated(c, true));
-        }
-        let chain = run_chain(
+        let mut chain = run_chain(
             item.mesh.shared(),
             &stack.ops,
             &inputs,
@@ -1705,6 +1778,7 @@ impl Runtime {
             limits,
             &self.runs,
         )?;
+        chain.stamp = stamp;
         let out = evaluated(&chain, true);
         // Keep it: the next request for the same recipe reuses it. A
         // background job for an older recipe can't overwrite it with a
@@ -1727,12 +1801,13 @@ impl Runtime {
     /// frees its cache) and of items that no longer have a stack.
     pub fn retain(&self, scene: &crate::Scene) {
         let mut s = self.lock();
-        let live = |id: &u64| {
-            scene
-                .items
-                .iter()
-                .any(|i| i.id == *id && i.mesh_stack.is_some())
-        };
+        if s.substitution
+            .as_ref()
+            .is_some_and(|saved| saved.document != scene.items.stamp())
+        {
+            s.substitution = None;
+        }
+        let live = |id: &u64| scene.item(*id).is_some_and(|i| i.mesh_stack.is_some());
         s.chains.retain(|id, _| live(id));
         let gone: Vec<u64> = s.jobs.keys().copied().filter(|id| !live(id)).collect();
         for id in gone {
@@ -1766,48 +1841,24 @@ impl Runtime {
         base_edit: Option<u64>,
         current: bool,
     ) -> Option<crate::Scene> {
-        if !scene
-            .items
-            .iter()
-            .any(|i| i.mesh_stack.is_some() && Some(i.id) != base_edit)
-        {
-            return None;
-        }
-        self.retain(scene);
-        let mut out = scene.clone();
-        for (index, item) in out.items.iter_mut().enumerate() {
-            if item.mesh_stack.is_none() || Some(item.id) == base_edit {
-                continue;
-            }
-            let original = &scene.items[index];
-            if original
-                .mesh_stack
+        let saved = {
+            let state = self.lock();
+            state
+                .substitution
                 .as_ref()
-                .is_some_and(crate::skin::only_skin)
-            {
-                out.animation
-                    .rig
-                    .skin_bases
-                    .insert(item.id, original.mesh.clone());
-            }
-            let result = if current {
-                self.current(scene, original)
-            } else {
-                self.result(scene, original)
-            };
-            item.mesh = match result {
-                Some(e) => e.mesh.into(),
-                None => Default::default(),
-            };
-            item.elements = Default::default();
-            if out.selection.item == Some(item.id) {
-                out.selection.vertices.clear();
-                out.selection.edges.clear();
-                out.selection.faces.clear();
-            }
-            out.selection.others.remove(&item.id);
+                .filter(|saved| saved.matches(scene, base_edit, &state))
+                .cloned()
+        };
+        if let Some(saved) = saved {
+            return saved.apply(scene);
         }
-        Some(out)
+        let want = if current { Want::Final } else { Want::Display };
+        let saved = Arc::new(substitution::Substitution::build(
+            self, scene, base_edit, want,
+        ));
+        let out = saved.apply(scene);
+        self.lock().substitution = Some(saved);
+        out
     }
 }
 

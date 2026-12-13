@@ -27,6 +27,7 @@
 //! the trust gate is a security boundary against a determined attacker:
 //! together they keep a hallucinated `open()` or a scene that "phones
 //! home" from running unasked.
+use crate::meshop_types::InputScope;
 use crate::meshop_types::{Field, FieldKind, OpContext, OpDef, OpNote};
 use crate::{Face, Mesh, Result};
 use serde::{Deserialize, Serialize};
@@ -724,6 +725,10 @@ pub const NOT_APPROVED: &str = "Not approved on this computer yet: read the scri
      Approve in Properties (or pymeshop_set_code with approve true)";
 
 impl OpDef for PythonMeshOp {
+    fn input_scope(&self, _values: &serde_json::Value, _scene: &crate::Scene) -> InputScope {
+        InputScope::Values
+    }
+
     fn id(&self) -> &str {
         PYTHON_MESHOP
     }

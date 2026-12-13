@@ -61,6 +61,12 @@ else in the stack changes. Add a test file in `tests/` and a guide page.
   any editor exists. An op type that isn't registered yet loads as a
   placeholder that keeps its data, and runs once a kit registers it. Never
   drop unknown ops' data.
+- `OpDef::input_scope` declares what `links` and `scene_reads` can read.
+  Typed ops get the values-only scope. An op that expands links through the
+  item hierarchy also depends on the item list. The runtime tracks linked
+  stack results, time, selections and falloffs as it resolves them. Keep the
+  default live scope for callbacks that read outside the document, such as
+  a kit worker's revision.
 - A deformer op only moves points; it never changes topology.
 - Tool Chain falloffs are read in the mesh item's own space, falloff
   item placement included (FLS-01/02): never feed the mesh's world

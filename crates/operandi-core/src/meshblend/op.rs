@@ -8,6 +8,7 @@
 //! used: the result is the blend of the sources alone.
 use super::evaluate::{Input, evaluate};
 use super::recipe::Recipe;
+use crate::meshop_types::InputScope;
 use crate::meshop_types::{Field, FieldKind, OpContext, OpDef, OpNote};
 use crate::{Mesh, Result};
 use std::collections::VecDeque;
@@ -196,6 +197,10 @@ struct MeshBlendOp {
 }
 
 impl OpDef for MeshBlendOp {
+    fn input_scope(&self, _values: &serde_json::Value, _scene: &crate::Scene) -> InputScope {
+        InputScope::Values
+    }
+
     fn id(&self) -> &str {
         MESHBLEND_OP
     }

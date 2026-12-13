@@ -256,8 +256,27 @@ impl OpContext<'_> {
     }
 }
 
+/// Inputs of an op definition's `links` and `scene_reads` callbacks.
+/// The runtime also tracks the linked results, row selections, falloffs and
+/// declared time dependency. A kit may additionally poll a worker revision.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum InputScope {
+    /// Link ids come from the saved values, with no additional scene reads.
+    #[default]
+    Values,
+    /// May discover other items or read their current and setup placements.
+    Items,
+    /// May read inputs outside those stamps, including external worker state.
+    Live,
+}
+
 /// One op type (KIT-1, K7).
 pub trait OpDef: Send + Sync {
+    /// The default preserves live callbacks for third-party definitions.
+    fn input_scope(&self, _values: &serde_json::Value, _scene: &crate::Scene) -> InputScope {
+        InputScope::Live
+    }
+
     /// Legacy kit definitions can be replaced by that same kit's worker.
     fn legacy_kit(&self) -> Option<&str> {
         None
@@ -450,6 +469,10 @@ impl<T: TypedOp> Typed<T> {
     }
 }
 impl<T: TypedOp> OpDef for Typed<T> {
+    fn input_scope(&self, _values: &serde_json::Value, _scene: &crate::Scene) -> InputScope {
+        InputScope::Values
+    }
+
     fn id(&self) -> &str {
         self.id
     }
@@ -510,6 +533,10 @@ pub fn with_element(defs: Vec<Arc<dyn OpDef>>, element: SelElement) -> Vec<Arc<d
         .collect()
 }
 impl OpDef for WithElement {
+    fn input_scope(&self, values: &serde_json::Value, scene: &crate::Scene) -> InputScope {
+        self.inner.input_scope(values, scene)
+    }
+
     fn id(&self) -> &str {
         self.inner.id()
     }

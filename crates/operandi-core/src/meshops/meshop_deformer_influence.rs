@@ -15,6 +15,7 @@
 //! (so the points it picked are numbered as in the base mesh); otherwise
 //! the step loads as Entire Mesh and says so on its row until its
 //! Influence is set.
+use crate::meshop_types::InputScope;
 use crate::meshop_types::{Field, FieldKind, OpContext, OpDef, OpNote, SelElement};
 use crate::{Mesh, Result, Scene};
 use std::collections::{BTreeMap, BTreeSet};
@@ -238,6 +239,10 @@ fn joined(inner: serde_json::Value, s: &Split) -> serde_json::Value {
 }
 
 impl OpDef for Deformer {
+    fn input_scope(&self, values: &serde_json::Value, scene: &crate::Scene) -> InputScope {
+        split(values).map_or(InputScope::Live, |s| self.inner.input_scope(&s.rest, scene))
+    }
+
     fn id(&self) -> &str {
         self.inner.id()
     }

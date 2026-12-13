@@ -27,6 +27,7 @@
 //! - Randomize and the random selector use Operandi's own stable hash, so
 //!   the picks differ from the kit's for the same seed.
 use crate::mesh_stack_builtin::{check, choice, count, distance};
+use crate::meshop_types::InputScope;
 use crate::meshop_types::{Field, FieldKind, OpContext, OpDef, OpNote, Typed, TypedOp};
 use crate::{Mesh, Result};
 use glam::DVec3;
@@ -427,6 +428,10 @@ pub(crate) fn entries() -> Vec<Arc<dyn OpDef>> {
 /// The table entry, with the values that don't apply greyed (UIC-117).
 struct ModifierDef(Typed<TextModifierOp>);
 impl OpDef for ModifierDef {
+    fn input_scope(&self, _values: &serde_json::Value, _scene: &crate::Scene) -> InputScope {
+        InputScope::Values
+    }
+
     fn id(&self) -> &str {
         self.0.id()
     }

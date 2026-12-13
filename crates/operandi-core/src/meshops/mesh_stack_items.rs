@@ -22,6 +22,7 @@
 //! `hierarchy`); reference files store them as links and a tag (BOP-01,
 //! MM-02/03), which the LXO reader and writer translate.
 use crate::boolean::{BooleanOp, Gathered, Input, boolean_gathered};
+use crate::meshop_types::InputScope;
 use crate::meshop_types::{
     Field, FieldKind, OpContext, OpDef, Source, Typed, TypedOp, field_links,
 };
@@ -486,6 +487,20 @@ struct ExpandLinks<T> {
     created: fn(&mut serde_json::Value, &[u64]),
 }
 impl<T: TypedOp> OpDef for ExpandLinks<T> {
+    fn input_scope(&self, values: &serde_json::Value, scene: &crate::Scene) -> InputScope {
+        // Group and hierarchy expansion can acquire a child outside the
+        // previous link set. Direct mesh sources only read their named items.
+        if values["hierarchy"] == true
+            || field_links(self.fields(), values)
+                .into_iter()
+                .any(|id| scene.item(id).is_some_and(|item| !item.is_mesh()))
+        {
+            InputScope::Items
+        } else {
+            InputScope::Values
+        }
+    }
+
     fn id(&self) -> &str {
         self.inner.id()
     }

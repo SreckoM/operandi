@@ -28,6 +28,7 @@
 //! - Empty text shows the sample text while Placeholder When Empty is on,
 //!   and adds nothing while it's off.
 use crate::mesh_stack_builtin::{check, choice, count, distance};
+use crate::meshop_types::InputScope;
 use crate::meshop_types::{Field, FieldKind, OpContext, OpDef, OpNote, Typed, TypedOp};
 use crate::typeop_document::{self as doc, Align, BlockRotate, Document, StyleMap};
 use crate::typeop_effect as fx;
@@ -1109,6 +1110,10 @@ pub(crate) fn entries() -> Vec<Arc<dyn OpDef>> {
 /// The table entry, with the values that don't apply greyed (UIC-117).
 struct RichTextDef(Typed<RichTextOp>);
 impl OpDef for RichTextDef {
+    fn input_scope(&self, _values: &serde_json::Value, _scene: &crate::Scene) -> InputScope {
+        InputScope::Values
+    }
+
     fn id(&self) -> &str {
         self.0.id()
     }

@@ -19,6 +19,7 @@
 //! out afresh for every time from the half second before it
 //! ([`WINDOW`]), so a frame looks the same however you got there
 //! (MU-31).
+use crate::meshop_types::InputScope;
 use crate::meshop_types::{Field, FieldKind, OpContext, OpDef, OpNote};
 use crate::time_tick::Tick;
 use crate::{Face, Mesh, Result, Scene};
@@ -820,6 +821,15 @@ struct MuscleDef {
 }
 
 impl OpDef for MuscleDef {
+    fn input_scope(&self, values: &serde_json::Value, scene: &Scene) -> InputScope {
+        // A jiggle spring advances between draws even at the same scene time.
+        if self.uses_time_with(values) || (values["collide"] == true && any_jiggle(scene)) {
+            InputScope::Live
+        } else {
+            InputScope::Items
+        }
+    }
+
     fn id(&self) -> &str {
         MUSCLE_OP
     }
@@ -1008,6 +1018,19 @@ struct PushDef {
 const PER_MUSCLE: usize = 1 + SHAPE_READS;
 
 impl OpDef for PushDef {
+    fn input_scope(&self, values: &serde_json::Value, scene: &Scene) -> InputScope {
+        let jiggling = parse_push(values).is_ok_and(|v| {
+            v.muscles
+                .iter()
+                .any(|&id| muscle_op(scene, id).is_some_and(|(_, muscle)| muscle.jiggle > 0.))
+        });
+        if jiggling {
+            InputScope::Live
+        } else {
+            InputScope::Items
+        }
+    }
+
     fn id(&self) -> &str {
         PUSH_OP
     }

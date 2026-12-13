@@ -26,6 +26,7 @@ use crate::cable_sim_scene::{
 use crate::curves::{self, CurveKind};
 use crate::mesh_stack_builtin::{check, choice, count, distance};
 use crate::meshop_curve_common::{drop_faces, kind_of, points_of, push_curve};
+use crate::meshop_types::InputScope;
 use crate::meshop_types::{Field, FieldKind, OpContext, OpDef, OpNote, Typed, TypedOp};
 use crate::{Mesh, Result, Scene};
 use glam::{DMat3, DMat4, DVec3, DVec4};
@@ -1776,6 +1777,15 @@ pub const BAKE_KEYS: [&str; 21] = [
 struct SimDef(Typed<CableSimOp>);
 
 impl OpDef for SimDef {
+    fn input_scope(&self, values: &serde_json::Value, _scene: &Scene) -> InputScope {
+        // A driver can read any channel, including one outside the item list.
+        if values["inputMode"].as_u64() == Some(u64::from(INPUT_DRIVER)) {
+            InputScope::Live
+        } else {
+            InputScope::Values
+        }
+    }
+
     fn id(&self) -> &str {
         self.0.id()
     }
