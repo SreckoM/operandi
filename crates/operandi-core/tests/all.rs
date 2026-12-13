@@ -529,6 +529,8 @@ mod loop_slice_surface_probe;
 mod loop_symmetry;
 #[path = "lxo.rs"]
 mod lxo;
+#[path = "lxo_acs3_rig_read.rs"]
+mod lxo_acs3_rig_read;
 #[cfg(operandi_specs)]
 #[path = "lxo_anim_rig_spec.rs"]
 mod lxo_anim_rig_spec;
