@@ -1016,4 +1016,91 @@ pub(super) const COMMANDS: &[Entry] = &[
         .undo()
         .operandi()
         .example("operandi.acs.skeletonBake preset:unrealBiped start:0 end:24"),
+    // Auto Rig module commands (ACS3 parity lane 2f; acs3_module_commands.rs).
+    script("operandi.acs.moduleAdd", Items, "Add Module (ACS3 rs.module.add): adds a Joint, Adv Joint, Aim At Joint or FK Chain module to an Auto Rig, plugged into another module's socket.")
+        .on_editor(
+            "Add a module of kind with new guides above its socket (or at at), one undo step made in Setup. Build Skeleton then makes its joints and controller. Spines, arms and legs come from duplicating or mirroring one the rig has.",
+            &[
+            jopt("rig", "integer", "The rig's root (default the selected rig, else the newest)."),
+            jreq("kind", "string", "std.joint, std.advJoint, std.aimAtJoint or std.fkChain."),
+            jreq("name", "string", "Its name: letters and digits, starting with a letter (tail)."),
+            jopt("side", "string", "center (default), left or right."),
+            jopt("plug", "string", "The module it plugs into (spine.C); default none (a root module)."),
+            jopt("socket", "string", "The socket it plugs into (default that module's end: a chain's end, a limb's last joint)."),
+            jopt("count", "integer", "A chain's segments, 1 to 16 (default 1)."),
+            jopt("controller", "boolean", "Whether it gets FK controllers (default true)."),
+            jopt("at", "string", "x,y,z world place of its first guide (default above its socket)."),
+        ],
+            crate::rigging::acs3_module_commands::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.acs.moduleAdd kind:std.fkChain name:tail plug:spine.C socket:root count:4"),
+    script("operandi.acs.moduleDelete", Items, "Delete Module (ACS3 rs.module.delete): removes an Auto Rig module, its submodules and their guides.")
+        .on_editor(
+            "Delete a module with its submodules and guides, one undo step made in Setup. A right (lead side) module takes its left mirror twin along, as in ACS3; modules plugged into it are disconnected. Build Skeleton then removes its joints and controllers.",
+            &[jopt("rig", "integer", "The rig's root (default the selected rig, else the newest)."), jreq("module", "string", "The module's id: name.side (arm.L, neck.C).")],
+            crate::rigging::acs3_module_commands::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.acs.moduleDelete module:pinky.L"),
+    script("operandi.acs.moduleDuplicate", Items, "Duplicate Module (ACS3 rs.module.duplicate): copies an Auto Rig module and its submodules with their guides.")
+        .on_editor(
+            "Duplicate a module and its submodules, one undo step made in Setup. The copy is named after it with a number (index2) and its guides move by offX, offY, offZ.",
+            &[
+            jopt("rig", "integer", "The rig's root (default the selected rig, else the newest)."),
+            jreq("module", "string", "The module's id: name.side (arm.L, neck.C)."),
+            jopt("offX", "number", "Guide offset X in metres (default -0.1)."),
+            jopt("offY", "number", "Guide offset Y in metres (default 0)."),
+            jopt("offZ", "number", "Guide offset Z in metres (default 0.1)."),
+        ],
+            crate::rigging::acs3_module_commands::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.acs.moduleDuplicate module:index.L"),
+    script("operandi.acs.moduleMirror", Items, "Mirror Module (ACS3 rs.module.mirror): copies a left or right Auto Rig module to the other side with mirrored guides.")
+        .on_editor(
+            "Copy a left or right module and its submodules to the other side, guides mirrored across the rig's X = 0 plane, one undo step made in Setup. Plugs into sided modules go to their twins. With symmetry true the two become mirror twins. Centre modules don't mirror.",
+            &[
+            jopt("rig", "integer", "The rig's root (default the selected rig, else the newest)."),
+            jreq("module", "string", "The module's id: name.side (arm.L, neck.C)."),
+            jopt("symmetry", "boolean", "Link the copy and the original as mirror twins (default false)."),
+        ],
+            crate::rigging::acs3_module_commands::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.acs.moduleMirror module:tentacle.L symmetry:true"),
+    script("operandi.acs.moduleRename", Items, "Rename Module (ACS3 rs.module.name): gives an Auto Rig module a new name; its parts and guides follow.")
+        .on_editor(
+            "Rename a module, one undo step made in Setup. Its guides, joints and controllers keep their items and take the new name in their roles; plugs, owners and twins naming it follow. Built-in features (IK, stretch, panels) find the Biped's arms, legs and spine by their names, so renaming those turns their features off.",
+            &[
+            jopt("rig", "integer", "The rig's root (default the selected rig, else the newest)."),
+            jreq("module", "string", "The module's id: name.side (arm.L, neck.C)."),
+            jreq("name", "string", "The new name: letters and digits, starting with a letter."),
+        ],
+            crate::rigging::acs3_module_commands::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.acs.moduleRename module:tail.C name:tailA"),
+    script("operandi.acs.moduleSet", Items, "Module Properties (ACS3 module properties, rs.module.side): sets an Auto Rig module's side, segment count, controller, plug or socket.")
+        .on_editor(
+            "Set one or more properties of a module, one undo step made in Setup: side (with its submodules), count (a chain's segments; it then stops following the rig-wide option), controller, plug (another module, or none) and socket. Build Skeleton applies them.",
+            &[
+            jopt("rig", "integer", "The rig's root (default the selected rig, else the newest)."),
+            jreq("module", "string", "The module's id: name.side (arm.L, neck.C)."),
+            jopt("side", "string", "center, left or right."),
+            jopt("count", "integer", "A chain's segments, 1 to 16."),
+            jopt("controller", "boolean", "Whether it has FK controllers."),
+            jopt("plug", "string", "The module it plugs into, or none."),
+            jopt("socket", "string", "The socket it plugs into."),
+        ],
+            crate::rigging::acs3_module_commands::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.acs.moduleSet module:neck.C count:3"),
 ];

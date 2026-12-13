@@ -22,10 +22,10 @@ pub fn run(e: &mut Editor, name: &str, a: &Args) -> Result<Option<Command>> {
     let path = Path::new(path);
     match name {
         "operandi.acs.presetSave" => {
-            let kind = text(a, "kind").ok_or("Give kind: guide, pose or action")?;
+            let kind = text(a, "kind").ok_or("Give kind: guide, pose, action or rig")?;
             let kind = Kind::parse(kind)
-                .ok_or_else(|| format!("kind is guide, pose or action, not {kind}"))?;
-            if kind != Kind::Guide && rig.controllers.is_empty() {
+                .ok_or_else(|| format!("kind is guide, pose, action or rig, not {kind}"))?;
+            if !matches!(kind, Kind::Guide | Kind::Rig) && rig.controllers.is_empty() {
                 return Err("The rig has no controllers yet (Build Skeleton)".into());
             }
             let preset = presets::capture(&e.scene, &rig, kind)?;
@@ -74,6 +74,9 @@ pub fn run(e: &mut Editor, name: &str, a: &Args) -> Result<Option<Command>> {
                         Ok(presets::apply_pose(&mut e.scene, &rig, &values)? > 0)
                     })?
                 }
+                Kind::Rig => setup_step(e, root, &label, |e| {
+                    Ok(presets::apply_rig(&mut e.scene, &rig, &preset)? > 0)
+                })?,
                 Kind::Action => e.anim_step(&label, |e| {
                     Ok(presets::apply_action(&mut e.scene, &rig, &preset)? > 0)
                 })?,

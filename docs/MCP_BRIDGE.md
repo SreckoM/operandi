@@ -1724,6 +1724,41 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `preset` (string): none (default), unrealBiped or unrealRetargetBiped.
   - `start` (number): First frame (default the rig's first key, or 0).
   - `end` (number): Last frame (default the rig's last key, or 1).
+- **`operandi.acs.moduleAdd`** — Add a module of kind with new guides above its socket (or at at), one undo step made in Setup. Build Skeleton then makes its joints and controller. Spines, arms and legs come from duplicating or mirroring one the rig has.
+  - `rig` (integer): The rig's root (default the selected rig, else the newest).
+  - `kind` (string, required): std.joint, std.advJoint, std.aimAtJoint or std.fkChain.
+  - `name` (string, required): Its name: letters and digits, starting with a letter (tail).
+  - `side` (string): center (default), left or right.
+  - `plug` (string): The module it plugs into (spine.C); default none (a root module).
+  - `socket` (string): The socket it plugs into (default that module's end: a chain's end, a limb's last joint).
+  - `count` (integer): A chain's segments, 1 to 16 (default 1).
+  - `controller` (boolean): Whether it gets FK controllers (default true).
+  - `at` (string): x,y,z world place of its first guide (default above its socket).
+- **`operandi.acs.moduleDelete`** — Delete a module with its submodules and guides, one undo step made in Setup. A right (lead side) module takes its left mirror twin along, as in ACS3; modules plugged into it are disconnected. Build Skeleton then removes its joints and controllers.
+  - `rig` (integer): The rig's root (default the selected rig, else the newest).
+  - `module` (string, required): The module's id: name.side (arm.L, neck.C).
+- **`operandi.acs.moduleDuplicate`** — Duplicate a module and its submodules, one undo step made in Setup. The copy is named after it with a number (index2) and its guides move by offX, offY, offZ.
+  - `rig` (integer): The rig's root (default the selected rig, else the newest).
+  - `module` (string, required): The module's id: name.side (arm.L, neck.C).
+  - `offX` (number): Guide offset X in metres (default -0.1).
+  - `offY` (number): Guide offset Y in metres (default 0).
+  - `offZ` (number): Guide offset Z in metres (default 0.1).
+- **`operandi.acs.moduleMirror`** — Copy a left or right module and its submodules to the other side, guides mirrored across the rig's X = 0 plane, one undo step made in Setup. Plugs into sided modules go to their twins. With symmetry true the two become mirror twins. Centre modules don't mirror.
+  - `rig` (integer): The rig's root (default the selected rig, else the newest).
+  - `module` (string, required): The module's id: name.side (arm.L, neck.C).
+  - `symmetry` (boolean): Link the copy and the original as mirror twins (default false).
+- **`operandi.acs.moduleRename`** — Rename a module, one undo step made in Setup. Its guides, joints and controllers keep their items and take the new name in their roles; plugs, owners and twins naming it follow. Built-in features (IK, stretch, panels) find the Biped's arms, legs and spine by their names, so renaming those turns their features off.
+  - `rig` (integer): The rig's root (default the selected rig, else the newest).
+  - `module` (string, required): The module's id: name.side (arm.L, neck.C).
+  - `name` (string, required): The new name: letters and digits, starting with a letter.
+- **`operandi.acs.moduleSet`** — Set one or more properties of a module, one undo step made in Setup: side (with its submodules), count (a chain's segments; it then stops following the rig-wide option), controller, plug (another module, or none) and socket. Build Skeleton applies them.
+  - `rig` (integer): The rig's root (default the selected rig, else the newest).
+  - `module` (string, required): The module's id: name.side (arm.L, neck.C).
+  - `side` (string): center, left or right.
+  - `count` (integer): A chain's segments, 1 to 16.
+  - `controller` (boolean): Whether it has FK controllers.
+  - `plug` (string): The module it plugs into, or none.
+  - `socket` (string): The socket it plugs into.
 - **`operandi.key.offset`** — Move the selected keys by frames in time and by value, one undo step (GE-40/45).
   - `frames` (number): Frames to move by (default 0).
   - `value` (number): Value to add (default 0).

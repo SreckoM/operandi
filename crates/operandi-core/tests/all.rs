@@ -69,6 +69,8 @@ mod acs3_ik;
 mod acs3_ikfk;
 #[path = "acs3_leftovers.rs"]
 mod acs3_leftovers;
+#[path = "acs3_module_commands.rs"]
+mod acs3_module_commands;
 #[path = "acs3_modules.rs"]
 mod acs3_modules;
 #[path = "acs3_retarget.rs"]

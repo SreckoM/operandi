@@ -36,7 +36,8 @@
 //! skipped. Not ported yet: thumbnails, the world-space offset of
 //! character-space controllers (ACS3 `_checkAndApplyWorldOffset`).
 use crate::animation::{AnimChannel, ChannelKey, TRANSFORM_CHANNELS};
-use crate::character_rig::{CharacterRig, Side, side_of};
+use crate::character_rig::{BipedOptions, CharacterRig, Side, side_of};
+use crate::rigging::acs3_modules::ModuleInstance;
 use crate::scene::Scene;
 use crate::{Result, anim_curve::Curve};
 use glam::{DMat4, DQuat, DVec3};
@@ -58,6 +59,9 @@ pub enum Kind {
     Guide,
     Pose,
     Action,
+    /// A whole rig: its module list, options and guides (ACS3
+    /// `Presets/Rigs/*.lxp`; lane 2f).
+    Rig,
 }
 
 impl Kind {
@@ -66,6 +70,7 @@ impl Kind {
             "guide" => Some(Kind::Guide),
             "pose" => Some(Kind::Pose),
             "action" => Some(Kind::Action),
+            "rig" => Some(Kind::Rig),
             _ => None,
         }
     }
@@ -74,6 +79,7 @@ impl Kind {
             Kind::Guide => "Guide",
             Kind::Pose => "Pose",
             Kind::Action => "Action",
+            Kind::Rig => "Rig",
         }
     }
 }
@@ -98,6 +104,16 @@ pub struct RigPreset {
     /// Curves by `role:channel` (actions).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub curves: BTreeMap<String, Curve>,
+    /// Rig presets: the module list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub modules: Vec<ModuleInstance>,
+    /// Rig presets: the rig's options.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub options: Option<BipedOptions>,
+    /// Rig presets: each guide's parent guide role (guides under the
+    /// guides group are left out).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub guide_parents: BTreeMap<String, String>,
 }
 
 fn ident(role: &str, channel: &str) -> String {
@@ -157,19 +173,13 @@ pub fn capture(scene: &Scene, rig: &CharacterRig, kind: Kind) -> Result<RigPrese
         side: None,
         values: BTreeMap::new(),
         curves: BTreeMap::new(),
+        modules: Vec::new(),
+        options: None,
+        guide_parents: BTreeMap::new(),
     };
     match kind {
-        Kind::Guide => {
-            preset.reference_size = Some(rig.reference_size);
-            for part in &rig.guides {
-                for channel in TRANSFORM_CHANNELS {
-                    let key = ChannelKey::new(part.item, channel);
-                    if let Some(v) = crate::animation::read(scene, &key) {
-                        preset.values.insert(ident(&part.role, channel), v);
-                    }
-                }
-            }
-        }
+        Kind::Rig => capture_rig(scene, rig, &mut preset),
+        Kind::Guide => capture_guides(scene, rig, &mut preset),
         Kind::Pose => {
             let scope = pose_scope(scene, rig);
             let roles: Vec<&str> = scope.iter().filter_map(|i| rig.role_of(*i)).collect();
@@ -452,6 +462,143 @@ pub fn apply_action(scene: &mut Scene, rig: &CharacterRig, preset: &RigPreset) -
     let now = scene.time.current;
     crate::animation::pose(scene, now);
     Ok(set)
+}
+
+/// Guide values by `role:channel` and the reference size.
+fn capture_guides(scene: &Scene, rig: &CharacterRig, preset: &mut RigPreset) {
+    preset.reference_size = Some(rig.reference_size);
+    for part in &rig.guides {
+        for channel in TRANSFORM_CHANNELS {
+            let key = ChannelKey::new(part.item, channel);
+            if let Some(v) = crate::animation::read(scene, &key) {
+                preset.values.insert(ident(&part.role, channel), v);
+            }
+        }
+    }
+}
+
+/// A Rig preset (lane 2f, after ACS3's rig presets, `Presets/Rigs`): the
+/// guides as a Guide preset holds them, plus the module list, the options
+/// and how the guides parent, so loading it can rebuild a rig whose
+/// modules differ.
+fn capture_rig(scene: &Scene, rig: &CharacterRig, preset: &mut RigPreset) {
+    capture_guides(scene, rig, preset);
+    preset.modules = rig.module_instances();
+    preset.options = Some(rig.options);
+    for g in &rig.guides {
+        let parent = scene.item(g.item).and_then(|i| i.parent);
+        if let Some(p) = parent.and_then(|p| rig.guides.iter().find(|o| o.item == p)) {
+            preset.guide_parents.insert(g.role.clone(), p.role.clone());
+        }
+    }
+}
+
+/// The guide roles a preset's values name, in first-seen order.
+fn preset_guide_roles(preset: &RigPreset) -> Vec<String> {
+    let mut roles: Vec<String> = Vec::new();
+    for id in preset.values.keys() {
+        if let Some((role, _)) = split_ident(id)
+            && !roles.iter().any(|r| r == role)
+        {
+            roles.push(role.to_string());
+        }
+    }
+    roles
+}
+
+/// Loads a Rig preset onto `rig` (Setup): the rig takes the preset's
+/// module list and options, gets the guides it lacks, loses the guides
+/// the preset hasn't, and its guides take the preset's values. Build
+/// Skeleton then makes the joints and controllers match. Returns how many
+/// channels it set.
+pub fn apply_rig(scene: &mut Scene, rig: &CharacterRig, preset: &RigPreset) -> Result<usize> {
+    if preset.modules.is_empty() {
+        return Err("This rig preset has no modules".into());
+    }
+    let roles = preset_guide_roles(preset);
+    let extra: Vec<u64> = rig
+        .guides
+        .iter()
+        .filter(|g| !roles.contains(&g.role))
+        .map(|g| g.item)
+        .collect();
+    let mut guides: Vec<crate::character_rig::Part> = rig
+        .guides
+        .iter()
+        .filter(|g| roles.contains(&g.role) && scene.item(g.item).is_some())
+        .cloned()
+        .collect();
+    make_missing_guides(scene, rig, preset, &roles, &mut guides)?;
+    for id in &extra {
+        let orphans: Vec<u64> = scene
+            .items
+            .iter()
+            .filter(|i| i.parent == Some(*id) && !extra.contains(&i.id))
+            .map(|i| i.id)
+            .collect();
+        for o in orphans {
+            scene.set_parent(o, Some(rig.guides_group), true)?;
+        }
+    }
+    if !extra.is_empty() {
+        scene.delete_items(&extra, crate::item_delete::ChildrenOnDelete::MoveToRoot)?;
+    }
+    let c = scene.character_rig_mut(rig.root).ok_or("No such rig")?;
+    c.modules = Some(preset.modules.clone());
+    if let Some(o) = &preset.options {
+        c.options = *o;
+    }
+    c.guides = guides;
+    let rig = c.clone();
+    apply_guide(scene, &rig, preset)
+}
+
+/// Makes the guides of `roles` the rig lacks, parents first, under their
+/// preset parent (or the guides group).
+fn make_missing_guides(
+    scene: &mut Scene,
+    rig: &CharacterRig,
+    preset: &RigPreset,
+    roles: &[String],
+    guides: &mut Vec<crate::character_rig::Part>,
+) -> Result<()> {
+    let mut todo: Vec<&String> = roles
+        .iter()
+        .filter(|r| !guides.iter().any(|g| &g.role == *r))
+        .collect();
+    while !todo.is_empty() {
+        let before = todo.len();
+        let mut left = Vec::new();
+        for role in todo {
+            let parent = match preset.guide_parents.get(role) {
+                Some(p) => match guides.iter().find(|g| &g.role == p) {
+                    Some(g) => g.item,
+                    None if roles.contains(p) => {
+                        left.push(role);
+                        continue;
+                    }
+                    None => rig.guides_group,
+                },
+                None => rig.guides_group,
+            };
+            let id = crate::character_rig::add_locator(
+                scene,
+                crate::locator::LocatorKind::Guide,
+                &rig.guide_name(role),
+                Some(parent),
+                DVec3::ZERO,
+            )?;
+            guides.push(crate::character_rig::Part {
+                role: role.clone(),
+                item: id,
+            });
+        }
+        if left.len() == before {
+            return Err("The rig preset's guide parents loop".into());
+        }
+        todo = left;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
