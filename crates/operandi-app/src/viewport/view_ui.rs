@@ -3,7 +3,7 @@
 use super::*;
 use operandi_core::duplication::instance_lod;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 /// Projected meshes and the marks shared by projected and resident geometry.
 struct ProjectedView {
@@ -23,13 +23,9 @@ struct ProjectedView {
 /// Item sets and their drawing attributes for one resident frame.
 struct ResidentView {
     whole: Option<(operandi_core::Item, glam::DMat4)>,
-    boxed: BTreeSet<u64>,
+    plan: std::sync::Arc<super::world_items::WorldItems>,
     instancers: view_item_sets::InstancerDraw,
-    instanced: super::instance_batches::Gathered,
-    held: BTreeSet<u64>,
-    box_wire: BTreeMap<u64, Color32>,
     waiting_wire: Color32,
-    muscle_wire: BTreeMap<u64, Color32>,
     radii: [f32; 2],
     selections_drawn: bool,
 }
@@ -285,7 +281,11 @@ impl Operandi {
         let live_item = self.primitive_live_item(display_scene);
         // CP-D01: items whose Display Visible is No (or under No (Hide
         // Children)) leave the view; empty in the common case.
-        let mut orbit_items = std::mem::take(&mut self.resident_cache.orbit_items);
+        let pass = ctx.cumulative_pass_nr_for(egui::ViewportId::ROOT);
+        let mut orbit_items = self
+            .resident_cache
+            .orbit_views
+            .take(self.drawing_view, pass);
         orbit_items.prepare(self, display_scene, live_item, resident_on);
         let display_hidden = &orbit_items.hidden;
         let resident = &orbit_items.resident;
@@ -309,8 +309,7 @@ impl Operandi {
                 volumes: &mut self.volumes,
                 splat_clouds: &mut self.splat_clouds,
                 resident_cache: &mut self.resident_cache,
-                replica_boxes: &mut resident_view.instancers.boxes,
-                instanced: &resident_view.instanced,
+                plan: &resident_view.plan,
                 instance_refused: &mut resident_view.instancers.batches.refused,
                 gpu_memory: &mut self.gpu_memory,
                 viewport_gpu: &mut self.viewport_gpu,
@@ -330,11 +329,7 @@ impl Operandi {
                 env_light: &background.env_light,
                 whole: &resident_view.whole,
                 resident,
-                held: &resident_view.held,
-                boxed: &resident_view.boxed,
-                box_wire: &resident_view.box_wire,
                 waiting_wire: resident_view.waiting_wire,
-                muscle_wire: &resident_view.muscle_wire,
                 hover: projected.hover,
                 polygon_rollovers: projected.polygon_rollovers,
                 mirror_vertices: &projected.mirror_vertices,
@@ -371,7 +366,7 @@ impl Operandi {
                 resident_view.instancers,
                 ViewImage {
                     resident_on,
-                    held: &resident_view.held,
+                    held: &resident_view.plan.held,
                     triangles: &triangles,
                     edges: &projected.edges,
                     grids: &background.grids,
@@ -381,6 +376,8 @@ impl Operandi {
                     picture,
                 },
             );
+        } else if resident_on {
+            resident_view.instancers.keep(ctx);
         }
         self.paint_view_overlays(
             ui,
@@ -400,7 +397,9 @@ impl Operandi {
                 hud: !self.playblasting(),
             },
         );
-        self.resident_cache.orbit_items = orbit_items;
+        self.resident_cache
+            .orbit_views
+            .keep(self.drawing_view, pass, orbit_items);
     }
 
     fn paint_view_overlays(
@@ -592,41 +591,25 @@ impl Operandi {
         crate::gpu_scene::set_tints(self.view_tints());
         // Graphics memory stand-ins, Instancer copies this view
         // doesn't shade and so on draw as boxes (view_item_sets.rs).
-        let boxed = self.boxed_items(items.display_scene, lod_boxes);
-        // Instancer copies drawn by instancing (instance_batches.rs).
-        let mode = self.editor.inferred_mode();
-        let mode = mode.unwrap_or(self.editor.scene.selection.mode);
         let mut instancers = view_item_sets::InstancerDraw::take(ctx);
-        let instanced = view_item_sets::instanced_copies(
-            &mut instancers.batches,
-            &self.display,
-            mode,
-            items.display_scene,
-            (items.resident, &boxed),
-        );
-        let stand_ins = &self.gpu_memory.stand_ins;
-        let held = view_item_sets::held_items(items.resident, stand_ins, &instanced);
-        // Boxed items' wire colour (inactive ones in Inactive Wireframe).
-        let box_wire: std::collections::BTreeMap<u64, Color32> = boxed
-            .iter()
-            .map(|&id| (id, self.plain_wire_as(items.active_now.contains(&id))))
-            .collect();
+        let plan = if resident_on {
+            items
+                .orbit_items
+                .world_items(self, items.display_scene, lod_boxes, &mut instancers)
+        } else {
+            Default::default()
+        };
         // The wire of an item waiting to be built (its box;
         // gpu_memory.rs `Fill`).
         let waiting_wire = self.plain_wire_as(false);
-        let muscle_wire = self.muscle_wires(items.display_scene, items.active_now);
         let radii = self.point_radii();
         // Show Selections as drawn now (off while a brush hides it).
         let selections_drawn = self.shows_selections();
         ResidentView {
             whole,
-            boxed,
+            plan,
             instancers,
-            instanced,
-            held,
-            box_wire,
             waiting_wire,
-            muscle_wire,
             radii,
             selections_drawn,
         }

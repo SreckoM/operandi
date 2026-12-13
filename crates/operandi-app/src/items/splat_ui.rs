@@ -18,14 +18,15 @@ const PROXY_POINTS: usize = 20_000;
 /// splats are read; starts reading the others.
 /// `document` and `runtime` give each item's deformers and proxy
 /// (`splat_item::drive`); `scene` is the shown scene.
-pub(crate) fn splat_draws(
+pub(crate) fn splat_draws<'a>(
     cache: &mut SplatCache,
     scene: &operandi_core::Scene,
     document: &operandi_core::Scene,
     runtime: &operandi_core::mesh_stack::Runtime,
+    items: impl Iterator<Item = &'a operandi_core::Item>,
 ) -> Vec<crate::item_kinds_gpu::KindDraw> {
     let mut out = Vec::new();
-    for item in &scene.items {
+    for item in items {
         let Some(splats) = item.splats.as_deref() else {
             continue;
         };

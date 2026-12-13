@@ -61,5 +61,9 @@ view are tested from their own area (for example `tools/` and
   indexes, and resident, smooth and parked candidates between drawing passes.
   Camera projection still runs per view. Rig pivots and simulated poses can
   move items without changing the item-list stamp.
+- `world_items.rs` keeps the resident draw order, look groups, boxed copies
+  and instance batches with that orbit cache. A frame rechecks distance and
+  pointer marks. Settled rows remember the resident generation and placement,
+  so releasing CPU geometry or losing a GPU buffer still takes effect.
 - Dense meshes draw as boxes when their wireframe would be too heavy
   (`dense_box.rs`).

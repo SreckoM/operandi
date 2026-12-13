@@ -9,7 +9,7 @@ use std::sync::Arc;
 pub(crate) type Weights = Arc<Vec<(u64, u64, bool)>>;
 
 #[derive(Clone, Copy, PartialEq)]
-struct CountKey {
+pub(crate) struct CountKey {
     items: u64,
     revision: u64,
     time: i64,
@@ -50,7 +50,7 @@ fn for_items(
 }
 
 impl Resident {
-    fn count_key(&self, scene: &Scene, revision: u64) -> CountKey {
+    pub(crate) fn count_key(&self, scene: &Scene, revision: u64) -> CountKey {
         CountKey {
             items: scene.items.stamp(),
             revision,

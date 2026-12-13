@@ -17,6 +17,7 @@ mod diffuse;
 mod face_looks;
 pub(crate) mod triangle_counts;
 pub(crate) use face_looks::FaceLooks;
+pub(crate) use triangle_counts::CountKey;
 
 use crate::camera::{Camera, View};
 use crate::theme::viewport as palette;
@@ -2897,6 +2898,7 @@ pub struct GpuMaterials {
 /// frame so the tree is folded again only when one changes.
 #[derive(Clone, Default, PartialEq)]
 struct LookInputs {
+    items_stamp: u64,
     tree: operandi_core::shader_tree::ShaderTree,
     materials: std::collections::BTreeMap<String, operandi_core::Material>,
     parents: Vec<(u64, Option<u64>)>,
@@ -2940,6 +2942,51 @@ impl std::ops::Deref for LooksRef {
     type Target = MaterialLooks;
     fn deref(&self) -> &MaterialLooks {
         &self.0
+    }
+}
+
+pub(crate) type ShownMeshes = operandi_core::fxhash::FxHashMap<u64, (usize, u64)>;
+
+/// Non-item inputs to a settled mesh draw. Keep the same material identity and
+/// tint/quality inputs as the resident geometry key.
+#[derive(PartialEq)]
+pub(crate) struct FrameLooks {
+    materials: LooksRef,
+    tints: Tints,
+    palette: u64,
+    show_locked: bool,
+    wire_limit: usize,
+    reference: bool,
+}
+
+impl Resident {
+    pub(crate) fn same_frame_materials(&self, looks: &FrameLooks) -> bool {
+        self.materials == looks.materials
+    }
+
+    pub(crate) fn frame_looks(&self) -> FrameLooks {
+        FrameLooks {
+            materials: self.materials.clone(),
+            tints: tints(),
+            palette: crate::theme::viewport_generation(),
+            show_locked: show_locked(),
+            wire_limit: self.wire_limit(),
+            reference: reference_drawing(),
+        }
+    }
+
+    /// Release may replace the CPU geometry with a small descriptor. Only
+    /// reuse that descriptor while its generation still lives on this card.
+    pub(crate) fn frame_geometry(
+        &self,
+        id: u64,
+        generation: u64,
+        gpu: Option<&crate::gpu::ViewportGpu>,
+    ) -> Option<Arc<ItemGeometry>> {
+        let entry = self.items.get(&id)?;
+        (entry.generation == generation
+            && (!entry.geometry.released || gpu.is_some_and(|g| g.holds(id, generation))))
+        .then(|| entry.geometry.clone())
     }
 }
 
@@ -3087,7 +3134,7 @@ fn fresh_generation() -> u64 {
 #[derive(Default)]
 pub struct Resident {
     triangle_counts: triangle_counts::TriangleCounts,
-    pub(crate) orbit_items: crate::viewport::orbit_items::OrbitItems,
+    pub(crate) orbit_views: crate::viewport::orbit_items::OrbitViews,
     items: operandi_core::fxhash::FxHashMap<u64, Entry>,
     dots: operandi_core::fxhash::FxHashMap<u64, DotEntry>,
     seams: operandi_core::fxhash::FxHashMap<u64, SeamEntry>,
@@ -3187,8 +3234,8 @@ pub struct Resident {
     /// The big mesh each shown item shows this frame, by address, with
     /// the item its Mesh Instance chain starts at (itself for others), and
     /// the items being edited (`begin_items`).
-    shown: operandi_core::fxhash::FxHashMap<u64, (usize, u64)>,
-    active: operandi_core::fxhash::FxHashSet<u64>,
+    shown: Arc<ShownMeshes>,
+    active: Arc<operandi_core::fxhash::FxHashSet<u64>>,
     /// Whether big meshes' fills are stored by corner numbers
     /// (`ItemGeometry::index_fill`): once a view has said which items are
     /// being edited (`begin_items`; `Some(true)` in a component mode,
@@ -3687,21 +3734,23 @@ impl Resident {
     /// polygon flat (Defer Smoothing During Interaction).
     pub fn sync_materials(&mut self, scene: &operandi_core::Scene, all_flat: bool) {
         let solid = (!reference_drawing()).then(palette::solid);
-        if let Some(last) = &self.look_inputs
+        if let Some(last) = &mut self.look_inputs
             && self.materials.solid == solid
             && last.tree == scene.shader_tree
             && last.materials == scene.materials
             && last.images == scene.images
             && paint_unchanged(last, scene)
-            && (last.locators.is_empty() && scene.texture_group().is_none()
-                || last.locators == locator_settings(scene))
-            && last.parents.len() == scene.items.len()
-            && last
-                .parents
-                .iter()
-                .zip(&scene.items)
-                .all(|(&(id, parent), i)| id == i.id && parent == i.parent)
+            && (last.items_stamp == scene.items.stamp()
+                || ((last.locators.is_empty() && scene.texture_group().is_none()
+                    || last.locators == locator_settings(scene))
+                    && last.parents.len() == scene.items.len()
+                    && last
+                        .parents
+                        .iter()
+                        .zip(&scene.items)
+                        .all(|(&(id, parent), i)| id == i.id && parent == i.parent)))
         {
+            last.items_stamp = scene.items.stamp();
             if self.materials.all_flat != all_flat {
                 let mut looks = (*self.materials.0).clone();
                 looks.all_flat = all_flat;
@@ -3710,6 +3759,7 @@ impl Resident {
             return;
         }
         let inputs = LookInputs {
+            items_stamp: scene.items.stamp(),
             tree: scene.shader_tree.clone(),
             materials: scene.materials.clone(),
             parents: scene.items.iter().map(|i| (i.id, i.parent)).collect(),
@@ -4096,21 +4146,36 @@ impl Resident {
     /// their own (`release` keeps their instances' too). `editing`: the
     /// selection is in a component mode, so the active items are about to
     /// be edited and keep fills an edit can patch (`index_fill`).
+    #[cfg(test)]
     pub fn begin_items(
         &mut self,
         shown: impl Iterator<Item = (u64, usize, u64)>,
         active: impl Iterator<Item = u64>,
         editing: bool,
     ) {
+        self.begin_shown_items(
+            Arc::new(
+                shown
+                    .map(|(id, addr, source)| (id, (addr, source)))
+                    .collect(),
+            ),
+            Arc::new(active.collect()),
+            editing,
+        );
+    }
+
+    pub(crate) fn begin_shown_items(
+        &mut self,
+        shown: Arc<ShownMeshes>,
+        active: Arc<operandi_core::fxhash::FxHashSet<u64>>,
+        editing: bool,
+    ) {
         self.indexing = Some(editing);
         self.relooked_now = 0;
         self.relooks_left = false;
         self.waits_room = false;
-        self.shown.clear();
-        self.shown
-            .extend(shown.map(|(id, addr, source)| (id, (addr, source))));
-        self.active.clear();
-        self.active.extend(active);
+        self.shown = shown;
+        self.active = active;
         // Left the component mode, or no longer the one to edit: made
         // ready again when it comes back.
         if self

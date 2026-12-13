@@ -10,6 +10,12 @@
 use super::view_components::{HIGHLIGHT_EDGE_WIDTH, WEIGHTED_EDGE_BRIGHTNESS, WEIGHTED_EDGE_WIDTH};
 use super::*;
 
+mod settled;
+#[cfg(test)]
+mod tests;
+use settled::MeshDraw;
+pub(super) use settled::SettledRows;
+
 /// A tag selection's outline is a little wider than a selected edge.
 const TAG_OUTLINE_WIDTH: f32 = 2.5;
 /// A point dot is two triangles: six corners in the dot list.
@@ -24,11 +30,7 @@ pub(super) struct WorldFrame<'a> {
     pub volumes: &'a mut volume_cache::VolumeCache,
     pub splat_clouds: &'a mut splat_cache::SplatCache,
     pub resident_cache: &'a mut gpu_scene::Resident,
-    /// Instancer copies drawn as boxes, built once per change.
-    pub replica_boxes: &'a mut super::replica_boxes::ReplicaBoxes,
-    /// Instancer copies drawn by instancing (instance_batches.rs): the
-    /// batches, and the copies they draw, which the item walk leaves out.
-    pub instanced: &'a super::instance_batches::Gathered,
+    pub plan: &'a super::world_items::WorldItems,
     /// Batches found unfit for instancing (their copies draw one by one
     /// from the next frame on).
     pub instance_refused: &'a mut operandi_core::fxhash::FxHashSet<u64>,
@@ -59,16 +61,8 @@ pub(super) struct WorldFrame<'a> {
     pub whole: &'a Option<(operandi_core::Item, glam::DMat4)>,
     /// Items drawn from geometry kept on the graphics card.
     pub resident: &'a std::collections::BTreeSet<u64>,
-    /// `resident` without the memory stand-ins.
-    pub held: &'a std::collections::BTreeSet<u64>,
-    /// Items that draw as their bounding box.
-    pub boxed: &'a std::collections::BTreeSet<u64>,
-    /// Boxed items' wire colour.
-    pub box_wire: &'a std::collections::BTreeMap<u64, Color32>,
     /// The wire of an item waiting to be built.
     pub waiting_wire: Color32,
-    /// Muscles' wire colour (they draw as wire only).
-    pub muscle_wire: &'a std::collections::BTreeMap<u64, Color32>,
     /// The polygon under the pointer: item, polygon, distance.
     pub hover: Option<(u64, u32, f64)>,
     pub polygon_rollovers: bool,
@@ -90,27 +84,13 @@ pub(super) struct WorldFrame<'a> {
     pub radii: [f32; 2],
 }
 
-/// What one frame's walks over the items share.
-struct ItemPass {
-    /// A tool, a drag or playback is running: an item whose placement
-    /// alone changed reuses its geometry through a matrix.
-    live: bool,
-    /// Every shown active mesh (multi_active.rs).
-    active_ids: std::collections::HashSet<u64>,
-    /// Those kept ready to edit (`Scene::ready_to_edit_meshes`): all of
-    /// them unless a great deal is selected.
-    ready_ids: std::collections::HashSet<u64>,
-    /// The last selected mesh, active while nothing is (VP-05).
-    remembered: Option<u64>,
-    /// Every selected item (N09).
-    item_picked: std::collections::HashSet<u64>,
-}
-
 use gpu_scene::Picked as PickedFill;
 
 /// Every item `selection` holds, as a set: `Selection::has_item` for each
 /// of them at once.
-fn selected_set(selection: &operandi_core::Selection) -> operandi_core::fxhash::FxHashSet<u64> {
+pub(super) fn selected_set(
+    selection: &operandi_core::Selection,
+) -> operandi_core::fxhash::FxHashSet<u64> {
     selection
         .item
         .into_iter()
@@ -152,19 +132,31 @@ impl<'a> WorldFrame<'a> {
         }
         self.park_unshown();
         let mut draw = self.start_draw(selection.mode);
-        let pass = self.begin_items(&draw);
-        self.add_items(&mut draw, selection, &pass);
-        self.add_instanced(&mut draw, &pass);
+        let live = self.begin_items(&draw);
+        self.add_items(&mut draw, selection, live);
+        self.add_instanced(&mut draw, live);
         // Image layers the items' polygons asked for, drawn per pixel.
         draw.materials = self.resident_cache.gpu_materials();
-        draw.replica_boxes = self.replica_boxes.finish();
-        self.add_point_dots(&mut draw, selection, &pass);
-        self.add_edge_mode_edges(&mut draw, selection, &pass);
-        self.add_tag_outline(&mut draw, selection);
-        self.resident_cache.retain(self.held);
+        draw.replica_boxes = self.plan.replica_boxes.clone();
+        self.add_component_draws(&mut draw, selection, live);
+        self.resident_cache.retain(&self.plan.held);
         self.gpu_memory
             .restoring
             .retain(|id| !self.resident_cache.holds(*id));
+        let mut settled = self.orbit_items.settled.borrow_mut();
+        // A background build can return old geometry until it finishes.
+        if self.whole.is_some()
+            || self.gpu_memory.fill.waiting > 0
+            || self.resident_cache.building_behind()
+            || self.resident_cache.deferred()
+        {
+            settled.clear();
+        } else {
+            settled.counts = Some(
+                self.resident_cache
+                    .count_key(display_scene, self.editor.revision),
+            );
+        }
         if self.resident_cache.deferred() {
             self.ctx.request_repaint();
         }
@@ -256,11 +248,17 @@ impl<'a> WorldFrame<'a> {
                 forward.as_vec3(),
             )
             .headlight();
-            crate::graphics::viewport_lighting::lights(
-                display_scene,
+            use crate::graphics::viewport_lighting;
+            viewport_lighting::lights_with_scene(
                 advanced.lighting,
                 drawing.scene_lighting,
                 head,
+                || {
+                    self.plan
+                        .lights
+                        .get_or_init(|| viewport_lighting::scene_lights(display_scene))
+                        .clone()
+                },
             )
         } else {
             Vec::new()
@@ -274,7 +272,7 @@ impl<'a> WorldFrame<'a> {
             progressive: self.progressive_sampling(),
             raster_samples: advanced_view::raster_samples(&self.display.settings),
             looks,
-            items: Vec::new(),
+            items: Vec::with_capacity(self.plan.rows.len() + self.plan.instanced.batches.len()),
             overlay: Default::default(),
             overlay_look: crate::gpu::LookGroup::Active,
             polygon_hover: None,
@@ -285,7 +283,7 @@ impl<'a> WorldFrame<'a> {
             shadows: drawing.shadows && lights.iter().any(|light| light.casts),
             lights,
             display_override,
-            xray_items: self.editor.scene.shown_active_meshes(),
+            xray_items: self.plan.active.clone(),
             xray_edges: Vec::new(),
             outline: selections_drawn && self.display.settings.drawing.selected_outline,
             materials: None,
@@ -298,19 +296,19 @@ impl<'a> WorldFrame<'a> {
             topology,
             kinds: Vec::new(),
         };
-        // VDB Volumes whose voxels are read (volume_ui.rs).
         draw.kinds = crate::volume_ui::volume_draws(
             self.volumes,
             display_scene,
             &self.editor.scene,
             &self.editor.mesh_stack,
+            self.plan.volumes.iter().map(|&i| &display_scene.items[i]),
         );
-        // Gaussian Splats whose splats are read (splat_ui.rs).
         draw.kinds.extend(crate::splat_ui::splat_draws(
             self.splat_clouds,
             display_scene,
             &self.editor.scene,
             &self.editor.mesh_stack,
+            self.plan.splats.iter().map(|&i| &display_scene.items[i]),
         ));
         if let Some((env, picture)) = env_light.clone() {
             for look in &mut draw.looks {
@@ -346,15 +344,9 @@ impl<'a> WorldFrame<'a> {
     /// Readies the caches for this frame's item walk: materials, which
     /// meshes keep evaluated surfaces, and the patches built ahead on
     /// worker threads.
-    fn begin_items(&mut self, draw: &crate::gpu::WorldDraw) -> ItemPass {
+    fn begin_items(&mut self, draw: &crate::gpu::WorldDraw) -> bool {
         let display_scene = self.display_scene;
         let ctx = self.ctx;
-        let resident = self.resident;
-        let boxed = self.boxed;
-        let muscle_wire = self.muscle_wire;
-        // Selection Fill Opacity / Selection Style, before any
-        // geometry is built: a change rebuilds the fill colours.
-        crate::theme::set_selection_fill(self.selection_preferences.fill_percent());
         // Defer Smoothing During Interaction: flat while a tool drag
         // changes the mesh.
         let all_flat = self.mesh_items_preferences.defer_smoothing
@@ -378,51 +370,34 @@ impl<'a> WorldFrame<'a> {
         // A giant mesh is built behind the frames, unless this one must
         // show everything (a picture capture).
         self.resident_cache.set_behind(self.gpu_memory.fill.waits());
-        // Every selected mesh draws as active (multi_active.rs).
-        // A set: with thousands of items selected, a list search per
-        // item made this frame cost grow with the square of the count.
-        let active_ids: std::collections::HashSet<u64> = self
-            .editor
-            .scene
-            .shown_active_meshes()
-            .into_iter()
-            .collect();
-        let ready_ids: std::collections::HashSet<u64> = self
-            .editor
-            .scene
-            .ready_to_edit_meshes()
-            .into_iter()
-            .collect();
-        let remembered = self.editor.scene.remembered_mesh();
-        // A big mesh several items show is built and uploaded once
-        // (gpu_scene.rs `OWN_SPACE_POLYGONS`): which mesh each item
-        // shows, and whose Mesh Instance it is.
-        self.resident_cache.begin_items(
-            display_scene
-                .items
-                .iter()
-                .filter(|i| {
-                    i.mesh.polygon_count() >= crate::gpu_scene::OWN_SPACE_POLYGONS
-                        && resident.contains(&i.id)
-                })
-                .map(|i| {
-                    let source = display_scene.instance_source(i.id).unwrap_or(i.id);
-                    (i.id, i.mesh.cache_id(), source)
-                }),
-            ready_ids.iter().copied().chain(remembered),
+        let plan = self.plan;
+        self.resident_cache.begin_shown_items(
+            plan.shared_meshes.clone(),
+            plan.edit_meshes.clone(),
             display_scene.selection.mode != Mode::Item,
         );
         // A big scene draws every smooth mesh that can as patches
         // and keeps evaluated surfaces only for the meshes being
         // edited (subdivision_view.rs `plan`).
-        self.subdivision_cache.plan(
+        let pieces = if self.orbit_items.smooth.is_empty()
+            || crate::subdivision_view::patterned(display_scene)
+        {
+            0
+        } else {
+            *plan.smooth_pieces.get_or_init(|| {
+                self.subdivision_cache.shown_pieces(
+                    self.orbit_items
+                        .smooth
+                        .iter()
+                        .map(|&i| &display_scene.items[i]),
+                    operandi_core::subdivision::PATCH_MIN_PIECES,
+                )
+            })
+        };
+        self.subdivision_cache.plan_shown(
             ctx.cumulative_pass_nr(),
-            self.orbit_items
-                .smooth
-                .iter()
-                .map(|&i| &display_scene.items[i]),
-            active_ids.iter().copied(),
-            crate::subdivision_view::patterned(display_scene),
+            pieces,
+            plan.active_ids.clone(),
             draw.needs_stored_fill(crate::gpu::LookGroup::Inactive),
         );
         // The patches of the next meshes to build for the first
@@ -430,35 +405,29 @@ impl<'a> WorldFrame<'a> {
         // walked (subdivision_view.rs `prepare`; they are over
         // half the work of opening a film set).
         let ahead = self.gpu_memory.fill.ahead();
-        self.prebuild_waiting(&ready_ids, remembered, ahead.is_some());
+        if ahead.is_some() || !self.orbit_items.settled.borrow().fully_built(self) {
+            self.prebuild_waiting(&plan.ready, plan.remembered, ahead.is_some());
+        }
         if self.viewport_gpu.is_some()
             && crate::subd_gpu::on()
             && !draw.needs_stored_fill(crate::gpu::LookGroup::Inactive)
             && let Some((count, until)) = ahead
         {
             self.subdivision_cache.prepare(
-                display_scene
-                    .items
+                plan.rows
                     .iter()
+                    .filter(|row| row.stand_in.is_none())
+                    .map(|row| &display_scene.items[row.index])
                     .filter(|i| {
-                        resident.contains(&i.id)
-                            && !boxed.contains(&i.id)
-                            && !muscle_wire.contains_key(&i.id)
-                            && !active_ids.contains(&i.id)
-                            && remembered != Some(i.id)
+                        !plan.active_ids.contains(&i.id)
+                            && plan.remembered != Some(i.id)
                             && !self.resident_cache.holds(i.id)
                     })
                     .take(count),
                 until,
             );
         }
-        ItemPass {
-            live,
-            active_ids,
-            ready_ids,
-            remembered,
-            item_picked: self.editor.scene.selected_items().into_iter().collect(),
-        }
+        live
     }
 
     /// The next small plain items not built yet (while `unbuilt`: the view
@@ -482,10 +451,7 @@ impl<'a> WorldFrame<'a> {
         self.resident_cache
             .carry_looks_of(display_scene.items.iter());
         let small = |i: &operandi_core::Item| {
-            self.resident.contains(&i.id)
-                && !self.boxed.contains(&i.id)
-                && !self.muscle_wire.contains_key(&i.id)
-                && !active_ids.contains(&i.id)
+            !active_ids.contains(&i.id)
                 && remembered != Some(i.id)
                 && selection.faces_of(i.id).is_empty()
                 && !self.whole.as_ref().is_some_and(|(base, _)| base.id == i.id)
@@ -497,7 +463,14 @@ impl<'a> WorldFrame<'a> {
         let changed = |i: &operandi_core::Item| {
             self.resident_cache.mesh_changed(i) || self.resident_cache.looks_changed(i)
         };
-        if !unbuilt && !display_scene.items.iter().any(changed) {
+        let candidates = || {
+            self.plan
+                .rows
+                .iter()
+                .filter(|row| row.stand_in.is_none())
+                .map(|row| &display_scene.items[row.index])
+        };
+        if !unbuilt && !candidates().any(changed) {
             self.resident_cache.prebuild(&[], &display_scene.smoothing);
             return;
         }
@@ -508,9 +481,7 @@ impl<'a> WorldFrame<'a> {
         // the rest keep their old colours for the frames after it.
         let relooks_all = self.resident_cache.relooks_all();
         let mut relooked = 0;
-        let waiting: Vec<(&operandi_core::Item, glam::DMat4)> = display_scene
-            .items
-            .iter()
+        let waiting: Vec<(&operandi_core::Item, glam::DMat4)> = candidates()
             .filter(|i| !selected.contains(&i.id) && small(i))
             .filter(|i| {
                 if self.resident_cache.holds(i.id) {
@@ -537,144 +508,78 @@ impl<'a> WorldFrame<'a> {
         }
     }
 
+    fn add_batch_hover(&self, draw: &mut gpu::WorldDraw, index: Option<usize>) {
+        if let Some(index) = index {
+            let item = &self.display_scene.items[index];
+            if let Some(matrix) = self.orbit_items.matrix(self.display_scene, item.id) {
+                self.add_item_rollovers(draw, gpu::LookGroup::Inactive, item, matrix, &None);
+            }
+        }
+    }
+
     /// Every resident item's geometry, selection tint and rollover.
     fn add_items(
         &mut self,
         draw: &mut crate::gpu::WorldDraw,
         selection: &operandi_core::Selection,
-        pass: &ItemPass,
+        live: bool,
     ) {
         let display_scene = self.display_scene;
         let ctx = self.ctx;
         let view_started = self.view_started;
-        let resident = self.resident;
-        let item_outline = self.item_outline;
-        let &ItemPass {
-            live,
-            remembered,
-            ref item_picked,
-            ..
-        } = pass;
-        // How many of `draw.items` the graphics card already has
-        // (a big scene uploads as it builds, below).
+        let plan = self.plan;
         let mut sent = 0;
-        // The selected items, gathered once per frame: asking the
-        // selection about each item searched its whole list every time,
-        // so with everything selected a frame cost the square of the item
-        // count (huge-scene B2).
-        let selected = selected_set(selection);
-        // A mesh with every polygon hidden draws nothing and builds
-        // nothing: what it had built stays parked for Unhide
-        // (gpu_scene.rs `Resident::park`).
-        for item in display_scene
-            .items
-            .iter()
-            .filter(|i| resident.contains(&i.id) && !crate::gpu_scene::hidden_whole(i))
-        {
-            if self.instanced.members.contains(&item.id) {
-                // Drawn by its batch (`add_instanced`); only a polygon
-                // rollover over it is drawn here.
-                if self.hover.is_some_and(|h| h.0 == item.id)
-                    && let Some(matrix) = self.orbit_items.matrix(display_scene, item.id)
-                {
-                    self.add_item_rollovers(
-                        draw,
-                        crate::gpu::LookGroup::Inactive,
-                        item,
-                        matrix,
-                        &None,
-                    );
-                }
+        // A batched copy has no individual draw row, but can still be hovered.
+        let mut batch_hover = self.hover.and_then(|(id, _, _)| {
+            plan.instanced
+                .members
+                .contains(&id)
+                .then(|| display_scene.item_index(id))
+                .flatten()
+        });
+        let mut settled = self.orbit_items.settled.borrow_mut();
+        settled.prepare(self, draw, selection, live);
+        for (row, saved) in plan.rows.iter().zip(&mut settled.draws) {
+            if batch_hover.is_some_and(|index| index < row.index) {
+                self.add_batch_hover(draw, batch_hover.take());
+            }
+            if let Some(edges) = &row.stand_in {
+                draw.overlay.edges.extend_from_slice(edges);
                 continue;
             }
-            let Some(matrix) = self.orbit_items.matrix(display_scene, item.id) else {
-                continue;
-            };
-            if self.draws_stand_in(draw, item, matrix, pass) {
-                continue;
-            }
-            let (item, matrix) = self.placed(item, matrix);
-            // VP-04/05: every selected mesh item is active, and
-            // the last selected one while nothing is.
-            let group = if selected.contains(&item.id) || remembered == Some(item.id) {
-                crate::gpu::LookGroup::Active
-            } else if self.display.group(false).is_none() {
-                crate::gpu::LookGroup::Hidden
+            let item = &display_scene.items[row.index];
+            let (placed, matrix) = self.placed(item, row.matrix);
+            let group = row.group;
+            let reused = saved.and_then(|mesh| {
+                let geometry = self.resident_cache.frame_geometry(
+                    item.id,
+                    mesh.generation,
+                    self.viewport_gpu.as_ref(),
+                )?;
+                Some((mesh, geometry, None))
+            });
+            let (mesh, geometry, patch) = if let Some(hit) = reused {
+                self.gpu_memory.fill.count(item.mesh.polygon_count(), false);
+                hit
             } else {
-                crate::gpu::LookGroup::Inactive
+                if self.waits_for_build(draw, item, row.matrix) {
+                    continue;
+                }
+                let Some(result) = self.resolve_mesh(draw, selection, placed, matrix, group, live)
+                else {
+                    self.waits_behind(draw, placed, matrix);
+                    continue;
+                };
+                *saved = Some(result.0);
+                result
             };
-            // Subdivision polygons draw as patches on the graphics
-            // card when they can (subd_gpu.rs); the CPU surface is
-            // then only for the rollover, picking and overlays,
-            // which ask for it when they need it.
-            let patches = self
-                .viewport_gpu
-                .as_ref()
-                .filter(|_| crate::subd_gpu::on() && !draw.needs_stored_fill(group))
-                .and_then(|gpu| {
-                    self.subdivision_cache
-                        .patches(item)
-                        .filter(|net| gpu.patches_fit(net))
-                });
-            let smooth = (patches.is_none()
-                && operandi_core::subdivision::slot_has_smooth(&item.mesh))
-            .then(|| self.subdivision_cache.get(item))
-            .flatten();
-            // Only Item and Polygon selections color the mesh; in other
-            // modes the key stays the same, so selecting points or
-            // edges never rebuilds the mesh geometry.
-            // A tag selection mode draws an outline instead (below).
-            // Show Selections / Show Selected Filling off: no fill
-            // (two views that differ re-tint the selected polygons
-            // each frame; VP-Q06).
-            let picked = self.picked_fill(item, selection, item_picked);
-            // A whole selected item draws its unselected geometry
-            // with the selection applied on the graphics card
-            // (gpu.rs `Selected`), so selecting it or switching
-            // into Item mode rebuilds nothing. With symmetry pairs
-            // (mirror colours per polygon) it is built selected.
-            let whole = matches!(&picked, Some((true, _, mirror)) if mirror.is_empty())
-                && !crate::gpu_scene::reference_drawing();
-            let picked = if whole { None } else { picked };
-            if whole {
+            let item = placed;
+            if mesh.whole {
                 draw.whole_selected.insert(item.id);
             }
-            // UIC-316 / UIC-01: the silhouette outline in the
-            // selection colour (Show Selections and Show Selected
-            // Outline on; gpu.rs `outlined`).
-            if item_outline
-                && draw.outline
-                && selection.mode == Mode::Item
-                && item_picked.contains(&item.id)
-            {
+            if mesh.outlined {
                 draw.outlined.insert(item.id);
             }
-            // Lists given back (gpu_scene.rs `release`) leave the
-            // card's copy the only one: if the card doesn't hold it
-            // (it was made anew), the item is built again.
-            if let Some(generation) = self.resident_cache.released(item.id)
-                && !self
-                    .viewport_gpu
-                    .as_ref()
-                    .is_some_and(|gpu| gpu.holds(item.id, generation))
-            {
-                self.resident_cache.forget(item.id);
-            }
-            let gpu = self.viewport_gpu.as_ref();
-            let drawn = self.resident_cache.item_patched(
-                item,
-                matrix,
-                picked,
-                smooth.as_deref(),
-                patches.as_ref(),
-                &display_scene.smoothing,
-                live,
-                &|generation| gpu.is_some_and(|gpu| gpu.holds_shared(generation)),
-            );
-            let Some((geometry, generation, patch, placement)) = drawn else {
-                self.waits_behind(draw, item, matrix);
-                continue;
-            };
             self.mark_dense_mesh(draw, group, item, matrix);
             // Kept on the card and up to date, but not drawn in a view it
             // is wholly outside of.
@@ -685,15 +590,28 @@ impl<'a> WorldFrame<'a> {
             } else {
                 group
             };
-            draw.items
-                .push((item.id, generation, geometry, patch, drawn, placement));
-            sent = self.upload_built(draw, sent, &pass.ready_ids);
+            draw.items.push((
+                item.id,
+                mesh.generation,
+                geometry,
+                patch,
+                drawn,
+                mesh.placement,
+            ));
+            sent = self.upload_built(draw, sent, &plan.ready);
             if self.display.settings.drawing.uv_seams && group != crate::gpu::LookGroup::Hidden {
                 let (seams, generation, placement) = self.resident_cache.seams(item, matrix, live);
                 draw.seams.push((item.id, generation, seams, placement));
             }
+            if mesh.smooth {
+                self.subdivision_cache.keep_surface(item.id);
+            }
+            let smooth = (mesh.smooth && self.strips.item == Some(item.id))
+                .then(|| self.subdivision_cache.get(item))
+                .flatten();
             self.add_item_rollovers(draw, group, item, matrix, &smooth);
         }
+        self.add_batch_hover(draw, batch_hover);
         // Items left waiting: another frame builds more. One being built
         // behind the frames: a frame looks for it again shortly (frames
         // one after another would take a core from the build). So does
@@ -708,38 +626,115 @@ impl<'a> WorldFrame<'a> {
         self.gpu_memory.fill.end(view_started.elapsed());
     }
 
+    /// Resolve the scene-dependent part once. The caller reapplies culling and
+    /// pointer marks to both a fresh draw and a reused one.
+    fn resolve_mesh(
+        &mut self,
+        draw: &crate::gpu::WorldDraw,
+        selection: &operandi_core::Selection,
+        item: &operandi_core::Item,
+        matrix: glam::DMat4,
+        group: crate::gpu::LookGroup,
+        live: bool,
+    ) -> Option<(
+        MeshDraw,
+        std::sync::Arc<gpu_scene::ItemGeometry>,
+        Option<gpu_scene::Patch>,
+    )> {
+        #[cfg(test)]
+        self.orbit_items
+            .resolutions
+            .set(self.orbit_items.resolutions.get() + 1);
+        let gpu = self.viewport_gpu.as_ref();
+        let patches = gpu
+            .filter(|_| crate::subd_gpu::on() && !draw.needs_stored_fill(group))
+            .and_then(|gpu| {
+                self.subdivision_cache
+                    .patches(item)
+                    .filter(|net| gpu.patches_fit(net))
+            });
+        let smooth = (patches.is_none() && operandi_core::subdivision::slot_has_smooth(&item.mesh))
+            .then(|| self.subdivision_cache.get(item))
+            .flatten();
+        let picked = self.picked_fill(item, selection, &self.plan.picked);
+        let whole = matches!(&picked, Some((true, _, mirror)) if mirror.is_empty())
+            && !gpu_scene::reference_drawing();
+        let picked = if whole { None } else { picked };
+        // UIC-316: whole-item fill and silhouette outline are independent.
+        let outlined = self.item_outline
+            && draw.outline
+            && selection.mode == Mode::Item
+            && self.plan.picked.contains(&item.id);
+        let gpu = self.viewport_gpu.as_ref();
+        if let Some(generation) = self.resident_cache.released(item.id)
+            && !gpu.is_some_and(|gpu| gpu.holds(item.id, generation))
+        {
+            self.resident_cache.forget(item.id);
+        }
+        let (geometry, generation, patch, placement) = self.resident_cache.item_patched(
+            item,
+            matrix,
+            picked,
+            smooth.as_deref(),
+            patches.as_ref(),
+            &self.display_scene.smoothing,
+            live,
+            &|generation| gpu.is_some_and(|gpu| gpu.holds_shared(generation)),
+        )?;
+        Some((
+            MeshDraw {
+                generation,
+                placement,
+                whole,
+                outlined,
+                smooth: smooth.is_some(),
+            },
+            geometry,
+            patch,
+        ))
+    }
+
     /// The Instancer batches (instance_batches.rs): each prototype's
     /// geometry built once at the origin, kept on the card as a hidden
     /// item, and drawn through its copies' placements
     /// (graphics/instance_draw.rs). A batch whose geometry the instanced
     /// pipelines can't draw is refused; its copies draw one by one from
     /// the next frame.
-    fn add_instanced(&mut self, draw: &mut crate::gpu::WorldDraw, pass: &ItemPass) {
+    fn add_instanced(&mut self, draw: &mut crate::gpu::WorldDraw, live: bool) {
         let pulls = self
             .viewport_gpu
             .as_ref()
             .is_some_and(|gpu| gpu.pulls_wire());
-        for batch in &self.instanced.batches {
+        let mut settled = self.orbit_items.settled.borrow_mut();
+        for (batch, saved) in self.plan.instanced.batches.iter().zip(&mut settled.batches) {
             let item = &batch.item;
-            if let Some(generation) = self.resident_cache.released(item.id)
-                && !self
-                    .viewport_gpu
-                    .as_ref()
-                    .is_some_and(|gpu| gpu.holds(item.id, generation))
-            {
-                self.resident_cache.forget(item.id);
-            }
             let gpu = self.viewport_gpu.as_ref();
-            let drawn = self.resident_cache.item_patched(
-                item,
-                glam::DMat4::IDENTITY,
-                None,
-                None,
-                None,
-                &self.display_scene.smoothing,
-                pass.live,
-                &|generation| gpu.is_some_and(|gpu| gpu.holds_shared(generation)),
-            );
+            let reused = saved.and_then(|(generation, placement)| {
+                let geometry = self
+                    .resident_cache
+                    .frame_geometry(item.id, generation, gpu)?;
+                Some((geometry, generation, None, placement))
+            });
+            let drawn = reused.or_else(|| {
+                if let Some(generation) = self.resident_cache.released(item.id)
+                    && !self
+                        .viewport_gpu
+                        .as_ref()
+                        .is_some_and(|gpu| gpu.holds(item.id, generation))
+                {
+                    self.resident_cache.forget(item.id);
+                }
+                self.resident_cache.item_patched(
+                    item,
+                    glam::DMat4::IDENTITY,
+                    None,
+                    None,
+                    None,
+                    &self.display_scene.smoothing,
+                    live,
+                    &|generation| gpu.is_some_and(|gpu| gpu.holds_shared(generation)),
+                )
+            });
             let Some((geometry, generation, patch, placement)) = drawn else {
                 continue;
             };
@@ -749,6 +744,7 @@ impl<'a> WorldFrame<'a> {
                 self.ctx.request_repaint();
                 continue;
             }
+            *saved = Some((generation, placement));
             draw.items.push((
                 item.id,
                 generation,
@@ -844,52 +840,19 @@ impl<'a> WorldFrame<'a> {
             && self.gpu_memory.restoring.contains(&id)
     }
 
-    /// Items that draw as wire instead of being built: boxed ones,
-    /// muscles, and ones waiting their turn. True when `item` was one.
-    fn draws_stand_in(
+    /// An unbuilt mesh past this frame's budget waits as a wire box.
+    fn waits_for_build(
         &mut self,
         draw: &mut crate::gpu::WorldDraw,
         item: &operandi_core::Item,
         matrix: glam::DMat4,
-        pass: &ItemPass,
     ) -> bool {
-        let boxed = self.boxed;
-        let box_wire = self.box_wire;
         let waiting_wire = self.waiting_wire;
-        let muscle_wire = self.muscle_wire;
-        let &ItemPass { remembered, .. } = pass;
-        if boxed.contains(&item.id) {
-            if self.viewport_preferences.items_over_card_memory
-                == crate::viewport_preferences::ItemsOverMemory::DontShow
-                && self.gpu_memory.stand_ins.contains(&item.id)
-            {
-                return true;
-            }
-            if let Some(rep) = operandi_core::replicator::copy_replicator(item.id) {
-                let color = box_colour(box_wire[&item.id]);
-                self.replica_boxes
-                    .add(rep, item.mesh.bounds(), matrix, color);
-                return true;
-            }
-            box_strokes(
-                item.mesh.bounds(),
-                matrix,
-                box_colour(box_wire[&item.id]),
-                &mut draw.overlay.edges,
-            );
-            return true;
-        }
-        // MU-41: a muscle shows as wire, so the skin over it is
-        // what you see.
-        if let Some(&color) = muscle_wire.get(&item.id) {
-            wire_strokes(&item.mesh, matrix, color, &mut draw.overlay.edges);
-            return true;
-        }
         // An item not built yet waits as a box once this
         // frame has built for long enough (gpu_memory.rs
         // `Fill`); the meshes being edited never wait.
-        let waits = !pass.ready_ids.contains(&item.id)
-            && remembered != Some(item.id)
+        let waits = !self.plan.ready.contains(&item.id)
+            && self.plan.remembered != Some(item.id)
             && !self.resident_cache.holds(item.id)
             && !self.gpu_memory.fill.admit();
         // How far the view has filled in (its loading bar).
@@ -1124,38 +1087,65 @@ impl<'a> WorldFrame<'a> {
         }
     }
 
+    fn add_component_draws(
+        &mut self,
+        draw: &mut crate::gpu::WorldDraw,
+        selection: &operandi_core::Selection,
+        live: bool,
+    ) {
+        let camera_dots = draw.topology && self.viewport_preferences.topology_hide_back_points;
+        if camera_dots {
+            self.add_point_dots(draw, selection, live);
+        }
+        let mut settled = self.orbit_items.settled.borrow_mut();
+        if let Some(saved) = &settled.components {
+            if !camera_dots {
+                draw.dots.clone_from(&saved.dots);
+            }
+            draw.overlay.edges.extend_from_slice(&saved.edges);
+            draw.xray_edges.clone_from(&saved.xray);
+            return;
+        }
+        if !camera_dots {
+            self.add_point_dots(draw, selection, live);
+        }
+        let start = draw.overlay.edges.len();
+        self.add_edge_mode_edges(draw, selection);
+        self.add_tag_outline(draw, selection);
+        if self.whole.is_none()
+            && !self.resident_cache.deferred()
+            && !self.resident_cache.building_behind()
+        {
+            settled.components = Some(settled::ComponentDraws {
+                dots: if camera_dots {
+                    Vec::new()
+                } else {
+                    draw.dots.clone()
+                },
+                edges: draw.overlay.edges[start..].to_vec(),
+                xray: draw.xray_edges.clone(),
+            });
+        }
+    }
+
     /// Each active mesh's point dots, depth-tested on the graphics card
     /// instead of a ray cast per point per frame.
     fn add_point_dots(
         &mut self,
         draw: &mut crate::gpu::WorldDraw,
         selection: &operandi_core::Selection,
-        pass: &ItemPass,
+        live: bool,
     ) {
         let display_scene = self.display_scene;
-        let resident = self.resident;
         let mirror_vertices = self.mirror_vertices;
-        let selections_drawn = self.selections_drawn;
         let radii = self.radii;
-        let &ItemPass {
-            live,
-            ref active_ids,
-            ..
-        } = pass;
         let topology = draw.topology;
-        let shows_selections = selections_drawn;
-        for item in display_scene
-            .items
-            .iter()
-            // A Static Mesh has no points to show or select (HS-13), and
-            // reading them would open its packed form every frame.
-            .filter(|i| {
-                active_ids.contains(&i.id)
-                    && resident.contains(&i.id)
-                    && !self.gpu_memory.unloaded(i.id)
-                    && !i.is_static_mesh()
-            })
-        {
+        let shows_selections = self.selections_drawn;
+        for &index in &self.plan.active_indices {
+            let item = &display_scene.items[index];
+            if item.is_static_mesh() {
+                continue;
+            }
             let Some(matrix) = self.orbit_items.matrix(display_scene, item.id) else {
                 continue;
             };
@@ -1223,24 +1213,14 @@ impl<'a> WorldFrame<'a> {
         &mut self,
         draw: &mut crate::gpu::WorldDraw,
         selection: &operandi_core::Selection,
-        pass: &ItemPass,
     ) {
+        if selection.mode != Mode::Edge {
+            return;
+        }
         let display_scene = self.display_scene;
-        let resident = self.resident;
-        let selections_drawn = self.selections_drawn;
-        let active_ids = &pass.active_ids;
-        let shows_selections = selections_drawn;
-        // Edge mode: the active item's creased and selected edges,
-        // depth-tested on the graphics card like the points (a CPU
-        // hidden-line test needs the picking surface, which a drag
-        // changes every frame). The pre-highlighted edge stays on
-        // the CPU path below.
-        for item in display_scene.items.iter().filter(|i| {
-            selection.mode == Mode::Edge
-                && active_ids.contains(&i.id)
-                && resident.contains(&i.id)
-                && !self.gpu_memory.unloaded(i.id)
-        }) {
+        let shows_selections = self.selections_drawn;
+        for &index in &self.plan.active_indices {
+            let item = &display_scene.items[index];
             let Some(matrix) = self.orbit_items.matrix(display_scene, item.id) else {
                 continue;
             };
@@ -1361,11 +1341,9 @@ impl<'a> WorldFrame<'a> {
         let resident = self.resident;
         if selection.tag.is_some()
             && selection.mode == Mode::Polygon
-            && let Some(item) = display_scene.items.iter().find(|i| {
-                Some(i.id) == selection.item
-                    && resident.contains(&i.id)
-                    && !self.gpu_memory.unloaded(i.id)
-            })
+            && let Some(item) = selection.item.and_then(|id| display_scene.item(id))
+            && resident.contains(&item.id)
+            && !self.gpu_memory.unloaded(item.id)
             && let Some(matrix) = self.orbit_items.matrix(display_scene, item.id)
         {
             let (item, matrix) = self.placed(item, matrix);

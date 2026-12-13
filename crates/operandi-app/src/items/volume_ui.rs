@@ -18,16 +18,17 @@ const PROXY_POINTS: usize = 20_000;
 /// read; starts reading the others. `document` and `runtime` give each
 /// item's deformers and proxy (`volume_stack::drive`); `scene` is the
 /// shown scene.
-pub(crate) fn volume_draws(
+pub(crate) fn volume_draws<'a>(
     cache: &mut VolumeCache,
     scene: &operandi_core::Scene,
     document: &operandi_core::Scene,
     runtime: &operandi_core::mesh_stack::Runtime,
+    items: impl Iterator<Item = &'a operandi_core::Item>,
 ) -> Vec<crate::item_kinds_gpu::KindDraw> {
     let mut out = Vec::new();
     let frame = scene.time.current_frame();
     let mut keep = 0usize;
-    for item in &scene.items {
+    for item in items {
         let Some(volume) = item.volume.as_deref() else {
             continue;
         };

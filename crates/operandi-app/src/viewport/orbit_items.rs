@@ -22,9 +22,38 @@ struct ViewKey {
     remembered: Option<u64>,
 }
 
+/// A layout can draw differently styled views in the same pass. Keep their
+/// last plans independently and release views that have stopped drawing.
+#[derive(Default)]
+pub(crate) struct OrbitViews(BTreeMap<u32, (u64, OrbitItems)>);
+
+impl OrbitViews {
+    pub(super) fn take(&mut self, view: u32, pass: u64) -> OrbitItems {
+        self.0
+            .retain(|_, (last, _)| *last >= pass.saturating_sub(1));
+        self.0
+            .remove(&view)
+            .map(|(_, items)| items)
+            .unwrap_or_default()
+    }
+
+    pub(super) fn keep(&mut self, view: u32, pass: u64, items: OrbitItems) {
+        self.0.insert(view, (pass, items));
+    }
+
+    #[cfg(test)]
+    pub(super) fn get(&self, view: u32) -> &OrbitItems {
+        &self.0[&view].1
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct OrbitItems {
     key: Option<ViewKey>,
+    #[cfg(test)]
+    pub(super) resolutions: std::cell::Cell<u64>,
+    pub(super) settled: RefCell<super::view_world::SettledRows>,
+    pub(super) world: RefCell<Option<super::world_items::Saved>>,
     poses: Option<operandi_core::physics_items::PhysicsPoses>,
     pivots: BTreeMap<u64, operandi_core::rig::Pivot>,
     #[cfg(test)]
@@ -73,7 +102,7 @@ impl OrbitItems {
             .ne(scene.physics_poses.iter())
             || self.pivots != scene.animation.rig.pivots
         {
-            self.matrices.get_mut().clear();
+            self.invalidate_world();
             self.poses = Some(scene.physics_poses.clone());
             self.pivots.clone_from(&scene.animation.rig.pivots);
         }
@@ -81,7 +110,7 @@ impl OrbitItems {
             return;
         }
         self.key = Some(key);
-        self.matrices.get_mut().clear();
+        self.invalidate_world();
         self.active = document.active_item_set();
         self.hidden = scene.display_hidden();
         self.look_groups = document
@@ -135,6 +164,12 @@ impl OrbitItems {
         }
     }
 
+    fn invalidate_world(&mut self) {
+        self.matrices.get_mut().clear();
+        self.world.get_mut().take();
+        self.settled.get_mut().clear();
+    }
+
     pub(super) fn look(&self, id: u64) -> Option<Group> {
         self.looks[usize::from(*self.look_groups.get(&id)?)]
     }
@@ -177,21 +212,49 @@ mod tests {
             crate::tests::draw(a, &ctx, eframe::egui::vec2(1000., 700.), vec![]);
         };
         frame(&mut app);
-        let built = app.resident_cache.orbit_items.placements_built.get();
+        let built = app
+            .resident_cache
+            .orbit_views
+            .get(app.drawing_view)
+            .placements_built
+            .get();
         assert!(built > 0);
         assert!(
             app.resident_cache
-                .orbit_items
+                .orbit_views
+                .get(app.drawing_view)
                 .matrices
                 .borrow()
                 .contains_key(&id)
         );
+        let resolutions = app
+            .resident_cache
+            .orbit_views
+            .get(app.drawing_view)
+            .resolutions
+            .get();
+        assert!(resolutions > 0);
         app.camera.yaw += 0.25;
         frame(&mut app);
-        assert_eq!(app.resident_cache.orbit_items.placements_built.get(), built);
+        assert_eq!(
+            app.resident_cache
+                .orbit_views
+                .get(app.drawing_view)
+                .placements_built
+                .get(),
+            built
+        );
+        assert_eq!(
+            app.resident_cache
+                .orbit_views
+                .get(app.drawing_view)
+                .resolutions
+                .get(),
+            resolutions
+        );
         app.editor.scene.item_mut(id).unwrap().transform.translation = DVec3::X;
         frame(&mut app);
-        let saved = &app.resident_cache.orbit_items;
+        let saved = app.resident_cache.orbit_views.get(app.drawing_view);
         assert!(saved.placements_built.get() > built);
         assert_eq!(
             saved.matrices.borrow()[&id],

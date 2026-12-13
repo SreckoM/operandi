@@ -67,7 +67,7 @@ pub(crate) struct SubdivisionCache {
     /// meshes took tens of gigabytes).
     lean: std::cell::Cell<bool>,
     /// The meshes being edited (`plan`).
-    kept: std::cell::RefCell<FxHashSet<u64>>,
+    kept: std::cell::RefCell<Arc<FxHashSet<u64>>>,
     /// Smooth pieces per item, with the mesh and settings counted.
     pieces: std::cell::RefCell<FxHashMap<u64, (u64, SubdivisionSettings, u64)>>,
     /// Items whose evaluated surface was asked for since the last sweep,
@@ -122,6 +122,9 @@ fn patch_key(settings: &SubdivisionSettings) -> u32 {
         | rule << 16
 }
 impl SubdivisionCache {
+    pub(crate) fn keep_surface(&self, id: u64) {
+        self.used.borrow_mut().insert(id);
+    }
     pub fn full_builds(&self) -> u64 {
         self.full_builds.get()
     }
@@ -132,7 +135,7 @@ impl SubdivisionCache {
     /// cage still draws).
     pub fn get(&self, item: &Item) -> Option<Surface> {
         let settings = item.subdivision.clone().unwrap_or_default();
-        self.used.borrow_mut().insert(item.id);
+        self.keep_surface(item.id);
         let mut entries = self.entries.borrow_mut();
         if let Some((mesh, cached, surface)) = entries.get(&item.id)
             && *mesh == item.mesh
@@ -454,26 +457,29 @@ impl SubdivisionCache {
     /// on its first reading and boxed thousands of items for memory they
     /// would never take (big-scene-perf, 2026-11-29).
     pub fn patched<'a>(&self, shown: impl Iterator<Item = &'a Item>, patterned: bool) -> bool {
-        self.big(shown, patterned)
+        let least = self.lean_threshold();
+        !patterned
+            && self.shown_pieces(shown, least) >= least
             && self
                 .stored
                 .get()
                 .is_none_or(|frame| frame + 1 < self.swept.get())
     }
-    /// Whether the scene of the items `shown` is a big one: from
-    /// `subdivision::PATCH_MIN_PIECES` smooth pieces in all, or a fifth
-    /// under it once it is one (`plan`, which decides by this).
-    /// `patterned`: the scene has a procedural layer (`patterned`).
-    fn big<'a>(&self, shown: impl Iterator<Item = &'a Item>, patterned: bool) -> bool {
-        if patterned {
-            return false;
-        }
+    fn lean_threshold(&self) -> u64 {
         let least = operandi_core::subdivision::PATCH_MIN_PIECES;
-        let least = if self.lean.get() {
+        if self.lean.get() {
             least / 5 * 4
         } else {
             least
-        };
+        }
+    }
+
+    /// Count enough smooth pieces to decide this view's subdivision plan.
+    pub(crate) fn shown_pieces<'a>(
+        &self,
+        shown: impl Iterator<Item = &'a Item>,
+        least: u64,
+    ) -> u64 {
         let mut total = 0u64;
         let mut pieces = self.pieces.borrow_mut();
         for item in shown {
@@ -494,7 +500,7 @@ impl SubdivisionCache {
                 }
             };
         }
-        total >= least
+        total
     }
     /// Before the views draw: decide whether the scene is a big one, from
     /// the smooth pieces of the items `shown`. From
@@ -509,6 +515,7 @@ impl SubdivisionCache {
     /// scene's size (`patched`).
     /// Once per `frame`, evaluated surfaces nobody asked for since the last
     /// one are let go in a big scene.
+    #[cfg(test)]
     pub fn plan<'a>(
         &self,
         frame: u64,
@@ -517,13 +524,27 @@ impl SubdivisionCache {
         patterned: bool,
         stored: bool,
     ) {
+        let total = if patterned {
+            0
+        } else {
+            self.shown_pieces(shown, operandi_core::subdivision::PATCH_MIN_PIECES)
+        };
+        self.plan_shown(frame, total, Arc::new(kept.collect()), stored);
+    }
+
+    pub(crate) fn plan_shown(
+        &self,
+        frame: u64,
+        total: u64,
+        kept: Arc<FxHashSet<u64>>,
+        stored: bool,
+    ) {
         if stored {
             self.stored.set(Some(frame));
         }
-        let lean = self.big(shown, patterned);
-        let kept: FxHashSet<u64> = kept.collect();
+        let lean = total >= self.lean_threshold();
         let mut set = self.kept.borrow_mut();
-        if lean != self.lean.get() || (lean && *set != kept) {
+        if lean != self.lean.get() || (lean && !Arc::ptr_eq(&set, &kept) && *set != kept) {
             self.epoch.set(self.epoch.get() + 1);
         }
         self.lean.set(lean);

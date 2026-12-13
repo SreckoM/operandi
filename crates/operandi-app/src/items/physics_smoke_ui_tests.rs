@@ -113,14 +113,20 @@ fn simulated_smoke_stays_visible_while_the_next_playback_frame_loads() {
     // Until the render loop polls the worker, frame 9 is still pending.
     // The current render pass should continue drawing frame 8.
     let drawn_bricks = |cache: &mut crate::volume_cache::VolumeCache| {
-        crate::volume_ui::volume_draws(cache, &shown, &app.editor.scene, &app.editor.mesh_stack)
-            .into_iter()
-            .find(|draw| draw.item == domain)
-            .and_then(|draw| {
-                draw.payload
-                    .downcast_ref::<crate::volume_gpu::Payload>()
-                    .map(|p| p.bricks.clone())
-            })
+        crate::volume_ui::volume_draws(
+            cache,
+            &shown,
+            &app.editor.scene,
+            &app.editor.mesh_stack,
+            shown.items.iter(),
+        )
+        .into_iter()
+        .find(|draw| draw.item == domain)
+        .and_then(|draw| {
+            draw.payload
+                .downcast_ref::<crate::volume_gpu::Payload>()
+                .map(|p| p.bricks.clone())
+        })
     };
     let held = drawn_bricks(&mut cache).expect("loading frame 9 dropped the plume");
     assert!(std::sync::Arc::ptr_eq(&held, &bricks));

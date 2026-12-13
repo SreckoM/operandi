@@ -130,22 +130,41 @@ fn scene_light(light: &LightSettings, world: DMat4) -> Option<Light> {
 
 /// Legacy layouts use scene lighting with a headlight fallback. Explicit
 /// source settings make the scene, built-in light and IBL independent.
+#[cfg(test)]
 pub(crate) fn lights(
     scene: &Scene,
     source: Option<Lighting>,
     legacy_scene: bool,
     head: Vec3,
 ) -> Vec<Light> {
-    let mut lights = Vec::new();
-    if source.map_or(legacy_scene, Lighting::scene) {
-        lights.extend(scene.items.iter().filter_map(|item| {
+    lights_with_scene(source, legacy_scene, head, || scene_lights(scene))
+}
+
+pub(crate) fn scene_lights(scene: &Scene) -> Vec<Light> {
+    scene
+        .items
+        .iter()
+        .filter_map(|item| {
             let light = item.light.as_ref()?;
             if !light.renders(scene.shows(item)) {
                 return None;
             }
             scene_light(light, scene.world_matrix(item.id).ok()?)
-        }));
-    }
+        })
+        .collect()
+}
+
+pub(crate) fn lights_with_scene(
+    source: Option<Lighting>,
+    legacy_scene: bool,
+    head: Vec3,
+    scene: impl FnOnce() -> Vec<Light>,
+) -> Vec<Light> {
+    let mut lights = if source.map_or(legacy_scene, Lighting::scene) {
+        scene()
+    } else {
+        Vec::new()
+    };
     let builtin = match source {
         Some(Lighting::DefaultViewport | Lighting::DefaultEnvironment) => true,
         Some(_) => false,

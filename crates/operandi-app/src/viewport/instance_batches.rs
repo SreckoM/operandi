@@ -79,22 +79,33 @@ impl InstanceBatches {
         let candidates = self.candidates.as_ref().map(|(_, c)| c.as_slice());
         // (Instancer, prototype mesh) → batch id, member indexes and a
         // hash of the members.
-        let mut groups: FxHashMap<u64, (u64, Vec<usize>, FxHasher)> = Default::default();
+        let mut groups: FxHashMap<u64, Group> = Default::default();
         for &(n, rep, id) in candidates.unwrap_or_default() {
             let item = &scene.items[n];
             if self.refused.contains(&id) || !draws(item) {
                 continue;
             }
-            let (owner, members, hash) = groups.entry(id).or_default();
-            *owner = rep;
-            members.push(n);
-            hash.write_u64(item.id);
+            let group = groups.entry(id).or_default();
+            group.owner = rep;
+            let matrix = scene.world_matrix(item.id).ok();
+            group.members.push((n, matrix));
+            group.hash.write_u64(item.id);
+            // Physics and rig pivots may move a copy without touching its item stamp.
+            if let Some(matrix) = matrix {
+                for value in matrix.to_cols_array() {
+                    group.hash.write_u64(value.to_bits());
+                }
+            }
         }
         let mut out = Gathered::default();
         let mut ids: Vec<u64> = groups.keys().copied().collect();
         ids.sort_unstable();
         for id in ids {
-            let (rep, members, hash) = groups.remove(&id).unwrap_or_default();
+            let Group {
+                owner: rep,
+                members,
+                hash,
+            } = groups.remove(&id).unwrap_or_default();
             let key = hash.finish() ^ stamp.rotate_left(29);
             let list = match self.made.get(&id) {
                 Some((_, k, list)) if *k == key => list.clone(),
@@ -104,12 +115,12 @@ impl InstanceBatches {
                     list
                 }
             };
-            let mut item = scene.items[members[0]].clone();
+            let mut item = scene.items[members[0].0].clone();
             item.id = id;
             item.parent = None;
             item.transform = Default::default();
             out.members
-                .extend(members.iter().map(|&n| scene.items[n].id));
+                .extend(members.iter().map(|&(n, _)| scene.items[n].id));
             out.batches.push(Batch { item, list });
         }
         out
@@ -125,6 +136,13 @@ impl InstanceBatches {
     pub(crate) fn ids(&self) -> std::collections::BTreeSet<u64> {
         self.made.keys().copied().collect()
     }
+}
+
+#[derive(Default)]
+struct Group {
+    owner: u64,
+    members: Vec<(usize, Option<DMat4>)>,
+    hash: FxHasher,
 }
 
 /// A copy that could be batched: its index, Instancer and batch id.
@@ -167,12 +185,17 @@ fn batch_id(rep: u64, mesh: usize, prototype: Option<u64>) -> u64 {
 
 /// The copies `members` (indexes into `scene.items`) placed, with their
 /// world bounds.
-fn placements(scene: &Scene, id: u64, key: u64, members: &[usize]) -> InstanceList {
+fn placements(
+    scene: &Scene,
+    id: u64,
+    key: u64,
+    members: &[(usize, Option<DMat4>)],
+) -> InstanceList {
     let mut matrices = Vec::with_capacity(members.len());
     let mut bounds: Option<([f32; 3], [f32; 3])> = None;
-    for &n in members {
+    for &(n, matrix) in members {
         let item = &scene.items[n];
-        let Ok(m) = scene.world_matrix(item.id) else {
+        let Some(m) = matrix else {
             continue;
         };
         if let Some(b) = item.mesh.bounds().and_then(|b| moved(b, m)) {
@@ -286,6 +309,31 @@ mod tests {
         let groups = InstanceBatches::default().gather(&shown, |_| true);
         assert_eq!(groups.batches.len(), 2);
         assert_eq!(groups.members.len(), 3);
+    }
+
+    #[test]
+    fn world_items_batch_refreshes_placements_when_only_the_physics_pose_changes() {
+        let (e, _) = scene();
+        let mut shown = e
+            .evaluated(Purpose::Display { base_edit: None })
+            .into_owned();
+        let mut batches = InstanceBatches::default();
+        let before = batches.gather(&shown, |_| true);
+        let id = *before.members.iter().min().unwrap();
+        let stamp = shown.items.stamp();
+        shown.physics_poses = operandi_core::physics_items::PhysicsPoses::new(
+            [(id, DMat4::from_translation(DVec3::Y))].into(),
+        );
+        let after = batches.gather(&shown, |_| true);
+        assert_eq!(shown.items.stamp(), stamp);
+        assert_ne!(before.batches[0].list.key, after.batches[0].list.key);
+        assert!(
+            after.batches[0]
+                .list
+                .matrices
+                .iter()
+                .any(|m| m.w_axis.y == 1.)
+        );
     }
 
     #[test]

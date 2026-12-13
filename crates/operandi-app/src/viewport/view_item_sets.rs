@@ -112,11 +112,16 @@ pub(super) fn held_items(
 pub(super) struct InstancerDraw {
     pub boxes: replica_boxes::ReplicaBoxes,
     pub batches: instance_batches::InstanceBatches,
+    retained_stamp: Option<u64>,
 }
 
 impl InstancerDraw {
     fn id() -> egui::Id {
         egui::Id::new("operandi-instancer-draw")
+    }
+    /// A different view may have built or trimmed lists for the same scene.
+    pub(super) fn lists_changed(&mut self) {
+        self.retained_stamp = None;
     }
     /// This frame's: what earlier frames kept, or new.
     pub(super) fn take(ctx: &egui::Context) -> Self {
@@ -133,9 +138,14 @@ impl InstancerDraw {
 /// `scene`, here and on the graphics card.
 pub(super) fn retain_instancer_lists(
     scene: &operandi_core::Scene,
-    InstancerDraw { boxes, batches }: &mut InstancerDraw,
+    instancers: &mut InstancerDraw,
     gpu: &mut crate::graphics::gpu::ViewportGpu,
 ) {
+    if instancers.retained_stamp == Some(scene.items.stamp()) {
+        return;
+    }
+    instancers.retained_stamp = Some(scene.items.stamp());
+    let InstancerDraw { boxes, batches, .. } = instancers;
     let reps: BTreeSet<u64> = scene
         .items
         .iter()
