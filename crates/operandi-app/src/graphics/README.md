@@ -129,5 +129,8 @@ volume draw tests. The `gpu_chunks` tests are among the slowest.
   the view's `WorldDraw` lists them as `LookGroup::Hidden`, so every pass
   skips them. A new pass that must reach beyond the view (as shadows do)
   needs its own rule there.
+- `gpu_scene/triangle_counts.rs` caches the HUD total and the memory
+  watch's plain-mesh weights. A mesh finishing a build, leaving a shared
+  pool or being forgotten can change the counts between scene edits.
 - The real Apple GPU is only exercised by the Mac merge check; cloud CI
   runs without one.

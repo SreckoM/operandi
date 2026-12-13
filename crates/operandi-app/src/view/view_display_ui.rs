@@ -40,26 +40,19 @@ impl Operandi {
     /// overrides); `None` when the view hides it.
     #[cfg(test)]
     pub(crate) fn item_look(&self, id: u64) -> Option<Group> {
-        self.item_look_as(id, self.editor.scene.is_active_mesh(id))
+        let item = self.editor.scene.item(id)?;
+        let active = self.editor.scene.is_active_mesh(id);
+        self.projected_looks()[usize::from(active)].filter(|_| !self.show_meshes_hides(item))
     }
-    /// `item_look` with the item's activeness already known
-    /// (`Scene::active_item_set`), for loops over every item.
-    pub(crate) fn item_look_as(&self, id: u64, active: bool) -> Option<Group> {
-        let selection = &self.editor.scene.selection;
-        if self
-            .editor
-            .scene
-            .item(id)
-            .is_none_or(|i| self.show_meshes_hides(i))
-        {
-            return None;
-        }
-        self.display
-            // VP-04/05: every selected mesh item is active, whatever the
-            // selection mode; with no mesh selected, the last selected one
-            // stays active (last_mesh.rs).
-            .group(active)
-            .map(|g| self.display.effective(g, selection.mode))
+
+    /// The projected path's inactive and active groups after the view's
+    /// overrides (VP-04/05). Both paths read activeness from the document.
+    pub(crate) fn projected_looks(&self) -> [Option<Group>; 2] {
+        [false, true].map(|active| {
+            self.display
+                .group(active)
+                .map(|g| self.display.effective(g, self.editor.scene.selection.mode))
+        })
     }
 
     /// Show Meshes off: no mesh item draws (cameras, lights and backdrops

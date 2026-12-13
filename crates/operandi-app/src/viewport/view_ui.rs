@@ -285,17 +285,18 @@ impl Operandi {
         let live_item = self.primitive_live_item(display_scene);
         // CP-D01: items whose Display Visible is No (or under No (Hide
         // Children)) leave the view; empty in the common case.
-        let display_hidden = display_scene.display_hidden();
-        // Look up the active items once (panel_speed_tests.rs).
-        let active_now = self.editor.scene.active_item_set();
-        let resident = self.resident_ids(display_scene, &display_hidden, live_item, resident_on);
+        let mut orbit_items = std::mem::take(&mut self.resident_cache.orbit_items);
+        orbit_items.prepare(self, display_scene, live_item, resident_on);
+        let display_hidden = &orbit_items.hidden;
+        let resident = &orbit_items.resident;
         let items = view_projected::ProjectedItems {
             display_scene,
             r,
             surface_cell: &surface_cell,
-            resident: &resident,
-            display_hidden: &display_hidden,
-            active_now: &active_now,
+            resident,
+            display_hidden,
+            orbit_items: &orbit_items,
+            active_now: &orbit_items.active,
             live_item,
         };
         let projected = self.project_view_geometry(&items, response.hover_pos());
@@ -321,13 +322,14 @@ impl Operandi {
                 mesh_items_preferences: &self.mesh_items_preferences,
                 anim_ui: &self.anim_ui,
                 show_locked: self.show_locked,
+                orbit_items: &orbit_items,
                 display_scene,
                 r,
                 ctx,
                 view_started,
                 env_light: &background.env_light,
                 whole: &resident_view.whole,
-                resident: &resident,
+                resident,
                 held: &resident_view.held,
                 boxed: &resident_view.boxed,
                 box_wire: &resident_view.box_wire,
@@ -391,13 +393,14 @@ impl Operandi {
                 r,
                 display_scene,
                 surface: &surface,
-                resident: &resident,
+                resident,
                 mirror_vertices: &projected.mirror_vertices,
                 hover_pos: response.hover_pos(),
                 // TL-71: a playblast records the view without its overlays.
                 hud: !self.playblasting(),
             },
         );
+        self.resident_cache.orbit_items = orbit_items;
     }
 
     fn paint_view_overlays(
@@ -495,24 +498,6 @@ impl Operandi {
             grids,
             grid_label,
         }
-    }
-
-    fn resident_ids(
-        &self,
-        display_scene: &Scene,
-        display_hidden: &BTreeSet<u64>,
-        live_item: Option<u64>,
-        resident_on: bool,
-    ) -> BTreeSet<u64> {
-        let shown = |i: &operandi_core::Item| {
-            i.visible && !display_hidden.contains(&i.id) && !self.show_meshes_hides(i)
-        };
-        display_scene
-            .items
-            .iter()
-            .filter(|i| resident_on && shown(i) && Some(i.id) != live_item)
-            .map(|i| i.id)
-            .collect()
     }
 
     fn project_view_geometry(

@@ -57,5 +57,9 @@ view are tested from their own area (for example `tools/` and
   drawing caches, so its middle can't call `&mut self` methods. Code that
   must change a cache there takes just the parts it needs (`WorldFrame`);
   read-only code is a `&self` method.
+- `orbit_items.rs` shares the evaluated item list's placements, polyline
+  indexes, and resident, smooth and parked candidates between drawing passes.
+  Camera projection still runs per view. Rig pivots and simulated poses can
+  move items without changing the item-list stamp.
 - Dense meshes draw as boxes when their wireframe would be too heavy
   (`dense_box.rs`).

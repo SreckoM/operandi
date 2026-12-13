@@ -10,6 +10,7 @@ pub(super) use crate::items::meshblend_strip_pick::StripMarks;
 pub(super) struct ProjectedItems<'a> {
     /// The scene as drawn (a tool's preview or a Mesh Stack's result).
     pub display_scene: &'a operandi_core::Scene,
+    pub orbit_items: &'a super::orbit_items::OrbitItems,
     pub r: Rect,
     /// The picking surface, built on first use.
     pub surface_cell: &'a std::cell::OnceCell<std::sync::Arc<picking::Surface>>,
@@ -218,8 +219,8 @@ impl Operandi {
             surface_cell,
             resident,
             display_hidden,
-            active_now,
             live_item,
+            ..
         } = *items;
         let surface_cache = &self.surface_cache;
         let subdivision_cache = &self.subdivision_cache;
@@ -237,7 +238,7 @@ impl Operandi {
             // This view's look for the item (view_display.rs); the
             // projected path colours each face the way the shader would
             // (display_shading.rs).
-            let Some(look) = self.item_look_as(item.id, active_now.contains(&item.id)) else {
+            let Some(look) = items.orbit_items.look(item.id) else {
                 continue;
             };
             let wireframe = look.style == view_display::Style::Wireframe;
@@ -246,7 +247,7 @@ impl Operandi {
             let plain = look.draws_wire();
             // Scene and transforms are immutable during this preparation pass.
             // Preserve world_point's NaN fallback for invalid hierarchies.
-            let world_matrix = display_scene.world_matrix(item.id).ok();
+            let world_matrix = items.orbit_items.matrix(display_scene, item.id);
             // Each point is transformed and projected once per frame, not
             // once per polygon corner.
             let projector = self.camera.projector(r);
@@ -382,9 +383,10 @@ impl Operandi {
             {
                 continue;
             }
-            let (Some(bounds), Ok(matrix)) =
-                (item.mesh.bounds(), items.display_scene.world_matrix(id))
-            else {
+            let (Some(bounds), Some(matrix)) = (
+                item.mesh.bounds(),
+                items.orbit_items.matrix(items.display_scene, id),
+            ) else {
                 continue;
             };
             let color = box_colour(self.plain_wire_as(items.active_now.contains(&id)));
@@ -622,7 +624,7 @@ impl Operandi {
                 && !self.gpu_memory.unloaded(i.id)
                 && operandi_core::subdivision::slot_has_smooth(&i.mesh)
         }) {
-            let Some(look) = self.item_look_as(item.id, active_now.contains(&item.id)) else {
+            let Some(look) = items.orbit_items.look(item.id) else {
                 continue;
             };
             let wireframe = look.style == view_display::Style::Wireframe;
@@ -630,7 +632,7 @@ impl Operandi {
             let Some(surface) = self.subdivision_cache.get(item) else {
                 continue;
             };
-            let Ok(matrix) = display_scene.world_matrix(item.id) else {
+            let Some(matrix) = items.orbit_items.matrix(display_scene, item.id) else {
                 continue;
             };
             let (mesh, sources) = (&surface.mesh, &surface.sources);
@@ -756,31 +758,20 @@ impl Operandi {
         };
         // Straight line elements never enter the filled-face tessellator.
         let mut synthetic: u32 = FIRST_SYNTHETIC_KEY;
-        for item in display_scene.items.iter().filter(|i| {
-            shown(i)
-                && !self.gpu_memory.unloaded(i.id)
-                && self
-                    .item_look_as(i.id, active_now.contains(&i.id))
-                    .is_some()
-        }) {
-            // Only polygons with a representation can be lines. (Read
-            // without opening a Static Mesh's packed form.)
-            let view = item.mesh.read();
-            let attributes = view.as_read().attributes();
-            let maybe_lines = attributes
-                .representations
-                .len()
-                .min(item.mesh.polygon_count());
-            // The lines' numbers, from one pass over the list (a
-            // subdivided mesh lists every polygon; reading each through
-            // the mesh slot cost tens of milliseconds a frame).
-            let lines: Vec<usize> = attributes.representations[..maybe_lines]
-                .iter()
-                .enumerate()
-                .filter(|(_, r)| matches!(r, operandi_core::PolygonRepresentation::Polyline { .. }))
-                .map(|(fi, _)| fi)
-                .collect();
-            for fi in lines {
+        let projector = self.camera.projector(r);
+        for (index, lines) in &items.orbit_items.lines {
+            let item = &display_scene.items[*index];
+            if !shown(item)
+                || self.gpu_memory.unloaded(item.id)
+                || items.orbit_items.look(item.id).is_none()
+            {
+                continue;
+            }
+            let Some(matrix) = items.orbit_items.matrix(display_scene, item.id) else {
+                continue;
+            };
+            let point = |v: u32| matrix.transform_point3(item.mesh.vertices[v as usize]);
+            for &fi in lines {
                 let s = &display_scene.selection;
                 let selected = (s.item == Some(item.id) && s.mode == Mode::Item)
                     || (s.mode == Mode::Polygon && s.faces_of(item.id).contains(&(fi as u32)));
@@ -803,9 +794,7 @@ impl Operandi {
                     let control: Vec<DVec3> = item.mesh.faces[fi]
                         .vertices
                         .iter()
-                        .map(|&v| {
-                            display_scene.world_point(item.id, item.mesh.vertices[v as usize])
-                        })
+                        .map(|&v| point(v))
                         .collect();
                     let mut samples = operandi_core::curves::sample(
                         &control,
@@ -816,8 +805,7 @@ impl Operandi {
                     if closed && let Some(&first) = samples.first() {
                         samples.push(first);
                     }
-                    let projected: Vec<_> =
-                        samples.iter().map(|p| self.camera.project(*p, r)).collect();
+                    let projected: Vec<_> = samples.iter().map(|p| projector.project(*p)).collect();
                     for pair in projected.windows(2) {
                         if let [Some(qa), Some(qb)] = pair {
                             synthetic = synthetic.wrapping_add(2);
@@ -837,16 +825,9 @@ impl Operandi {
                     continue;
                 }
                 for (a, b) in item.mesh.element_spans(fi) {
-                    if let (Some(qa), Some(qb)) = (
-                        self.camera.project(
-                            display_scene.world_point(item.id, item.mesh.vertices[a as usize]),
-                            r,
-                        ),
-                        self.camera.project(
-                            display_scene.world_point(item.id, item.mesh.vertices[b as usize]),
-                            r,
-                        ),
-                    ) {
+                    if let (Some(qa), Some(qb)) =
+                        (projector.project(point(a)), projector.project(point(b)))
+                    {
                         outlines.insert(
                             item.id,
                             a,

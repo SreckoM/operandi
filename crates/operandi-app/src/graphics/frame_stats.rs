@@ -569,6 +569,9 @@ fn log_repaint_causes(ctx: &Context) {
 }
 
 #[cfg(test)]
+mod street_bench;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

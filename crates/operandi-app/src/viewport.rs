@@ -18,6 +18,7 @@ pub(crate) mod kit_tool;
 mod lasso_select;
 pub(crate) mod nav_cursor;
 mod numeric_drag;
+pub(crate) mod orbit_items;
 pub(crate) mod out_of_view;
 pub(crate) mod pen_merge;
 mod pick;

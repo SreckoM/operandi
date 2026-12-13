@@ -1740,7 +1740,7 @@ impl Operandi {
             || sample.used as f64 + pending as f64 * UNBUILT_PER_TRIANGLE
                 > LOW * sample.budget as f64
         {
-            for &(id, _, built) in &items {
+            for &(id, _, built) in items.iter() {
                 if let Some(bytes) = gpu.mesh_bytes(id)
                     && let Some(item) = scene.item(id)
                 {
@@ -1825,19 +1825,29 @@ impl Operandi {
     pub(crate) fn item_triangles(&self) -> Vec<(u64, u64, bool)> {
         let shown = self.memory_display();
         self.triangles_in(shown.as_ref().unwrap_or(&self.editor.scene))
+            .to_vec()
     }
 
-    fn memory_display(&self) -> Option<operandi_core::Scene> {
-        self.editor
-            .scene
-            .items
-            .iter()
-            .any(|i| i.mesh_stack.is_some())
+    pub(crate) fn memory_display(&self) -> Option<operandi_core::Scene> {
+        self.resident_cache
+            .has_stack(&self.editor.scene)
             .then(|| self.editor.evaluated_display())
             .flatten()
     }
 
-    fn triangles_in(&self, scene: &operandi_core::Scene) -> Vec<(u64, u64, bool)> {
+    fn triangles_in(
+        &self,
+        scene: &operandi_core::Scene,
+    ) -> crate::gpu_scene::triangle_counts::Weights {
+        self.resident_cache.memory_weights(
+            scene,
+            self.editor.revision,
+            &self.gpu_memory.manual_unloads,
+            || self.count_memory_weights(scene),
+        )
+    }
+
+    fn count_memory_weights(&self, scene: &operandi_core::Scene) -> Vec<(u64, u64, bool)> {
         let hidden = scene.display_hidden();
         let shown = || {
             scene.items.iter().filter(|i| {
@@ -1881,6 +1891,8 @@ impl Operandi {
     }
 }
 
+#[cfg(test)]
+mod orbit_counts_tests;
 #[cfg(test)]
 mod recovery_tests;
 

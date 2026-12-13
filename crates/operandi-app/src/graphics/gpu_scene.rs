@@ -15,6 +15,7 @@ mod diffuse_tests;
 
 mod diffuse;
 mod face_looks;
+pub(crate) mod triangle_counts;
 pub(crate) use face_looks::FaceLooks;
 
 use crate::camera::{Camera, View};
@@ -3085,6 +3086,8 @@ fn fresh_generation() -> u64 {
 /// it is rebuilt (the GPU side uploads on a new generation).
 #[derive(Default)]
 pub struct Resident {
+    triangle_counts: triangle_counts::TriangleCounts,
+    pub(crate) orbit_items: crate::viewport::orbit_items::OrbitItems,
     items: operandi_core::fxhash::FxHashMap<u64, Entry>,
     dots: operandi_core::fxhash::FxHashMap<u64, DotEntry>,
     seams: operandi_core::fxhash::FxHashMap<u64, SeamEntry>,

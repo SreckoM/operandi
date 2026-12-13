@@ -474,34 +474,18 @@ impl crate::Operandi {
     /// the views draw (MO-01). The graphics memory watch counts the same way
     /// (PREF-Q21, Jason 2026-11-13: triangles).
     pub(crate) fn drawn_triangles(&self) -> u64 {
-        self.drawn_triangles_where(|_| true)
+        let shown = self.memory_display();
+        let scene = shown.as_ref().unwrap_or(&self.editor.scene);
+        self.resident_cache
+            .triangle_total(scene, self.editor.revision)
     }
     /// [`Self::drawn_triangles`] for the items `count` picks: the
     /// Statistics panel's Drawn (GPU) Active and Background rows read the
     /// same count (statistics_ui.rs).
     pub(crate) fn drawn_triangles_where(&self, count: impl Fn(u64) -> bool) -> u64 {
-        // Items with a Mesh Stack draw their result; that scene is only built
-        // when some item has a stack.
-        let shown = self
-            .editor
-            .scene
-            .items
-            .iter()
-            .any(|i| i.mesh_stack.is_some())
-            .then(|| self.editor.evaluated_display())
-            .flatten();
+        let shown = self.memory_display();
         let scene = shown.as_ref().unwrap_or(&self.editor.scene);
-        // The views' own test (viewport.rs): the eye, and Display Visible
-        // No or a hiding parent (CP-D01; empty in the common case).
-        let display_hidden = scene.display_hidden();
-        scene
-            .items
-            .iter()
-            .filter(|i| i.visible && !display_hidden.contains(&i.id) && count(i.id))
-            // Items not on the card are counted once per mesh change
-            // (gpu_scene.rs `triangles`), not every frame.
-            .map(|i| self.resident_cache.triangles(i).0)
-            .sum()
+        self.resident_cache.visible_triangles(scene, count)
     }
     /// The readout lines the 3D views show, top to bottom.
     pub(crate) fn overlay_lines(&self, r: Rect) -> Vec<String> {

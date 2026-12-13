@@ -42,6 +42,7 @@ pub(super) struct WorldFrame<'a> {
     pub mesh_items_preferences: &'a mesh_items_preferences::MeshItemsPreferences,
     pub anim_ui: &'a anim_ui::AnimUi,
     pub show_locked: bool,
+    pub orbit_items: &'a super::orbit_items::OrbitItems,
     /// The scene as this view shows it (a tool preview or Mesh Stack result, else the scene).
     pub display_scene: &'a operandi_core::Scene,
     /// The view's rectangle.
@@ -122,7 +123,7 @@ fn selected_set(selection: &operandi_core::Selection) -> operandi_core::fxhash::
 /// mesh seems to appear when it is done.
 const BEHIND_LOOK: std::time::Duration = std::time::Duration::from_millis(33);
 
-impl WorldFrame<'_> {
+impl<'a> WorldFrame<'a> {
     /// Builds the frame: looks and lights, then each resident item's
     /// geometry, the active meshes' point dots, Edge mode's strokes and a
     /// tag selection's outline.
@@ -175,12 +176,12 @@ impl WorldFrame<'_> {
     /// (`whole_mesh_drag`).
     fn placed(
         &self,
-        item: &operandi_core::Item,
+        item: &'a operandi_core::Item,
         matrix: glam::DMat4,
-    ) -> (operandi_core::Item, glam::DMat4) {
+    ) -> (&'a operandi_core::Item, glam::DMat4) {
         match self.whole {
-            Some((base, map)) if base.id == item.id => (base.clone(), matrix * *map),
-            _ => (item.clone(), matrix),
+            Some((base, map)) if base.id == item.id => (base, matrix * *map),
+            _ => (item, matrix),
         }
     }
 
@@ -331,9 +332,12 @@ impl WorldFrame<'_> {
     /// (`MemoryWatch::pressed`), so memory goes to what is shown first.
     fn park_unshown(&mut self) {
         let room = self.gpu_memory.stand_ins.is_empty() && !self.gpu_memory.pressed();
-        let parked = self
-            .resident_cache
-            .park(self.display_scene.items.iter(), self.resident, room);
+        let candidates = self
+            .orbit_items
+            .park_candidates
+            .iter()
+            .map(|&i| &self.display_scene.items[i]);
+        let parked = self.resident_cache.park(candidates, self.resident, room);
         if let Some(gpu) = self.viewport_gpu.as_mut() {
             gpu.park(parked);
         }
@@ -413,10 +417,10 @@ impl WorldFrame<'_> {
         // edited (subdivision_view.rs `plan`).
         self.subdivision_cache.plan(
             ctx.cumulative_pass_nr(),
-            display_scene
-                .items
+            self.orbit_items
+                .smooth
                 .iter()
-                .filter(|i| resident.contains(&i.id)),
+                .map(|&i| &display_scene.items[i]),
             active_ids.iter().copied(),
             crate::subdivision_view::patterned(display_scene),
             draw.needs_stored_fill(crate::gpu::LookGroup::Inactive),
@@ -523,7 +527,7 @@ impl WorldFrame<'_> {
                 polygons += i.mesh.polygon_count();
                 unbuilt && polygons <= crate::gpu_scene::PREBUILD_POLYGONS
             })
-            .filter_map(|i| Some((i, display_scene.world_matrix(i.id).ok()?)))
+            .filter_map(|i| Some((i, self.orbit_items.matrix(display_scene, i.id)?)))
             .collect();
         let left = !relooks_all && relooked > crate::gpu_scene::relook_most();
         self.resident_cache
@@ -571,7 +575,7 @@ impl WorldFrame<'_> {
                 // Drawn by its batch (`add_instanced`); only a polygon
                 // rollover over it is drawn here.
                 if self.hover.is_some_and(|h| h.0 == item.id)
-                    && let Ok(matrix) = display_scene.world_matrix(item.id)
+                    && let Some(matrix) = self.orbit_items.matrix(display_scene, item.id)
                 {
                     self.add_item_rollovers(
                         draw,
@@ -583,14 +587,13 @@ impl WorldFrame<'_> {
                 }
                 continue;
             }
-            let Ok(matrix) = display_scene.world_matrix(item.id) else {
+            let Some(matrix) = self.orbit_items.matrix(display_scene, item.id) else {
                 continue;
             };
             if self.draws_stand_in(draw, item, matrix, pass) {
                 continue;
             }
             let (item, matrix) = self.placed(item, matrix);
-            let item = &item;
             // VP-04/05: every selected mesh item is active, and
             // the last selected one while nothing is.
             let group = if selected.contains(&item.id) || remembered == Some(item.id) {
@@ -1153,11 +1156,10 @@ impl WorldFrame<'_> {
                     && !i.is_static_mesh()
             })
         {
-            let Ok(matrix) = display_scene.world_matrix(item.id) else {
+            let Some(matrix) = self.orbit_items.matrix(display_scene, item.id) else {
                 continue;
             };
             let (item, matrix) = self.placed(item, matrix);
-            let item = &item;
             let mirror = if selection.item == Some(item.id) {
                 mirror_vertices.iter().copied().collect()
             } else {
@@ -1239,11 +1241,10 @@ impl WorldFrame<'_> {
                 && resident.contains(&i.id)
                 && !self.gpu_memory.unloaded(i.id)
         }) {
-            let Ok(matrix) = display_scene.world_matrix(item.id) else {
+            let Some(matrix) = self.orbit_items.matrix(display_scene, item.id) else {
                 continue;
             };
             let (item, matrix) = self.placed(item, matrix);
-            let item = &item;
             // On the smooth surface where the edge has one (the
             // cage floats off it), else on the cage.
             let weights: BTreeMap<(u32, u32), f32> = item
@@ -1365,10 +1366,9 @@ impl WorldFrame<'_> {
                     && resident.contains(&i.id)
                     && !self.gpu_memory.unloaded(i.id)
             })
-            && let Ok(matrix) = display_scene.world_matrix(item.id)
+            && let Some(matrix) = self.orbit_items.matrix(display_scene, item.id)
         {
             let (item, matrix) = self.placed(item, matrix);
-            let item = &item;
             let wanted = crate::tag_mode_ui::outline(
                 item,
                 &selection.faces,
