@@ -172,7 +172,6 @@
 172 crates/operandi-core/src/rigging/acs3_controllers.rs plan
 204 crates/operandi-core/src/rigging/acs3_ik.rs build
 166 crates/operandi-core/src/rigging/acs3_spline_spine.rs build
-318 crates/operandi-core/src/rigging/character_rig_commands.rs run
 301 crates/operandi-core/src/rigging/ik_body.rs run
 340 crates/operandi-core/src/rigging/ik_body.rs solve
 184 crates/operandi-core/src/rigging/ik_commands.rs run
