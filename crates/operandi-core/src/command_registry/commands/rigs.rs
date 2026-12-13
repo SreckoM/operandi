@@ -969,6 +969,20 @@ pub(super) const COMMANDS: &[Entry] = &[
         .side_effect()
         .operandi()
         .example("operandi.view.playblast scale:0.5"),
+    // UIC-225: writing a scene copy adds no undo step.
+    script(crate::Scene::STANDARDIZE_AUTO_RIG, Items, "Save a copy of the scene with one Auto Rig converted to ordinary items.")
+        .on_editor(
+            "Save <scene><suffix>.opscene beside the saved scene and leave the open scene unchanged. Remove the selected Auto Rig's record while keeping its joints, controllers, constraints, IK and skin.",
+            &[
+                jopt("rig", "integer", "The rig's root (default the selected rig, else the newest)."),
+                jopt("suffix", "string", "Append to the scene name (default _std)."),
+                jopt("delGuide", "boolean", "Delete the rig's guides and Guides group (default true)."),
+            ],
+            crate::rigging::acs3_standardize::run,
+        )
+        .side_effect()
+        .operandi()
+        .example("operandi.acs.standardize suffix:_std delGuide:true"),
     script("operandi.acs.skeletonBake", Items, "Skeleton Bake: makes an independent, animated copy of the rig's bind skeleton.")
         .on_editor(
             "Bake the evaluated bind joints into a separate plain joint hierarchy. The Unreal presets apply export names and orientation offsets. Each whole frame in the inclusive range is keyed, in one undo step.",

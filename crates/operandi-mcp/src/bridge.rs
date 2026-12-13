@@ -608,6 +608,26 @@ impl Bridge {
         self.staged(|e| (0..count).try_for_each(|_| e.dispatch(cmd.clone())))
     }
 
+    fn command_run(&mut self, args: &Map<String, Value>) -> Result<Value> {
+        let given = req_str(args, "command")?;
+        let empty = Map::new();
+        let given_args = match args.get("args") {
+            None | Some(Value::Null) => &empty,
+            Some(Value::Object(m)) => m,
+            _ => return Err("args must be an object".into()),
+        };
+        if operandi_core::command_registry::find(given)
+            .is_some_and(|entry| entry.name == operandi_core::Scene::STANDARDIZE_AUTO_RIG)
+        {
+            let path = self
+                .editor
+                .scene
+                .standardize_auto_rig(self.document.path.as_deref(), given_args)?;
+            return Ok(json!({ "path": path.to_string_lossy() }));
+        }
+        self.staged(|e| operandi_core::command_exec::run(e, given, given_args))
+    }
+
     /// MCP `tools/call`. Returns structured JSON, or an error message that
     /// the protocol layer reports with `isError: true`.
     pub fn call(&mut self, name: &str, args: &Value) -> Result<Value> {
@@ -638,16 +658,7 @@ impl Bridge {
             {
                 answer.map(|value| json!({ "value": value }))
             }
-            "command_run" => self.staged(|e| {
-                let given = req_str(args, "command")?;
-                let empty = Map::new();
-                let given_args = match args.get("args") {
-                    None | Some(Value::Null) => &empty,
-                    Some(Value::Object(m)) => m,
-                    _ => return Err("args must be an object".into()),
-                };
-                operandi_core::command_exec::run(e, given, given_args)
-            }),
+            "command_run" => self.command_run(args),
             "primitive_add" => self.staged(|e| crate::primitives::primitive_add(e, args)),
             "scene_import" => self.scene_import(args),
             "command_help" => {

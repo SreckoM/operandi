@@ -79,6 +79,8 @@ mod acs3_skeleton_bake;
 mod acs3_spaces;
 #[path = "acs3_spline_spine.rs"]
 mod acs3_spline_spine;
+#[path = "acs3_standardize.rs"]
+mod acs3_standardize;
 #[path = "acs3_stretch_panels.rs"]
 mod acs3_stretch_panels;
 #[path = "action_center_islands.rs"]

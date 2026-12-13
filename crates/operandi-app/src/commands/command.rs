@@ -397,6 +397,17 @@ impl Operandi {
             fail(self, &refusal);
             return true;
         }
+        if entry.name == operandi_core::Scene::STANDARDIZE_AUTO_RIG {
+            match self
+                .editor
+                .scene
+                .standardize_auto_rig_line(self.path.as_deref(), text)
+            {
+                Ok(path) => self.status = format!("Saved {}", path.display()),
+                Err(error) => fail(self, &error),
+            }
+            return true;
+        }
         let mut staged = self.editor.clone();
         match operandi_core::command_line::run_line(&mut staged, text) {
             // A query's answer; nothing changed.

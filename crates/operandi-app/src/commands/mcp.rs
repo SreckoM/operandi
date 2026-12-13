@@ -218,7 +218,7 @@ impl Operandi {
 
     /// Answer `line` now through `respond`, or keep it for a later frame.
     pub(crate) fn mcp_queue(&mut self, line: &str, respond: Respond) {
-        match self.mcp_begin(line) {
+        match self.mcp_dispatch(line) {
             McpAnswer::Now(response) => respond(response),
             McpAnswer::Later(message, kind) => self.mcp.waiting.push(Waiting {
                 message,
@@ -332,13 +332,55 @@ impl Operandi {
     /// too (OPERANDI_QA_SELECT).
     #[cfg(any(test, feature = "qa"))]
     pub(crate) fn mcp_answer(&mut self, line: &str) -> Option<serde_json::Value> {
-        match self.mcp_begin(line) {
+        match self.mcp_dispatch(line) {
             McpAnswer::Now(response) => response,
             McpAnswer::Later(message, _) => Some(operandi_mcp::protocol::refusal(
                 &message,
                 "answered on a later frame",
             )),
         }
+    }
+
+    fn mcp_dispatch(&mut self, line: &str) -> McpAnswer {
+        self.mcp_standardize(line)
+            .unwrap_or_else(|| self.mcp_begin(line))
+    }
+
+    /// Standardize uses the app document's path when called over MCP.
+    fn mcp_standardize(&mut self, line: &str) -> Option<McpAnswer> {
+        use operandi_core::command_registry;
+        use operandi_mcp::protocol;
+
+        let message: Value = serde_json::from_str(line).ok()?;
+        let tool = protocol::called_tool(&message)?;
+        if tool != "command_run" {
+            return None;
+        }
+        let args = &message["params"]["arguments"];
+        let entry = command_registry::find(args["command"].as_str()?)?;
+        if entry.name != Scene::STANDARDIZE_AUTO_RIG {
+            return None;
+        }
+        if let Some(refusal) = self.mcp_refusal(tool) {
+            return Some(McpAnswer::Now(Some(protocol::refusal(&message, &refusal))));
+        }
+        let record = self.bridge_record(tool, args);
+        let mut bridge = operandi_mcp::Bridge {
+            editor: std::mem::take(&mut self.editor),
+            document: operandi_mcp::bridge::Document {
+                path: self.path.clone(),
+                ..Default::default()
+            },
+            attached: true,
+        };
+        let response = protocol::handle(&mut bridge, &message);
+        self.editor = bridge.editor;
+        self.bridge_recorded(
+            record,
+            self.editor.history.history_serial,
+            response.as_ref(),
+        );
+        Some(McpAnswer::Now(response))
     }
 
     /// One JSON-RPC line in: its answer, or what it waits for.
@@ -2090,6 +2132,46 @@ mod tests {
         if std::env::var_os("OPERANDI_MCP").is_none() {
             assert!(on_at_launch());
         }
+    }
+
+    #[test]
+    fn acs3_standardize_uses_the_app_document_path() {
+        let mut a = app();
+        a.execute("operandi.acs.rigAdd");
+        a.execute("operandi.acs.build");
+        let command = Scene::STANDARDIZE_AUTO_RIG;
+        let error = call(&mut a, "command_run", json!({ "command": command })).unwrap_err();
+        assert_eq!(error, "Save the scene first");
+
+        let dir = a.environment.paths().data_root().to_path_buf();
+        let doc = dir.join("mcp-auto-rig.opscene");
+        call(&mut a, "scene_save", json!({ "path": doc })).unwrap();
+        let original = std::fs::read(&doc).unwrap();
+        let undo_count = a.editor.history.undo.len();
+        a.execute(command);
+        assert!(
+            persistence::load(&dir.join("mcp-auto-rig_std.opscene"))
+                .unwrap()
+                .character_rigs()
+                .is_empty()
+        );
+
+        let reply = call(
+            &mut a,
+            "command_run",
+            json!({ "command": command, "args": { "suffix": "_mcp", "delGuide": false } }),
+        )
+        .unwrap();
+        let copy = dir.join("mcp-auto-rig_mcp.opscene");
+        assert_eq!(reply["path"], json!(copy));
+        let portable = persistence::load(&copy).unwrap();
+        assert!(portable.character_rigs().is_empty());
+        let rig = &a.editor.scene.character_rigs()[0];
+        assert!(portable.item(rig.guides_group).is_some());
+        assert_eq!(a.path.as_deref(), Some(doc.as_path()));
+        assert_eq!(a.editor.history.undo.len(), undo_count);
+        assert_eq!(std::fs::read(doc).unwrap(), original);
+        assert!(!a.dirty_exactly());
     }
 
     /// command_run scene.saveAs exports from the scene on screen; the
