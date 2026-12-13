@@ -28,7 +28,7 @@
 //! at a target; here they are plain FK. The IK (acs3_ik.rs), stretch
 //! (acs3_stretch.rs) and panel (acs3_panels.rs) controllers are made by
 //! their own modules after these.
-use crate::character_rig::{CharacterRig, Part, Side, add_locator, world_pos};
+use crate::character_rig::{CharacterRig, Part, add_locator, world_pos};
 use crate::locator::LocatorKind;
 use crate::rig::{Piece, clean};
 use crate::scene::Scene;
@@ -67,7 +67,7 @@ pub struct Look {
     pub offset: DVec3,
 }
 
-const fn circle(r: f64) -> Look {
+pub(crate) const fn circle(r: f64) -> Look {
     Look {
         shape: Shape::Circle,
         size: DVec3::new(r, r, r),
@@ -75,7 +75,7 @@ const fn circle(r: f64) -> Look {
     }
 }
 
-const fn cube(x: f64, y: f64, z: f64, along: f64) -> Look {
+pub(crate) const fn cube(x: f64, y: f64, z: f64, along: f64) -> Look {
     Look {
         shape: Shape::Box,
         size: DVec3::new(x, y, z),
@@ -83,7 +83,7 @@ const fn cube(x: f64, y: f64, z: f64, along: f64) -> Look {
     }
 }
 
-const fn sphere(r: f64) -> Look {
+pub(crate) const fn sphere(r: f64) -> Look {
     Look {
         shape: Shape::Sphere,
         size: DVec3::new(r, r, r),
@@ -122,192 +122,14 @@ pub const LOWER: &str = "spine.C.lower";
 /// The spine's Upper controller (ACS3 `Spine_Upper (Ctrl)`).
 pub const UPPER: &str = "spine.C.upper";
 
-fn role(module: &str, side: Side, piece: &str) -> String {
-    format!("{module}.{}.{piece}", side.token())
-}
-
-/// `Left.Arm_Forearm (Ctrl)`: ACS's Standard name for a controller.
-fn ctrl_name(side: Side, module: &str, piece: &str) -> String {
-    let side = match side {
-        Side::Left => "Left.",
-        Side::Right => "Right.",
-        Side::Centre => "",
-    };
-    format!("{side}{module}_{piece} (Ctrl)")
-}
-
 /// The rig's FK controllers for its options, parents first; only joints
 /// the rig has get one.
 pub fn plan(rig: &CharacterRig) -> Vec<ControllerPlan> {
-    let o = &rig.options;
-    let mut out = Vec::new();
-    let mut push = |role: String, name: String, parent: Option<&str>, look: Look| -> String {
-        out.push(ControllerPlan {
-            role: role.clone(),
-            name,
-            parent: parent.map(str::to_string),
-            look,
-            ground: false,
-            at: None,
-            on_spine: false,
-        });
-        role
-    };
-    let c = Side::Centre;
-    let root = push(
-        role("root", c, "main"),
-        ctrl_name(c, "Root", "Main"),
-        None,
-        cube(0.2, 0.008, 0.165, 0.),
+    let mut out = crate::rigging::acs3_modules::controllers(
+        &acs3_biped::module_list(),
+        &rig.options,
+        &acs3_biped::look,
     );
-    // ACS3's spine: Lower and Upper drive the spline, the Hips hang
-    // under Lower, and each vertebra and the chest has a Tweak riding on
-    // the spline (boxes of the preset's sizes, halved for its reference
-    // size 2).
-    let lower = push(
-        LOWER.into(),
-        ctrl_name(c, "Spine", "Lower"),
-        Some(&root),
-        cube(0.1736, 0.1085, 0.0407, 0.),
-    );
-    let upper = push(
-        UPPER.into(),
-        ctrl_name(c, "Spine", "Upper"),
-        Some(&root),
-        cube(0.1899, 0.1356, 0.1418, 0.),
-    );
-    let hips = push(
-        role("spine", c, "root"),
-        ctrl_name(c, "Spine", "Hips"),
-        Some(&lower),
-        circle(0.09),
-    );
-    for i in 1..=o.spine {
-        push(
-            acs3_biped::vertebra_role(i),
-            ctrl_name(c, "Spine", &format!("Vertebra{i}_Tweak")),
-            Some(&lower),
-            circle(0.08),
-        );
-    }
-    let chest = push(
-        role("spine", c, "chest"),
-        ctrl_name(c, "Spine", "Chest_Tweak"),
-        Some(&upper),
-        circle(0.09),
-    );
-    let mut last = chest.clone();
-    for i in 1..=o.neck {
-        last = push(
-            role("neck", c, &format!("seg{i}")),
-            ctrl_name(c, "Neck", &format!("Seg{i}")),
-            Some(&last),
-            circle(0.04),
-        );
-    }
-    let head = push(
-        role("head", c, "base"),
-        ctrl_name(c, "Head", "FKMain"),
-        Some(&last),
-        cube(0.075, 0.075, 0.075, 0.03),
-    );
-    push(
-        role("jaw", c, "main"),
-        ctrl_name(c, "Jaw", "Main"),
-        Some(&head),
-        cube(0.03, 0.015, 0.015, 0.055),
-    );
-    for side in [Side::Left, Side::Right] {
-        push(
-            role("eyeball", side, "main"),
-            ctrl_name(side, "Eyeball", "Main"),
-            Some(&head),
-            sphere(0.012),
-        );
-    }
-    for side in [Side::Left, Side::Right] {
-        let shoulder = push(
-            role("shoulder", side, "base"),
-            ctrl_name(side, "Shoulder", "Base"),
-            Some(&chest),
-            circle(0.035),
-        );
-        let arm = push(
-            role("arm", side, "arm"),
-            ctrl_name(side, "Arm", "Arm"),
-            Some(&shoulder),
-            circle(0.06),
-        );
-        let forearm = push(
-            role("arm", side, "forearm"),
-            ctrl_name(side, "Arm", "Forearm"),
-            Some(&arm),
-            circle(0.045),
-        );
-        let hand = push(
-            role("arm", side, "hand"),
-            ctrl_name(side, "Arm", "Hand"),
-            Some(&forearm),
-            cube(0.05, 0.015, 0.05, 0.025),
-        );
-        for (finger, title) in [
-            ("thumb", "Thumb"),
-            ("index", "Index"),
-            ("middle", "Middle"),
-            ("ring", "Ring"),
-            ("pinky", "Pinky"),
-        ] {
-            let mut last = hand.clone();
-            for (piece, seg) in [("seg1", "Seg1"), ("seg2", "Seg2"), ("seg3", "Seg3")] {
-                last = push(
-                    role(finger, side, piece),
-                    ctrl_name(side, title, seg),
-                    Some(&last),
-                    circle(0.01),
-                );
-            }
-        }
-    }
-    for side in [Side::Left, Side::Right] {
-        let thigh = push(
-            role("leg", side, "thigh"),
-            ctrl_name(side, "Leg", "Thigh"),
-            Some(&hips),
-            circle(0.07),
-        );
-        let shin = push(
-            role("leg", side, "shin"),
-            ctrl_name(side, "Leg", "Shin"),
-            Some(&thigh),
-            circle(0.055),
-        );
-        let foot = push(
-            role("leg", side, "foot"),
-            ctrl_name(side, "Leg", "Foot"),
-            Some(&shin),
-            circle(0.045),
-        );
-        push(
-            role("leg", side, "footToes"),
-            ctrl_name(side, "Leg", "FootToes"),
-            Some(&foot),
-            circle(0.035),
-        );
-    }
-    out[0].ground = true;
-    let v1 = acs3_biped::vertebra_role(1);
-    for p in &mut out {
-        if p.role == LOWER {
-            p.at = Some((v1.clone(), role("spine", c, "root")));
-        } else if p.role == UPPER {
-            p.at = Some((role("spine", c, "chest"), role("spine", c, "chest")));
-        } else if p.role == role("spine", c, "chest")
-            || acs3_biped::serial_vertebra(&p.role).is_some()
-            || p.role == v1
-        {
-            p.on_spine = true;
-        }
-    }
     out.retain(|p| match &p.at {
         Some((a, b)) => rig.joint(a).is_some() && rig.joint(b).is_some(),
         None => rig.joint(&p.role).is_some(),

@@ -27,7 +27,11 @@
 //!   (`rs/naming_schemes/standard.py`): `Left.Leg_Thigh (Guide)`, without
 //!   the rig name in front; joints drop the `(Bind)` token.
 use crate::Result;
+use crate::acs3_controllers::{Look, circle, cube, sphere};
 use crate::character_rig::{BipedOptions, Embed, JointPlan, Side};
+use crate::rigging::acs3_modules::{
+    self, ADV_JOINT, AIM_AT_JOINT, ARM, BIPED_LEG, FK_CHAIN, JOINT, ModuleInstance, Plug, SPINE,
+};
 use glam::DVec3;
 
 /// The preset name stored on a rig made from this template.
@@ -526,216 +530,154 @@ pub fn guide_name(role: &str) -> String {
     format!("{} (Guide)", base_name(role))
 }
 
+/// One module of the Biped's list.
+fn module(
+    name: &str,
+    kind: &str,
+    side: Side,
+    plug: Option<(&str, &str)>,
+    options: &[&str],
+) -> ModuleInstance {
+    let side_id = |s: Side| format!("{name}.{}", s.token());
+    let plug_side = |module: &str| {
+        // A sided module plugs into the same side of a sided module.
+        if matches!(module, "shoulder" | "arm") {
+            side
+        } else {
+            Side::Centre
+        }
+    };
+    ModuleInstance {
+        name: name.into(),
+        kind: kind.into(),
+        side,
+        plug: plug.map(|(module, socket)| Plug {
+            module: format!("{module}.{}", plug_side(module).token()),
+            socket: socket.into(),
+        }),
+        owner: None,
+        twin: (side != Side::Centre).then(|| side_id(side.other())),
+        options: options.iter().map(|o| (*o).to_string()).collect(),
+        count: 0,
+        tip: None,
+        controller: true,
+    }
+}
+
+/// The Biped as a module list (ACS3's `Presets/Rigs/Biped.lxp`), in
+/// build order: parents before the modules plugged into them, each
+/// arm's fingers its submodules.
+pub fn module_list() -> Vec<ModuleInstance> {
+    let c = Side::Centre;
+    let tip = |m: ModuleInstance, guide: &str| ModuleInstance {
+        tip: Some(guide.into()),
+        ..m
+    };
+    let mut out = vec![
+        module("root", JOINT, c, None, &[]),
+        module("spine", SPINE, c, Some(("root", "main")), &["spine"]),
+        tip(
+            module("neck", FK_CHAIN, c, Some(("spine", "chest")), &["neck"]),
+            "head.C.base",
+        ),
+        tip(
+            module("head", ADV_JOINT, c, Some(("neck", "end")), &[]),
+            "head.C.tip",
+        ),
+        tip(
+            module("jaw", JOINT, c, Some(("head", "base")), &[]),
+            "jaw.C.tip",
+        ),
+        ModuleInstance {
+            controller: false,
+            ..module("eyes", ADV_JOINT, c, Some(("head", "base")), &[])
+        },
+    ];
+    for side in [Side::Left, Side::Right] {
+        out.push(module("eyeball", JOINT, side, Some(("head", "base")), &[]));
+    }
+    for side in [Side::Left, Side::Right] {
+        let arm = role("arm", side, "arm");
+        out.push(tip(
+            module(
+                "shoulder",
+                AIM_AT_JOINT,
+                side,
+                Some(("spine", "chest")),
+                &[],
+            ),
+            &arm,
+        ));
+        let arm = module(
+            "arm",
+            ARM,
+            side,
+            Some(("shoulder", "base")),
+            &["upperArmTwist", "forearmTwist"],
+        );
+        let owner = arm.id();
+        out.push(arm);
+        for finger in FINGERS {
+            out.push(ModuleInstance {
+                owner: Some(owner.clone()),
+                count: FINGER_SEGMENTS,
+                ..tip(
+                    module(finger, FK_CHAIN, side, Some(("arm", "hand")), &[]),
+                    &role(finger, side, "tip"),
+                )
+            });
+        }
+    }
+    for side in [Side::Left, Side::Right] {
+        out.push(module(
+            "leg",
+            BIPED_LEG,
+            side,
+            Some(("spine", "root")),
+            &["thighTwist", "shinTwist"],
+        ));
+    }
+    out
+}
+
+/// Segments of each finger (the preset's `std.fkChain` fingers).
+const FINGER_SEGMENTS: u32 = 3;
+
+/// The look of the FK controller of `module`'s `piece` (from the
+/// preset's `(Ctrl)` items; boxes of the preset's sizes, halved for its
+/// reference size 2; other sizes are ours, PROVISIONAL ACSF-Q08).
+pub fn look(module: &str, piece: &str) -> Look {
+    match (module, piece) {
+        ("root", _) => cube(0.2, 0.008, 0.165, 0.),
+        ("spine", "lower") => cube(0.1736, 0.1085, 0.0407, 0.),
+        ("spine", "upper") => cube(0.1899, 0.1356, 0.1418, 0.),
+        ("spine", "vertebra") => circle(0.08),
+        ("spine", _) => circle(0.09),
+        ("neck", _) => circle(0.04),
+        ("head", _) => cube(0.075, 0.075, 0.075, 0.03),
+        ("jaw", _) => cube(0.03, 0.015, 0.015, 0.055),
+        ("eyeball", _) => sphere(0.012),
+        ("shoulder", _) => circle(0.035),
+        ("arm", "arm") => circle(0.06),
+        ("arm", "forearm") => circle(0.045),
+        ("arm", _) => cube(0.05, 0.015, 0.05, 0.025),
+        ("leg", "thigh") => circle(0.07),
+        ("leg", "shin") => circle(0.055),
+        ("leg", "foot") => circle(0.045),
+        ("leg", _) => circle(0.035),
+        // Fingers.
+        _ => circle(0.01),
+    }
+}
+
 /// The bind skeleton for these options from guide positions (`at` gives a
-/// guide role's world position). Parents first; under each joint its bone
+/// guide role's world position), built from the Biped's module list
+/// (`acs3_modules::joints`). Parents first; under each joint its bone
 /// (the next joint of its chain) comes first.
 pub fn joints(o: &BipedOptions, at: &dyn Fn(&str) -> Result<DVec3>) -> Result<Vec<JointPlan>> {
-    let mut out: Vec<JointPlan> = Vec::new();
-    let mut push = |role: String, parent: Option<&str>, p: DVec3, leaf: bool| -> String {
-        out.push(JointPlan {
-            name: base_name(&role),
-            role: role.clone(),
-            parent: parent.map(str::to_string),
-            at: p,
-            leaf_aim: leaf,
-        });
-        role
-    };
-    let c = Side::Centre;
-    // Root, plugged into the Base module (which has no joint).
-    let root = push(role("root", c, "main"), None, at("root.C.main")?, false);
-    // Spine: plugged into the Root's socket.
-    let spine = push(
-        role("spine", c, "root"),
-        Some(&root),
-        at("spine.C.root")?,
-        false,
-    );
-    let mut last = push(
-        role("spine", c, "vertebra1"),
-        Some(&spine),
-        at("spine.C.vertebra1")?,
-        false,
-    );
-    for i in 2..=o.spine {
-        let r = vertebra_role(i);
-        let p = at(&r)?;
-        last = push(r, Some(&last), p, false);
-    }
-    let chest = push(
-        role("spine", c, "chest"),
-        Some(&last),
-        at("spine.C.chest")?,
-        false,
-    );
-    push(
-        role("spine", c, "chestTip"),
-        Some(&chest),
-        at("spine.C.chestTip")?,
-        true,
-    );
-    // Neck: plugged into the Chest; its tip follows the Head Base guide.
-    // Extra neck joints (PROVISIONAL, ACSF-Q07) are spread from Seg 1 to
-    // the head.
-    let (n1, hb) = (at("neck.C.seg1")?, at("head.C.base")?);
-    let mut last = push(role("neck", c, "seg1"), Some(&chest), n1, false);
-    for i in 2..=o.neck {
-        last = push(
-            role("neck", c, &format!("seg{i}")),
-            Some(&last),
-            n1.lerp(hb, (i - 1) as f64 / o.neck as f64),
-            false,
-        );
-    }
-    push(role("neck", c, "tip"), Some(&last), hb, true);
-    // Head: plugged into the neck's socket; jaw, eyes controller and
-    // eyeballs into the head's.
-    let head = push(role("head", c, "base"), Some(&last), hb, false);
-    push(role("head", c, "tip"), Some(&head), at("head.C.tip")?, true);
-    let jaw = push(
-        role("jaw", c, "main"),
-        Some(&head),
-        at("jaw.C.main")?,
-        false,
-    );
-    push(role("jaw", c, "tip"), Some(&jaw), at("jaw.C.tip")?, true);
-    push(
-        role("eyes", c, "base"),
-        Some(&head),
-        at("eyes.C.base")?,
-        true,
-    );
-    for side in [Side::Left, Side::Right] {
-        let r = role("eyeball", side, "main");
-        let p = at(&r)?;
-        push(r, Some(&head), p, true);
-    }
-    for side in [Side::Left, Side::Right] {
-        let g = |module: &str, piece: &str| at(&role(module, side, piece));
-        // Shoulder: plugged into the Chest; its tip follows the Arm guide.
-        let shoulder = push(
-            role("shoulder", side, "base"),
-            Some(&chest),
-            g("shoulder", "base")?,
-            false,
-        );
-        push(
-            role("shoulder", side, "tip"),
-            Some(&shoulder),
-            g("arm", "arm")?,
-            true,
-        );
-        // Arm: plugged into the shoulder's socket.
-        let (pa, pf, ph) = (g("arm", "arm")?, g("arm", "forearm")?, g("arm", "hand")?);
-        let arm = push(role("arm", side, "arm"), Some(&shoulder), pa, false);
-        let forearm = push(role("arm", side, "forearm"), Some(&arm), pf, false);
-        let hand = push(role("arm", side, "hand"), Some(&forearm), ph, false);
-        push(
-            role("arm", side, "handTip"),
-            Some(&hand),
-            g("arm", "handTip")?,
-            true,
-        );
-        // Fingers: plugged into the hand's socket.
-        for finger in FINGERS {
-            let mut last = hand.clone();
-            for piece in ["seg1", "seg2", "seg3", "tip"] {
-                last = push(
-                    role(finger, side, piece),
-                    Some(&last),
-                    g(finger, piece)?,
-                    piece == "tip",
-                );
-            }
-        }
-        let arm_twists = Twists {
-            side,
-            module: "arm",
-            piece: "arm",
-            parent: &arm,
-            from: pa,
-            to: pf,
-        };
-        arm_twists.push(&mut push, o.upper_arm_twist);
-        let forearm_twists = Twists {
-            piece: "forearm",
-            parent: &forearm,
-            from: pf,
-            to: ph,
-            ..arm_twists
-        };
-        forearm_twists.push(&mut push, o.forearm_twist);
-    }
-    for side in [Side::Left, Side::Right] {
-        let g = |piece: &str| at(&role("leg", side, piece));
-        // Leg: plugged into the Spine's hips socket (the spine root).
-        let (pt, ps, pf) = (g("thigh")?, g("shin")?, g("foot")?);
-        let thigh = push(role("leg", side, "thigh"), Some(&spine), pt, false);
-        let shin = push(role("leg", side, "shin"), Some(&thigh), ps, false);
-        let foot = push(role("leg", side, "foot"), Some(&shin), pf, false);
-        let toes = push(
-            role("leg", side, "footToes"),
-            Some(&foot),
-            g("footToes")?,
-            false,
-        );
-        push(
-            role("leg", side, "footTip"),
-            Some(&toes),
-            g("footTip")?,
-            true,
-        );
-        let thigh_twists = Twists {
-            side,
-            module: "leg",
-            piece: "thigh",
-            parent: &thigh,
-            from: pt,
-            to: ps,
-        };
-        thigh_twists.push(&mut push, o.thigh_twist);
-        let shin_twists = Twists {
-            piece: "shin",
-            parent: &shin,
-            from: ps,
-            to: pf,
-            ..thigh_twists
-        };
-        shin_twists.push(&mut push, o.shin_twist);
-    }
-    Ok(out)
-}
-
-/// Adds a joint: role, parent role, place, `leaf_aim`; returns the role.
-type Push<'a> = dyn FnMut(String, Option<&str>, DVec3, bool) -> String + 'a;
-
-/// The twist joints of one limb section: leaves of the limb joint
-/// `parent` (piece `piece`), spread from `from` towards `to`.
-#[derive(Clone, Copy)]
-struct Twists<'a> {
-    side: Side,
-    module: &'a str,
-    piece: &'a str,
-    parent: &'a str,
-    from: DVec3,
-    to: DVec3,
-}
-
-impl Twists<'_> {
-    /// With the limb joint, `count` twist joints make `count + 1` joints:
-    /// twist joint `i` sits at `i / (count + 1)` (ACS
-    /// `_setTwistJointsSettings`).
-    fn push(&self, push: &mut Push<'_>, count: u32) {
-        for i in 1..=count {
-            let t = i as f64 / (count + 1) as f64;
-            push(
-                role(self.module, self.side, &format!("{}Twist{i}", self.piece)),
-                Some(self.parent),
-                self.from.lerp(self.to, t),
-                true,
-            );
-        }
-    }
+    let template: Vec<String> = guides(o.spine).into_iter().map(|g| g.0).collect();
+    let guided = |role: &str| template.iter().any(|r| r == role);
+    acs3_modules::joints(&module_list(), o, at, &guided)
 }
 
 /// How Fit to Mesh embeds one of this template's guides. PROVISIONAL
