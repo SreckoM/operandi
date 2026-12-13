@@ -25,7 +25,7 @@ pub(super) struct WorldFrame<'a> {
     pub splat_clouds: &'a mut splat_cache::SplatCache,
     pub resident_cache: &'a mut gpu_scene::Resident,
     /// Instancer copies drawn as boxes, built once per change.
-    pub replica_boxes: &'a mut super::replica_boxes::ReplicaBoxes,
+    pub replica_boxes: Vec<super::replica_boxes::BoxList>,
     /// Instancer copies drawn by instancing (instance_batches.rs): the
     /// batches, and the copies they draw, which the item walk leaves out.
     pub instanced: &'a super::instance_batches::Gathered,
@@ -64,7 +64,7 @@ pub(super) struct WorldFrame<'a> {
     /// Items that draw as their bounding box.
     pub boxed: &'a std::collections::BTreeSet<u64>,
     /// Boxed items' wire colour.
-    pub box_wire: &'a std::collections::BTreeMap<u64, Color32>,
+    pub box_colors: [Color32; 2],
     /// The wire of an item waiting to be built.
     pub waiting_wire: Color32,
     /// Muscles' wire colour (they draw as wire only).
@@ -157,7 +157,7 @@ impl<'a> WorldFrame<'a> {
         self.add_instanced(&mut draw, &pass);
         // Image layers the items' polygons asked for, drawn per pixel.
         draw.materials = self.resident_cache.gpu_materials();
-        draw.replica_boxes = self.replica_boxes.finish();
+        draw.replica_boxes = std::mem::take(&mut self.replica_boxes);
         self.add_point_dots(&mut draw, selection, &pass);
         self.add_edge_mode_edges(&mut draw, selection, &pass);
         self.add_tag_outline(&mut draw, selection);
@@ -587,6 +587,12 @@ impl<'a> WorldFrame<'a> {
                 }
                 continue;
             }
+            // The view already has the complete lists for these copies.
+            if operandi_core::replicator::copy_replicator(item.id).is_some()
+                && self.boxed.contains(&item.id)
+            {
+                continue;
+            }
             let Some(matrix) = self.orbit_items.matrix(display_scene, item.id) else {
                 continue;
             };
@@ -854,7 +860,6 @@ impl<'a> WorldFrame<'a> {
         pass: &ItemPass,
     ) -> bool {
         let boxed = self.boxed;
-        let box_wire = self.box_wire;
         let waiting_wire = self.waiting_wire;
         let muscle_wire = self.muscle_wire;
         let &ItemPass { remembered, .. } = pass;
@@ -865,16 +870,10 @@ impl<'a> WorldFrame<'a> {
             {
                 return true;
             }
-            if let Some(rep) = operandi_core::replicator::copy_replicator(item.id) {
-                let color = box_colour(box_wire[&item.id]);
-                self.replica_boxes
-                    .add(rep, item.mesh.bounds(), matrix, color);
-                return true;
-            }
             box_strokes(
                 item.mesh.bounds(),
                 matrix,
-                box_colour(box_wire[&item.id]),
+                self.box_colors[usize::from(self.orbit_items.active.contains(&item.id))],
                 &mut draw.overlay.edges,
             );
             return true;

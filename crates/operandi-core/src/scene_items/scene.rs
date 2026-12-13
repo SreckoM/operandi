@@ -1,3 +1,4 @@
+pub use super::stamped_items::StampedItems;
 use crate::selections::shared_list::SharedList;
 use crate::{Mesh, Mode, Result};
 use glam::{DMat4, DVec3};
@@ -525,7 +526,7 @@ const ITEM_NAME_MOST: usize = 1_048_576;
 pub struct Scene {
     /// Stamped, so caches can tell at once that nothing changed
     /// (stamped_items.rs, huge-scene B4).
-    pub items: crate::scene_items::stamped_items::StampedItems,
+    pub items: StampedItems,
     pub next_id: u64,
     pub selection: Selection,
     pub workplane: Workplane,

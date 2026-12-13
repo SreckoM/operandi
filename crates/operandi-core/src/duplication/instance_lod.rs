@@ -3,6 +3,7 @@
 //! as a lighter proxy mesh, a bounding box or a point marker, so a field of
 //! heavy copies stays quick to navigate. Only the viewport changes:
 //! renders, exports and Freeze use the full copies.
+use crate::scene::StampedItems;
 use crate::{Result, Scene};
 use glam::DVec3;
 use serde::{Deserialize, Serialize};
@@ -73,85 +74,187 @@ impl InstanceLod {
 /// level of detail as seen from `eye`, and the copies the view should draw
 /// as wire boxes (Bounding Box and Point); `None` when nothing changes.
 pub fn viewport_lod(scene: &Scene, eye: DVec3) -> Option<(Scene, BTreeSet<u64>)> {
-    let lods: BTreeMap<u64, &InstanceLod> = scene
+    let (view, boxes) = ViewportLod::default().shown(scene, eye, 0)?;
+    Some((view, std::sync::Arc::unwrap_or_clone(boxes)))
+}
+
+/// Inputs to a cached world-space placement on the evaluated item list.
+/// A pose or a pivot can change between two evaluations at the same time.
+#[derive(Clone)]
+pub struct PlacementKey {
+    items: u64,
+    revision: u64,
+    time: i64,
+    poses: crate::physics_items::PhysicsPoses,
+    pivots: BTreeMap<u64, crate::rig::Pivot>,
+}
+
+impl PlacementKey {
+    pub fn new(scene: &Scene, revision: u64) -> Self {
+        Self {
+            items: scene.items.stamp(),
+            revision,
+            time: scene.time.current.0,
+            poses: scene.physics_poses.clone(),
+            pivots: scene.animation.rig.pivots.clone(),
+        }
+    }
+
+    pub fn matches(&self, scene: &Scene, revision: u64) -> bool {
+        self.items == scene.items.stamp()
+            && self.revision == revision
+            && self.time == scene.time.current.0
+            && self.poses.same_snapshot(&scene.physics_poses)
+            && self.pivots == scene.animation.rig.pivots
+    }
+}
+
+#[derive(Clone)]
+struct Candidate {
+    index: usize,
+    style: LodStyle,
+    proxy: u64,
+    distance: f64,
+    centre: DVec3,
+    far: bool,
+}
+
+type BoxIds = std::sync::Arc<BTreeSet<u64>>;
+
+/// Per-view candidates and their last distance decisions. Orbiting only
+/// compares the eye to world-space centres until a copy crosses its threshold.
+#[derive(Clone, Default)]
+pub struct ViewportLod {
+    key: Option<PlacementKey>,
+    candidates: Vec<Candidate>,
+    eye: Option<DVec3>,
+    items: Option<StampedItems>,
+    boxes: BoxIds,
+    far_count: usize,
+}
+
+impl ViewportLod {
+    pub fn shown(&mut self, scene: &Scene, eye: DVec3, revision: u64) -> Option<(Scene, BoxIds)> {
+        let fresh = !self
+            .key
+            .as_ref()
+            .is_some_and(|key| key.matches(scene, revision));
+        if fresh {
+            self.candidates = candidates(scene);
+            self.key = Some(PlacementKey::new(scene, revision));
+            self.items = None;
+            self.boxes = Default::default();
+            self.far_count = 0;
+        }
+        if fresh || self.eye != Some(eye) {
+            for c in &mut self.candidates {
+                let far = c.distance == 0. || c.centre.distance(eye) >= c.distance;
+                if c.far == far {
+                    continue;
+                }
+                c.far = far;
+                let items = self.items.get_or_insert_with(|| scene.items.clone());
+                let item = &mut items[c.index];
+                if far {
+                    self.far_count += 1;
+                    c.apply(scene, item);
+                } else {
+                    self.far_count -= 1;
+                    *item = scene.items[c.index].clone();
+                }
+                if matches!(c.style, LodStyle::Point | LodStyle::BoundingBox) {
+                    let boxes = std::sync::Arc::make_mut(&mut self.boxes);
+                    if far {
+                        boxes.insert(item.id);
+                    } else {
+                        boxes.remove(&item.id);
+                    }
+                }
+            }
+            // Zero distance applies for every eye. Once installed, those
+            // copies need no more distance tests on this item list.
+            if fresh {
+                self.candidates.retain(|c| c.distance > 0.);
+            }
+            self.eye = Some(eye);
+        }
+        if self.far_count == 0 {
+            self.items = None;
+        }
+        let items = self.items.as_ref()?;
+        let mut out = scene.clone();
+        out.items = items.clone();
+        Some((out, self.boxes.clone()))
+    }
+}
+
+fn candidates(scene: &Scene) -> Vec<Candidate> {
+    let lods: BTreeMap<_, _> = scene
         .items
         .iter()
         .filter_map(|i| {
             let lod = &i.replicator.as_deref()?.lod;
-            (lod.style != LodStyle::Full).then_some((i.id, lod))
+            if lod.style == LodStyle::Full
+                || (lod.style == LodStyle::Proxy
+                    && !scene
+                        .item(lod.proxy)
+                        .is_some_and(|p| p.is_mesh() && p.replicator.is_none()))
+            {
+                return None;
+            }
+            Some((i.id, lod))
         })
         .collect();
     if lods.is_empty() {
-        return None;
+        return Vec::new();
     }
-    let mut changes: Vec<(usize, LodStyle, u64)> = Vec::new();
-    for (n, item) in scene.items.iter().enumerate() {
-        let Some(lod) = super::replicator::copy_replicator(item.id).and_then(|r| lods.get(&r))
-        else {
-            continue;
-        };
-        if !item.is_mesh() {
-            continue;
-        }
-        if lod.distance > 0. {
-            let Ok(world) = scene.world_matrix(item.id) else {
-                continue;
-            };
-            let centre = item
-                .mesh
-                .bounds()
-                .map_or(DVec3::ZERO, |(lo, hi)| (lo + hi) / 2.);
-            if world.transform_point3(centre).distance(eye) < lod.distance {
-                continue;
+    scene
+        .items
+        .iter()
+        .enumerate()
+        .filter_map(|(index, item)| {
+            let lod = lods.get(&super::replicator::copy_replicator(item.id)?)?;
+            if !item.is_mesh() {
+                return None;
             }
-        }
-        if lod.style == LodStyle::Proxy
-            && !scene
-                .item(lod.proxy)
-                .is_some_and(|p| p.is_mesh() && p.replicator.is_none())
-        {
-            continue;
-        }
-        changes.push((n, lod.style, lod.proxy));
-    }
-    if changes.is_empty() {
-        return None;
-    }
-    let mut out = scene.clone();
-    let mut boxes = BTreeSet::new();
-    for (n, style, proxy) in changes {
-        let proxy = (style == LodStyle::Proxy)
-            .then(|| {
-                scene
-                    .item(proxy)
-                    .map(|p| (p.mesh.clone(), p.subdivision.clone()))
+            let centre = if lod.distance > 0. {
+                let local = item
+                    .mesh
+                    .bounds()
+                    .map_or(DVec3::ZERO, |(lo, hi)| (lo + hi) / 2.);
+                scene.world_matrix(item.id).ok()?.transform_point3(local)
+            } else {
+                DVec3::ZERO
+            };
+            Some(Candidate {
+                index,
+                style: lod.style,
+                proxy: lod.proxy,
+                distance: lod.distance,
+                centre,
+                far: false,
             })
-            .flatten();
-        let item = &mut out.items[n];
-        match style {
-            LodStyle::Full => {}
+        })
+        .collect()
+}
+
+impl Candidate {
+    fn apply(&self, scene: &Scene, item: &mut crate::Item) {
+        item.instance_of = None;
+        item.subdivision = None;
+        match self.style {
+            LodStyle::Full => unreachable!("full copies are not candidates"),
             LodStyle::Proxy => {
-                if let Some((mesh, subdivision)) = proxy {
-                    item.mesh = mesh;
-                    item.subdivision = subdivision;
-                    item.instance_of = None;
+                // candidates() validated the proxy on this same list.
+                if let Some(proxy) = scene.item(self.proxy) {
+                    item.mesh = proxy.mesh.clone();
+                    item.subdivision.clone_from(&proxy.subdivision);
                 }
             }
-            LodStyle::BoundingBox => {
-                item.mesh = super::replicator::box_lines(item.mesh.shared());
-                item.subdivision = None;
-                item.instance_of = None;
-                boxes.insert(item.id);
-            }
-            LodStyle::Point => {
-                item.mesh = point_lines(item.mesh.shared());
-                item.subdivision = None;
-                item.instance_of = None;
-                boxes.insert(item.id);
-            }
+            LodStyle::BoundingBox => item.mesh = super::replicator::box_lines(item.mesh.shared()),
+            LodStyle::Point => item.mesh = point_lines(item.mesh.shared()),
         }
     }
-    Some((out, boxes))
 }
 
 /// A small wire cube at `mesh`'s centre (2% of its size, cached per mesh).

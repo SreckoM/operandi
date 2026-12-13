@@ -7,6 +7,11 @@ use crate::*;
 
 pub(crate) const REPLICATOR_TAB: &str = "Instancer";
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static BOX_SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl Operandi {
     /// G8 RP-3: `scene` (the shown scene) with Replicators' copies as wire
     /// boxes unless this view's Replicators option shades them; `None`
@@ -15,6 +20,8 @@ impl Operandi {
         &self,
         scene: &operandi_core::Scene,
     ) -> Option<operandi_core::Scene> {
+        #[cfg(test)]
+        BOX_SCANS.set(BOX_SCANS.get() + 1);
         operandi_core::replicator::boxed(scene, |rep| self.replicator_shaded(rep))
     }
 

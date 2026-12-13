@@ -250,3 +250,39 @@ fn lod_saves_reopens_undoes_and_refuses_bad_values() {
     }
     assert_eq!(now(&e), lod);
 }
+
+#[test]
+fn replica_view_tracks_distance_crossings_and_same_time_poses() {
+    use operandi_core::duplication::instance_lod::ViewportLod;
+    let (mut e, rep, _) = scene();
+    set_lod(
+        &mut e,
+        rep,
+        InstanceLod {
+            style: LodStyle::BoundingBox,
+            distance: 25.,
+            proxy: 0,
+        },
+    )
+    .unwrap();
+    let mut scene = e.evaluated(Purpose::Final).into_owned();
+    let mut lod = ViewportLod::default();
+    let (first, far) = lod.shown(&scene, EYE, e.revision).unwrap();
+    assert_eq!(far.len(), 1);
+    let (same, again) = lod.shown(&scene, EYE + DVec3::X, e.revision).unwrap();
+    assert_eq!(first.items.stamp(), same.items.stamp());
+    assert!(std::sync::Arc::ptr_eq(&far, &again));
+
+    let other_eye = EYE + 100. * DVec3::X;
+    let (crossed, others) = lod.shown(&scene, other_eye, e.revision).unwrap();
+    assert_eq!(others.len(), 2);
+    assert!(others.is_disjoint(&far));
+    assert_eq!(drawn(&crossed, rep)[2].1, 6);
+    let moving = *others.first().unwrap();
+    scene.physics_poses = physics_items::PhysicsPoses::new(
+        [(moving, glam::DMat4::from_translation(other_eye))].into(),
+    );
+    let (_, changed) = lod.shown(&scene, other_eye, e.revision).unwrap();
+    assert_eq!(changed.len(), 1);
+    assert!(!changed.contains(&moving));
+}

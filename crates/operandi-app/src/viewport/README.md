@@ -63,3 +63,7 @@ view are tested from their own area (for example `tools/` and
   move items without changing the item-list stamp.
 - Dense meshes draw as boxes when their wireframe would be too heavy
   (`dense_box.rs`).
+- Each view keeps its Instancer LOD decisions and completed box lists in
+  `replica_view.rs`. The lists include the active and inactive wire colours
+  and memory stand-ins. Cache the evaluated items only in a scene snapshot
+  so selection, time and other scene fields still come from the current frame.

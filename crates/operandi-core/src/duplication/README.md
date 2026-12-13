@@ -20,6 +20,9 @@ drag), mesh instances and Replicators.
   shares its storage.
 - `replicator.rs`: virtual copies of a prototype and the shared viewport
   and render expansion path.
+- `instance_lod.rs`: each viewport keeps copy centres and distance decisions
+  from its evaluated scene. Rig pivots and physics poses can change those
+  centres without changing the item list or advancing time.
 - `generator.rs`, `push_apart.rs`: generated point sources and overlap
   removal before placement.
 - `instance_override.rs`, `instancer_commands.rs`: per-copy edits, Detach

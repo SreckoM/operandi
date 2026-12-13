@@ -1,7 +1,6 @@
 //! Drawing one 3D view: the scene, wireframes and overlays, the live tool's
 //! handles and falloff, rollovers, and the view's own menu and messages.
 use super::*;
-use operandi_core::duplication::instance_lod;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -23,11 +22,10 @@ struct ProjectedView {
 /// Item sets and their drawing attributes for one resident frame.
 struct ResidentView {
     whole: Option<(operandi_core::Item, glam::DMat4)>,
-    boxed: BTreeSet<u64>,
+    boxes: super::replica_view::DrawBoxes,
     instancers: view_item_sets::InstancerDraw,
     instanced: super::instance_batches::Gathered,
     held: BTreeSet<u64>,
-    box_wire: BTreeMap<u64, Color32>,
     waiting_wire: Color32,
     muscle_wire: BTreeMap<u64, Color32>,
     radii: [f32; 2],
@@ -40,7 +38,7 @@ struct ViewSceneSnapshots {
     mesh_stack: Option<Scene>,
     /// The pose Storm's picture shows while it is behind (#1229).
     storm: Option<Scene>,
-    lod: Option<(Scene, BTreeSet<u64>)>,
+    lod: Option<(Scene, std::sync::Arc<BTreeSet<u64>>)>,
     boxed: Option<Scene>,
 }
 
@@ -56,7 +54,7 @@ impl ViewSceneSnapshots {
     }
 
     fn lod_boxes(&self) -> Option<&BTreeSet<u64>> {
-        self.lod.as_ref().map(|(_, boxes)| boxes)
+        self.lod.as_ref().map(|(_, boxes)| boxes.as_ref())
     }
 }
 
@@ -105,7 +103,7 @@ impl ViewRenderTarget<'_> {
         painter: &Painter,
         view: u32,
         r: Rect,
-        mut instancers: view_item_sets::InstancerDraw,
+        instancers: view_item_sets::InstancerDraw,
         image: ViewImage<'_>,
     ) {
         let Self {
@@ -131,7 +129,7 @@ impl ViewRenderTarget<'_> {
         if resident_on {
             gpu.retain_resident(held);
         }
-        view_item_sets::retain_instancer_lists(scene, &mut instancers, gpu);
+        view_item_sets::retain_instancer_lists(&instancers, gpu);
         instancers.keep(ctx);
         // A painted image's changed tiles (undo, redo, UV-view
         // strokes) go into the texture the views already have.
@@ -259,7 +257,9 @@ impl Operandi {
         let r = response.rect;
         let painter = ui.painter_at(r);
         let background = self.paint_view_background_layers(ctx, &painter, r);
-        let snapshots = self.view_scene_snapshots(ctx);
+        let mut instancers = view_item_sets::InstancerDraw::take(ctx);
+        let view = instancers.begin_view(self);
+        let snapshots = self.view_scene_snapshots(ctx, view);
         let display_scene = snapshots.display(&self.editor.scene);
         // The picking surface is built only when something this frame
         // needs it (a drag on a large mesh changes it every frame, and
@@ -300,7 +300,8 @@ impl Operandi {
             live_item,
         };
         let projected = self.project_view_geometry(&items, response.hover_pos());
-        let mut resident_view = self.resident_view(ctx, &items, snapshots.lod_boxes(), resident_on);
+        let mut resident_view =
+            self.resident_view(instancers, &items, snapshots.lod_boxes(), resident_on);
         let world = resident_on.then(|| {
             view_world::WorldFrame {
                 editor: &self.editor,
@@ -309,7 +310,7 @@ impl Operandi {
                 volumes: &mut self.volumes,
                 splat_clouds: &mut self.splat_clouds,
                 resident_cache: &mut self.resident_cache,
-                replica_boxes: &mut resident_view.instancers.boxes,
+                replica_boxes: std::mem::take(&mut resident_view.boxes.lists),
                 instanced: &resident_view.instanced,
                 instance_refused: &mut resident_view.instancers.batches.refused,
                 gpu_memory: &mut self.gpu_memory,
@@ -331,8 +332,8 @@ impl Operandi {
                 whole: &resident_view.whole,
                 resident,
                 held: &resident_view.held,
-                boxed: &resident_view.boxed,
-                box_wire: &resident_view.box_wire,
+                boxed: &resident_view.boxes.items,
+                box_colors: resident_view.boxes.colors,
                 waiting_wire: resident_view.waiting_wire,
                 muscle_wire: &resident_view.muscle_wire,
                 hover: projected.hover,
@@ -381,6 +382,8 @@ impl Operandi {
                     picture,
                 },
             );
+        } else {
+            resident_view.instancers.keep(ctx);
         }
         self.paint_view_overlays(
             ui,
@@ -428,7 +431,11 @@ impl Operandi {
         self.draw_channel_haul_overlay(painter, r);
     }
 
-    fn view_scene_snapshots(&mut self, ctx: &Context) -> ViewSceneSnapshots {
+    fn view_scene_snapshots(
+        &mut self,
+        ctx: &Context,
+        view: &mut super::replica_view::ReplicaView,
+    ) -> ViewSceneSnapshots {
         // Version-local immutable projected snapshot; GPU depth resolves occlusion.
         // A numeric tool's preview (Cone, Ellipsoid, the Shapes) stands
         // in for the scene; otherwise the Mesh Stack (MO-01): items with a
@@ -454,11 +461,13 @@ impl Operandi {
         // view's Replicators option shades them.
         // RP2-Q11: Instancers' viewport level of detail (proxy, box or
         // point past their distance from this view's eye).
-        let lod_snapshot = instance_lod::viewport_lod(display_scene, self.camera.basis().0);
+        let lod_snapshot =
+            view.lod
+                .shown(display_scene, self.camera.basis().0, self.editor.revision);
         let display_scene = lod_snapshot
             .as_ref()
             .map_or(display_scene, |(scene, _)| scene);
-        let boxed = self.boxed_replicas(display_scene);
+        let boxed = view.boxed(self, display_scene);
         ViewSceneSnapshots {
             preview: preview_snapshot,
             mesh_stack: mesh_stack_snapshot,
@@ -571,7 +580,7 @@ impl Operandi {
 
     fn resident_view(
         &self,
-        ctx: &Context,
+        mut instancers: view_item_sets::InstancerDraw,
         items: &view_projected::ProjectedItems<'_>,
         lod_boxes: Option<&std::collections::BTreeSet<u64>>,
         resident_on: bool,
@@ -592,25 +601,20 @@ impl Operandi {
         crate::gpu_scene::set_tints(self.view_tints());
         // Graphics memory stand-ins, Instancer copies this view
         // doesn't shade and so on draw as boxes (view_item_sets.rs).
-        let boxed = self.boxed_items(items.display_scene, lod_boxes);
+        let view = instancers.views.entry(self.drawing_view).or_default();
+        let boxes = view.draw_boxes(self, items, resident_on, lod_boxes, &mut instancers.boxes);
         // Instancer copies drawn by instancing (instance_batches.rs).
         let mode = self.editor.inferred_mode();
         let mode = mode.unwrap_or(self.editor.scene.selection.mode);
-        let mut instancers = view_item_sets::InstancerDraw::take(ctx);
         let instanced = view_item_sets::instanced_copies(
             &mut instancers.batches,
             &self.display,
             mode,
             items.display_scene,
-            (items.resident, &boxed),
+            (items.resident, &boxes.items),
         );
         let stand_ins = &self.gpu_memory.stand_ins;
         let held = view_item_sets::held_items(items.resident, stand_ins, &instanced);
-        // Boxed items' wire colour (inactive ones in Inactive Wireframe).
-        let box_wire: std::collections::BTreeMap<u64, Color32> = boxed
-            .iter()
-            .map(|&id| (id, self.plain_wire_as(items.active_now.contains(&id))))
-            .collect();
         // The wire of an item waiting to be built (its box;
         // gpu_memory.rs `Fill`).
         let waiting_wire = self.plain_wire_as(false);
@@ -620,11 +624,10 @@ impl Operandi {
         let selections_drawn = self.shows_selections();
         ResidentView {
             whole,
-            boxed,
+            boxes,
             instancers,
             instanced,
             held,
-            box_wire,
             waiting_wire,
             muscle_wire,
             radii,

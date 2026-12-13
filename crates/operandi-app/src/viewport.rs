@@ -30,6 +30,7 @@ mod pointer_press_gesture;
 mod pointer_release;
 pub(crate) mod precision_handles;
 pub(crate) mod replica_boxes;
+mod replica_view;
 mod select_click;
 mod sketch_pen;
 mod stack_ghost;

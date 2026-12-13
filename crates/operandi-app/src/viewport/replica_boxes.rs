@@ -40,6 +40,13 @@ struct Pending {
 /// One list for the graphics card: its id, key (generation) and strokes.
 pub(crate) type BoxList = (u64, u64, Arc<Vec<EdgeVertex>>);
 
+#[cfg(test)]
+thread_local! {
+    /// Count gathering as well as rebuilding: a warm stroke allocation
+    /// alone cannot detect re-hashing every box on an orbit.
+    pub(super) static GATHERED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl ReplicaBoxes {
     /// Copy box: Instancer `rep`'s copy with `bounds` placed by `matrix`,
     /// in `color`.
@@ -53,6 +60,8 @@ impl ReplicaBoxes {
         let Some(bounds) = bounds else {
             return;
         };
+        #[cfg(test)]
+        GATHERED.set(GATHERED.get() + 1);
         let chunks = self
             .pending
             .entry((rep, u32::from_le_bytes(color.to_array())))
@@ -107,7 +116,7 @@ impl ReplicaBoxes {
                         strokes
                     }
                 };
-                out.push((list_id(rep, color, chunk), key, strokes));
+                out.push((list_id(rep, color, chunk, key), key, strokes));
             }
         }
         out
@@ -120,21 +129,30 @@ impl ReplicaBoxes {
         self.pending.retain(|(rep, _), _| reps.contains(rep));
     }
 
-    /// The ids of every list still built, for the graphics card's buffers.
+    /// The current view snapshots own the lists they need. Drop old colour
+    /// variants once the last such view releases its strokes.
+    pub(super) fn release_unused(&mut self) {
+        self.built
+            .retain(|_, (_, strokes)| Arc::strong_count(strokes) > 1);
+    }
+
+    #[cfg(test)]
     pub(crate) fn ids(&self) -> std::collections::BTreeSet<u64> {
         self.built
-            .keys()
-            .map(|&(rep, color, chunk)| list_id(rep, color, chunk))
+            .iter()
+            .map(|(&(rep, color, chunk), (key, _))| list_id(rep, color, chunk, *key))
             .collect()
     }
 }
 
-/// A list's id on the graphics card: the Instancer and the colour.
-fn list_id(rep: u64, color: u32, chunk: usize) -> u64 {
+/// Two views can show different LOD subsets of the same owner and colour.
+/// Give their buffers distinct ids while identical lists still share one.
+fn list_id(rep: u64, color: u32, chunk: usize, key: u64) -> u64 {
     let mut h = operandi_core::fxhash::FxHasher::default();
     h.write_u64(rep);
     h.write_u32(color);
     h.write_usize(chunk);
+    h.write_u64(key);
     h.finish()
 }
 
@@ -185,6 +203,7 @@ mod tests {
         add(&mut boxes, 0.5);
         let moved = boxes.finish();
         assert_ne!(moved[0].1, first[0].1);
+        assert_ne!(moved[0].0, first[0].0, "both views can keep their buffers");
         assert!(!Arc::ptr_eq(&moved[0].2, &first[0].2));
         assert_eq!(boxes.ids().len(), 1);
         boxes.retain(&Default::default());

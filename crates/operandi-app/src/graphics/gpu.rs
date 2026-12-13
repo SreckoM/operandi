@@ -2425,7 +2425,7 @@ impl ViewportGpu {
                 copies.buffers.iter().map(move |copies| (geometry, copies))
             })
     }
-    /// Keep only these Instancer box lists (`ReplicaBoxes::ids`).
+    /// Keep the Instancer box lists still shown in any viewport.
     pub fn retain_replica_boxes(&mut self, ids: &std::collections::BTreeSet<u64>) {
         self.box_buffers.retain(|id, _| ids.contains(id));
     }

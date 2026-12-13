@@ -5,6 +5,19 @@ use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 impl Operandi {
+    pub(super) fn navigation_box_threshold(&self) -> viewport_preferences::BoxThreshold {
+        if self.gpu_memory.pressed()
+            && matches!(
+                self.navigation.as_ref().map(|g| &g.kind),
+                Some(input::GestureKind::Navigate(_))
+            )
+        {
+            self.viewport_preferences.box_threshold
+        } else {
+            viewport_preferences::BoxThreshold::None
+        }
+    }
+
     /// The items `scene` draws as wire boxes in this view: graphics memory
     /// stand-ins (gpu_memory.rs), with Bounding Box Threshold near the
     /// memory budget while the view is navigated, copies of an Instancer
@@ -13,15 +26,10 @@ impl Operandi {
     pub(super) fn boxed_items(
         &self,
         scene: &operandi_core::Scene,
+        threshold: viewport_preferences::BoxThreshold,
         lod_boxes: Option<&BTreeSet<u64>>,
     ) -> BTreeSet<u64> {
-        let over_cap = self.gpu_memory.pressed()
-            && self.viewport_preferences.box_threshold
-                != crate::settings::viewport_preferences::BoxThreshold::None
-            && matches!(
-                self.navigation.as_ref().map(|g| &g.kind),
-                Some(input::GestureKind::Navigate(_))
-            );
+        let over_cap = threshold != viewport_preferences::BoxThreshold::None;
         scene
             .items
             .iter()
@@ -110,7 +118,9 @@ pub(super) fn held_items(
 /// start-up list of fields doesn't grow.
 #[derive(Clone, Default)]
 pub(super) struct InstancerDraw {
+    document: Option<u64>,
     pub boxes: replica_boxes::ReplicaBoxes,
+    pub views: BTreeMap<u32, super::replica_view::ReplicaView>,
     pub batches: instance_batches::InstanceBatches,
 }
 
@@ -123,27 +133,46 @@ impl InstancerDraw {
         ctx.data_mut(|d| d.remove_temp::<Self>(Self::id()))
             .unwrap_or_default()
     }
+    /// Release deleted owners and snapshots of a previous document even
+    /// when the CPU-only resident path is drawing without a graphics card.
+    pub(super) fn begin_view(&mut self, app: &Operandi) -> &mut super::replica_view::ReplicaView {
+        let view = app.drawing_view;
+        let scene = &app.editor.scene;
+        self.views
+            .retain(|id, _| *id == view || app.cameras.contains_key(id));
+        let stamp = scene.items.stamp();
+        if self.document != Some(stamp) {
+            let reps = scene
+                .items
+                .iter()
+                .filter(|i| i.replicator.is_some())
+                .map(|i| i.id)
+                .collect();
+            self.boxes.retain(&reps);
+            self.batches.retain(&reps);
+            self.views.retain(|&id, _| id == view);
+            self.document = Some(stamp);
+        }
+        self.views.entry(view).or_default()
+    }
+
     /// Kept for the next frame.
-    pub(super) fn keep(self, ctx: &egui::Context) {
+    pub(super) fn keep(mut self, ctx: &egui::Context) {
+        self.boxes.release_unused();
         ctx.data_mut(|d| d.insert_temp(Self::id(), self));
     }
 }
 
-/// Forgets the box lists and instance batches of Instancers no longer in
-/// `scene`, here and on the graphics card.
+/// Release graphics buffers whose CPU lists were pruned in `begin_view`.
 pub(super) fn retain_instancer_lists(
-    scene: &operandi_core::Scene,
-    InstancerDraw { boxes, batches }: &mut InstancerDraw,
+    instancers: &InstancerDraw,
     gpu: &mut crate::graphics::gpu::ViewportGpu,
 ) {
-    let reps: BTreeSet<u64> = scene
-        .items
-        .iter()
-        .filter(|i| i.replicator.is_some())
-        .map(|i| i.id)
+    let ids = instancers
+        .views
+        .values()
+        .flat_map(|view| view.list_ids())
         .collect();
-    boxes.retain(&reps);
-    gpu.retain_replica_boxes(&boxes.ids());
-    batches.retain(&reps);
-    gpu.retain_instance_lists(&batches.ids());
+    gpu.retain_replica_boxes(&ids);
+    gpu.retain_instance_lists(&instancers.batches.ids());
 }
