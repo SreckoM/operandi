@@ -2,6 +2,7 @@
 //! spec (`phase1.rs`, lxo-import-phase1-2026-11-05); Modo 8–10 files (format
 //! 4.x, lxo-legacy-import-2026-11-03) are read by `decode`/`convert`.
 //! Original Rust implementation; no runtime, SDK, third-party parser or GPU API.
+pub mod acs3_rig_read;
 mod actions;
 mod anim_import;
 mod cameras_lights;
