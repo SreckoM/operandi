@@ -1,0 +1,3108 @@
+== case: 
+1 Biped parent:- 00253255ad3f50b2
+2 Guides parent:1 1bde9a2a6b435aca
+3 Root_Main (Guide) parent:2 cfaa0b323fe8a192
+4 Spine_Root (Guide) parent:2 51481e2bbb6039c9
+5 Spine_Vertebra1 (Guide) parent:4 3b0d5735b7e66512
+6 Spine_Vertebra2 (Guide) parent:5 9017c4889598dd41
+7 Spine_Vertebra3 (Guide) parent:5 e0d55321e3e1829a
+8 Spine_Chest (Guide) parent:5 9c6eff0695da6177
+9 Spine_ChestTip (Guide) parent:8 e57155eb8115e160
+10 Neck_Seg1 (Guide) parent:2 82ee23d85f076acc
+11 Head_Base (Guide) parent:2 f1cfe823f847daf3
+12 Head_Tip (Guide) parent:11 45183f5f8513ef04
+13 Jaw_Main (Guide) parent:2 81e0ed6d70ba090e
+14 Jaw_Tip (Guide) parent:13 9ffeb43308ee7fb6
+15 EyesController_Base (Guide) parent:2 6bb75f4d375a1dd4
+16 EyesController_Tip (Guide) parent:15 0bffdbbdbf429f39
+17 Left.Eyeball_Main (Guide) parent:15 480e9aff628f93d7
+18 Right.Eyeball_Main (Guide) parent:15 1034846d1d3630e0
+19 Left.Shoulder_Base (Guide) parent:2 3155242e667e01b6
+20 Right.Shoulder_Base (Guide) parent:2 351087ad4a890792
+21 Left.Arm_Arm (Guide) parent:2 d3e69f8e75b1ea03
+22 Right.Arm_Arm (Guide) parent:2 29f1349e9ac7409a
+23 Left.Arm_Forearm (Guide) parent:21 5b82b3ae4c7f362f
+24 Right.Arm_Forearm (Guide) parent:22 c45e2ef85976704d
+25 Left.Arm_Hand (Guide) parent:21 113dc8f43dd0acb8
+26 Right.Arm_Hand (Guide) parent:22 46bb4eaf9dadc2d4
+27 Left.Arm_HandTip (Guide) parent:25 2e05ab7e8eae9af0
+28 Right.Arm_HandTip (Guide) parent:26 75610907210e807e
+29 Left.Thumb_Seg1 (Guide) parent:25 9e4b08c901c547d0
+30 Right.Thumb_Seg1 (Guide) parent:26 00077cd81b307a69
+31 Left.Thumb_Seg2 (Guide) parent:29 de74df5620bf5b4a
+32 Right.Thumb_Seg2 (Guide) parent:30 bffe37acfd2a0101
+33 Left.Thumb_Seg3 (Guide) parent:29 f334d37039fa28a8
+34 Right.Thumb_Seg3 (Guide) parent:30 d489d77c9da0f5d7
+35 Left.Thumb_Tip (Guide) parent:29 debcb8fff9c5c126
+36 Right.Thumb_Tip (Guide) parent:30 43d07c60db3004db
+37 Left.Index_Seg1 (Guide) parent:25 eea9722ba1abf3f9
+38 Right.Index_Seg1 (Guide) parent:26 e84b00765a391fb3
+39 Left.Index_Seg2 (Guide) parent:37 0b6b7ecdf0310cce
+40 Right.Index_Seg2 (Guide) parent:38 b346db7abb2b73d5
+41 Left.Index_Seg3 (Guide) parent:37 3e1f6c70130ac4e6
+42 Right.Index_Seg3 (Guide) parent:38 afa37fcf1828c4ce
+43 Left.Index_Tip (Guide) parent:37 60fb9625750dfe6a
+44 Right.Index_Tip (Guide) parent:38 f58ffb3f5f53c6b4
+45 Left.Middle_Seg1 (Guide) parent:25 51cfd5f6e3bb2b0a
+46 Right.Middle_Seg1 (Guide) parent:26 e4de85eafa02866e
+47 Left.Middle_Seg2 (Guide) parent:45 6d6b76ad97678e47
+48 Right.Middle_Seg2 (Guide) parent:46 eed3931490984bc5
+49 Left.Middle_Seg3 (Guide) parent:45 928cbbd417dfaf17
+50 Right.Middle_Seg3 (Guide) parent:46 344931de7fb20430
+51 Left.Middle_Tip (Guide) parent:45 b356c8d370b93e36
+52 Right.Middle_Tip (Guide) parent:46 07e3e942369970f4
+53 Left.Ring_Seg1 (Guide) parent:25 fed6dd49bcb1c200
+54 Right.Ring_Seg1 (Guide) parent:26 6f1bb823b60ca3de
+55 Left.Ring_Seg2 (Guide) parent:53 671ac4d18ab78711
+56 Right.Ring_Seg2 (Guide) parent:54 55d00991666cb917
+57 Left.Ring_Seg3 (Guide) parent:53 43ed1ebb182d1db7
+58 Right.Ring_Seg3 (Guide) parent:54 23373720b844c94b
+59 Left.Ring_Tip (Guide) parent:53 90cce51eef2e23cf
+60 Right.Ring_Tip (Guide) parent:54 c34ee8674e5d6d5a
+61 Left.Pinky_Seg1 (Guide) parent:25 7f9ff8b841b2e974
+62 Right.Pinky_Seg1 (Guide) parent:26 1b3163a45843e858
+63 Left.Pinky_Seg2 (Guide) parent:61 e2d497fc9f070302
+64 Right.Pinky_Seg2 (Guide) parent:62 4311cc24b66c3a88
+65 Left.Pinky_Seg3 (Guide) parent:61 f34cdcb1be5b9069
+66 Right.Pinky_Seg3 (Guide) parent:62 0458402041e93619
+67 Left.Pinky_Tip (Guide) parent:61 f980ff802ba129cd
+68 Right.Pinky_Tip (Guide) parent:62 42213b5671e427e3
+69 Left.Leg_Thigh (Guide) parent:2 07488567ccc49ffb
+70 Right.Leg_Thigh (Guide) parent:2 92529e14e7fc921b
+71 Left.Leg_Shin (Guide) parent:69 5a7f19e4c63bf3d0
+72 Right.Leg_Shin (Guide) parent:70 08cd9489d2ce478e
+73 Left.Leg_Foot (Guide) parent:69 20f859b24eecdddf
+74 Right.Leg_Foot (Guide) parent:70 b1b6261ad8543505
+75 Left.Leg_FootToes (Guide) parent:73 c982c99ca5ac6b80
+76 Right.Leg_FootToes (Guide) parent:74 5cf40cca306ebe8f
+77 Left.Leg_FootTip (Guide) parent:73 5b60abca822b16a8
+78 Right.Leg_FootTip (Guide) parent:74 961c54059dcc05d3
+79 Left.Leg_Heel (Guide) parent:73 bdf30f07feb0cb89
+80 Right.Leg_Heel (Guide) parent:74 c820413f8176d5cf
+81 Left.Leg_FootTipPivot (Guide) parent:73 ee32d6ab036e090b
+82 Right.Leg_FootTipPivot (Guide) parent:74 6807919295c5b6d6
+83 Left.Leg_BankInnerPivot (Guide) parent:73 5e2e9c86c7ef43f1
+84 Right.Leg_BankInnerPivot (Guide) parent:74 1e3a44fb76bddc8f
+85 Left.Leg_BankOuterPivot (Guide) parent:73 1e064e244fb4e97e
+86 Right.Leg_BankOuterPivot (Guide) parent:74 eac617becec343b8
+87 Skeleton parent:1 3d38097c1409ab95
+88 Root_Main parent:87 97cb313511e5d8d6
+89 Spine_Root parent:88 f9d3f1967c1f770c
+90 Spine_Vertebra1 parent:89 d59b93b90f8e87b4
+91 Spine_Vertebra2 parent:90 053362002d2c16fa
+92 Spine_Vertebra3 parent:91 b9f36409ed1adac3
+93 Spine_Chest parent:92 5f494b7db7270b0c
+94 Spine_ChestTip parent:93 ca8c488d6a6c9d27
+95 Neck_Seg1 parent:93 2988c2daf240026b
+96 Neck_Tip parent:95 937556e76559b591
+97 Head_Base parent:95 fb715aea5ad17419
+98 Head_Tip parent:97 eb8c7c232c51225d
+99 Jaw_Main parent:97 1bcedd3f32bbba4d
+100 Jaw_Tip parent:99 e14f9d52eaef08e6
+101 EyesController_Base parent:97 fff16f5e008ec687
+102 Left.Eyeball_Main parent:97 033babe613ab37cd
+103 Right.Eyeball_Main parent:97 d4d070a8bbc950b4
+104 Left.Shoulder_Base parent:93 95832ef65ff4f191
+105 Left.Shoulder_Tip parent:104 03340a5ee551f844
+106 Left.Arm_Arm parent:104 6ba47b38570ab1d3
+107 Left.Arm_Forearm parent:106 5b24b5e9d5bffe6d
+108 Left.Arm_Hand parent:107 76077716631acd3d
+109 Left.Arm_HandTip parent:108 21390d70ca5f5335
+110 Left.Thumb_Seg1 parent:108 b4adc020cdb28ba7
+111 Left.Thumb_Seg2 parent:110 02c6a6aa09548e93
+112 Left.Thumb_Seg3 parent:111 a70d70af542099a9
+113 Left.Thumb_Tip parent:112 14f6b1da87870d19
+114 Left.Index_Seg1 parent:108 d80635108ea2ae64
+115 Left.Index_Seg2 parent:114 16c906ee58c55a31
+116 Left.Index_Seg3 parent:115 87d0634dbf07a242
+117 Left.Index_Tip parent:116 48e895c463414cf6
+118 Left.Middle_Seg1 parent:108 86b014e492f3464c
+119 Left.Middle_Seg2 parent:118 b5d61776abc35020
+120 Left.Middle_Seg3 parent:119 9e688ccfe1e1fc26
+121 Left.Middle_Tip parent:120 7f6fc23793cc5d7c
+122 Left.Ring_Seg1 parent:108 e9ed9e6905f77b02
+123 Left.Ring_Seg2 parent:122 23d42450e48e7e5d
+124 Left.Ring_Seg3 parent:123 d79b700d24f1e022
+125 Left.Ring_Tip parent:124 a8e8b62031b81085
+126 Left.Pinky_Seg1 parent:108 77f4ebdde4bbfc70
+127 Left.Pinky_Seg2 parent:126 f84eeb328e9094cb
+128 Left.Pinky_Seg3 parent:127 c427eff15df5458c
+129 Left.Pinky_Tip parent:128 740b7c97bf78ce80
+130 Left.Arm_ArmTwist1 parent:106 2ab82fa5649ccaf6
+131 Left.Arm_ArmTwist2 parent:106 e803db4c02c2ad8a
+132 Left.Arm_ForearmTwist1 parent:107 abae12dce03292bd
+133 Left.Arm_ForearmTwist2 parent:107 25dc1358160316e1
+134 Right.Shoulder_Base parent:93 2c08c9b44c1af741
+135 Right.Shoulder_Tip parent:134 153b249d154d9fc3
+136 Right.Arm_Arm parent:134 49591d780fc2c79e
+137 Right.Arm_Forearm parent:136 6da43cdd00899404
+138 Right.Arm_Hand parent:137 78f33772bc25be2c
+139 Right.Arm_HandTip parent:138 7d32d16319d83a9e
+140 Right.Thumb_Seg1 parent:138 4f0eb0d4ecbf469d
+141 Right.Thumb_Seg2 parent:140 4d43cc9af95679cc
+142 Right.Thumb_Seg3 parent:141 4f1360bf69eda224
+143 Right.Thumb_Tip parent:142 519885d816d417a8
+144 Right.Index_Seg1 parent:138 eb3c2552ee35444e
+145 Right.Index_Seg2 parent:144 615ab603c7b3b968
+146 Right.Index_Seg3 parent:145 5457d59e482c98cd
+147 Right.Index_Tip parent:146 e2764e93b6036c63
+148 Right.Middle_Seg1 parent:138 a9c7dfe48245cb72
+149 Right.Middle_Seg2 parent:148 fa1c0212f678b867
+150 Right.Middle_Seg3 parent:149 c639e824f15095b5
+151 Right.Middle_Tip parent:150 2f0910b3c1588c9b
+152 Right.Ring_Seg1 parent:138 751975029107beb2
+153 Right.Ring_Seg2 parent:152 935a4c2611036a2c
+154 Right.Ring_Seg3 parent:153 3bee2766689793b5
+155 Right.Ring_Tip parent:154 644081b93fda8e4a
+156 Right.Pinky_Seg1 parent:138 6961e4469b77197c
+157 Right.Pinky_Seg2 parent:156 6d22dccd4e6de7f0
+158 Right.Pinky_Seg3 parent:157 948d7f8f4cd31d4b
+159 Right.Pinky_Tip parent:158 2e01e9ba9da64977
+160 Right.Arm_ArmTwist1 parent:136 d0314edd541fafc3
+161 Right.Arm_ArmTwist2 parent:136 9bdd920e12c14f7d
+162 Right.Arm_ForearmTwist1 parent:137 cbef7c879c3e7e00
+163 Right.Arm_ForearmTwist2 parent:137 6ba6377c0efbaae6
+164 Left.Leg_Thigh parent:89 0131bf83361418bb
+165 Left.Leg_Shin parent:164 2fef1e38ba2f7523
+166 Left.Leg_Foot parent:165 9b3edc2449ed7385
+167 Left.Leg_FootToes parent:166 da8065bce194ac06
+168 Left.Leg_FootTip parent:167 07c58f1e695ce989
+169 Left.Leg_ThighTwist1 parent:164 d4e2c3096d4dc915
+170 Left.Leg_ThighTwist2 parent:164 747b32dba70533a6
+171 Left.Leg_ShinTwist1 parent:165 820fd49dee82ef41
+172 Right.Leg_Thigh parent:89 8528ee7e852a27c8
+173 Right.Leg_Shin parent:172 bda97409f3750272
+174 Right.Leg_Foot parent:173 8d21c47c4fc57b38
+175 Right.Leg_FootToes parent:174 38313522f4901b71
+176 Right.Leg_FootTip parent:175 ccb64f82a0404ffc
+177 Right.Leg_ThighTwist1 parent:172 38da7936a8ca922e
+178 Right.Leg_ThighTwist2 parent:172 0f7225a92b7aaa46
+179 Right.Leg_ShinTwist1 parent:173 b9697356d8b4115d
+180 Controllers parent:1 41ee6b4eed183bd7
+181 Root_Main (Ctrl) parent:297 132cf11f003d16d7
+183 Spine_Lower (Ctrl) parent:181 4a8a7d8db5f9b0cb
+184 Spine_Upper (Ctrl) parent:181 8a21a6ee25c9a5b1
+185 Spine_Hips (Ctrl) parent:183 f36a86f13b2731b5
+187 Spine_Vertebra1_Tweak (Ctrl) parent:299 81a0d02d7ef37b42
+189 Spine_Vertebra2_Tweak (Ctrl) parent:300 001c20963cc939ca
+191 Spine_Vertebra3_Tweak (Ctrl) parent:301 5660ac0346d02113
+193 Spine_Chest_Tweak (Ctrl) parent:302 4369762ca9c8d219
+195 Neck_Seg1 (Ctrl) parent:193 01e210122ac86f75
+197 Head_FKMain (Ctrl) parent:195 e350333ddff8508e
+199 Jaw_Main (Ctrl) parent:197 ba09a170905d0d65
+201 Left.Eyeball_Main (Ctrl) parent:197 fb8d51745c664c22
+203 Right.Eyeball_Main (Ctrl) parent:197 cf902622455c6114
+205 Left.Shoulder_Base (Ctrl) parent:193 5743960961b66ae8
+207 Left.Arm_Arm (Ctrl) parent:205 3733b99f7a569b21
+209 Left.Arm_Forearm (Ctrl) parent:207 98c8db26cdf54e36
+211 Left.Arm_Hand (Ctrl) parent:209 7c0c2d8a0f789cd3
+213 Left.Thumb_Seg1 (Ctrl) parent:211 936165dcc029ac36
+215 Left.Thumb_Seg2 (Ctrl) parent:213 3c3cf90c36a47224
+217 Left.Thumb_Seg3 (Ctrl) parent:215 9c9fac3ec7bc8584
+219 Left.Index_Seg1 (Ctrl) parent:211 648c812728e982fd
+221 Left.Index_Seg2 (Ctrl) parent:219 8b93c1e188748051
+223 Left.Index_Seg3 (Ctrl) parent:221 56adc18f640274b3
+225 Left.Middle_Seg1 (Ctrl) parent:211 0e853b63be85e3ae
+227 Left.Middle_Seg2 (Ctrl) parent:225 4baaad96e3a10c87
+229 Left.Middle_Seg3 (Ctrl) parent:227 13f632c100a23850
+231 Left.Ring_Seg1 (Ctrl) parent:211 30eb78af8e3afa4a
+233 Left.Ring_Seg2 (Ctrl) parent:231 7a1a450e29648748
+235 Left.Ring_Seg3 (Ctrl) parent:233 7d4c09cd9043c6ad
+237 Left.Pinky_Seg1 (Ctrl) parent:211 b1285833777fac56
+239 Left.Pinky_Seg2 (Ctrl) parent:237 348a68cc4e4ff090
+241 Left.Pinky_Seg3 (Ctrl) parent:239 1b5dc3d8804bf75a
+243 Right.Shoulder_Base (Ctrl) parent:193 48f881a8379b5905
+245 Right.Arm_Arm (Ctrl) parent:243 cd6a1710ed42a8c4
+247 Right.Arm_Forearm (Ctrl) parent:245 5c051e9dd25c3c6d
+249 Right.Arm_Hand (Ctrl) parent:247 64ac18f679c468a7
+251 Right.Thumb_Seg1 (Ctrl) parent:249 fc6f9b44fb1c2473
+253 Right.Thumb_Seg2 (Ctrl) parent:251 bcdb4255817bd06f
+255 Right.Thumb_Seg3 (Ctrl) parent:253 8be5c5ea4efaa05b
+257 Right.Index_Seg1 (Ctrl) parent:249 dfc1181c086ae032
+259 Right.Index_Seg2 (Ctrl) parent:257 c5432434b8797029
+261 Right.Index_Seg3 (Ctrl) parent:259 79f5c87fd036608f
+263 Right.Middle_Seg1 (Ctrl) parent:249 563cfc43e4d2d6cb
+265 Right.Middle_Seg2 (Ctrl) parent:263 83463c3cd2a10288
+267 Right.Middle_Seg3 (Ctrl) parent:265 718a3abf44a438d5
+269 Right.Ring_Seg1 (Ctrl) parent:249 3738cc19472f6252
+271 Right.Ring_Seg2 (Ctrl) parent:269 c0a38219459363c2
+273 Right.Ring_Seg3 (Ctrl) parent:271 00e34b0b67f0a088
+275 Right.Pinky_Seg1 (Ctrl) parent:249 d69efe197382061d
+277 Right.Pinky_Seg2 (Ctrl) parent:275 094dcf59467acff5
+279 Right.Pinky_Seg3 (Ctrl) parent:277 cf2ab29b92002554
+281 Left.Leg_Thigh (Ctrl) parent:185 991b5180532a6d40
+283 Left.Leg_Shin (Ctrl) parent:281 6c79ff01aae59142
+285 Left.Leg_Foot (Ctrl) parent:283 1b38a7a0947869f2
+287 Left.Leg_FootToes (Ctrl) parent:285 e0452a0ee6acd3b3
+289 Right.Leg_Thigh (Ctrl) parent:185 e74e29825d959254
+291 Right.Leg_Shin (Ctrl) parent:289 44b8bd532ac7f678
+293 Right.Leg_Foot (Ctrl) parent:291 0f8ec83cd529c5cd
+295 Right.Leg_FootToes (Ctrl) parent:293 32a925c78d096fec
+297 Base_Main (Ctrl) parent:180 f74df26c083e56c5
+298 Spine_Rig parent:180 f8557d3b4c14f9ac
+299 Spine_Vertebra1Out parent:183 ab5ee05157b423dc
+300 Spine_Vertebra2_Out parent:187 83e453dabb239b24
+301 Spine_Vertebra3_Out parent:189 eb6bdb668cd3fcd4
+302 Spine_Chest_Out parent:191 f415ba27c3db6e31
+303 Spine_Vertebra1UpVector parent:183 a0815b9df2120025
+304 Spine_Vertebra2UpVector parent:298 cab5d9a63450ba3a
+305 Spine_Vertebra2UpVector_LowerPin parent:183 b115cfed767c1928
+306 Spine_Vertebra2UpVector_UpperPin parent:184 bd3bef31073bd207
+308 Spine_Vertebra3UpVector parent:298 bfa499df15cf522a
+309 Spine_Vertebra3UpVector_LowerPin parent:183 495d57d4f6375b86
+310 Spine_Vertebra3UpVector_UpperPin parent:184 ae02ebee1897db80
+312 Spine_Vertebra2_Deform parent:298 62fdf8e5e3379beb
+313 Spine_Vertebra2_Deform_LowerPin parent:183 6ed7bff76f8859f0
+314 Spine_Vertebra2_Deform_UpperPin parent:184 29a1f3a29d8d6ca7
+316 Spine_Vertebra3_Deform parent:298 9945372676e78211
+317 Spine_Vertebra3_Deform_LowerPin parent:183 8b57c0aafb852172
+318 Spine_Vertebra3_Deform_UpperPin parent:184 513a2a64d972a99f
+324 Left.Leg_RevHeel (Ctrl) parent:181 74381c66d0c508c5
+325 Left.Leg_RevFootTip (Ctrl) parent:324 d08c82dfbc474160
+326 Left.Leg_RevFootBankInnerPivot parent:325 f1c615f704858e5d
+327 Left.Leg_RevFootBankOuterPivot parent:326 9911687abf9c2f6e
+328 Left.Leg_RevFootBallDriven parent:327 1a4771b07c057dc6
+329 Left.Leg_RevFootTwist (Ctrl) parent:328 9d8de9dfa1555d36
+330 Left.Leg_RevFootBall (Ctrl) parent:325 03d9b60e7b580dec
+331 Left.Leg_RevFootToes (Ctrl) parent:325 09530bc82a91b6cf
+332 Left.Leg_IKFoot parent:329 1661f437cf27c25d
+333 Left.Leg_KneeOrientation (Ctrl) parent:283 eedf8153bb0e3fe6
+334 Left.Leg_UpVector (Ctrl) parent:181 febebb692897eecc
+342 Left.Arm_Hand_IK (Ctrl) parent:181 5f28796fa9f73c3e
+343 Left.Arm_PoleVector (Ctrl) parent:181 ccb69c757be4ea6d
+346 Right.Leg_RevHeel (Ctrl) parent:181 0267a634aa59fd49
+347 Right.Leg_RevFootTip (Ctrl) parent:346 ddd7ebddd5a1fba1
+348 Right.Leg_RevFootBankInnerPivot parent:347 888807b6b8ac0261
+349 Right.Leg_RevFootBankOuterPivot parent:348 8075e4c9abc47274
+350 Right.Leg_RevFootBallDriven parent:349 8d7ffbf988de7fb5
+351 Right.Leg_RevFootTwist (Ctrl) parent:350 f184cbc01e545b89
+352 Right.Leg_RevFootBall (Ctrl) parent:347 73d1a0e0a269a3a1
+353 Right.Leg_RevFootToes (Ctrl) parent:347 fab253526d20eddc
+354 Right.Leg_IKFoot parent:351 991a7cc1e253a939
+355 Right.Leg_KneeOrientation (Ctrl) parent:291 d0f22f52e70fb17a
+356 Right.Leg_UpVector (Ctrl) parent:181 1d9b837573b3411c
+364 Right.Arm_Hand_IK (Ctrl) parent:181 2010253396b4bbe8
+365 Right.Arm_PoleVector (Ctrl) parent:181 eebaf41a5b4feb3f
+368 Left.Leg_Stretch (Ctrl) parent:281 88fd2a5653b9e746
+375 Left.Arm_Stretch (Ctrl) parent:207 8af016cb8ea0d825
+382 Right.Leg_Stretch (Ctrl) parent:289 9138f5dce4c8a7bf
+389 Right.Arm_Stretch (Ctrl) parent:245 7c0838ab41361ce1
+396 Neck_Stretch (Ctrl) parent:195 4967c3c0e0b01430
+400 Head_Stretch (Ctrl) parent:197 767ce8fc0fa0abab
+404 Spine_HipsStretch (Ctrl) parent:185 24c83a6288bec888
+408 Spine_ChestStretch (Ctrl) parent:193 0f57451e07e77314
+412 Left.Shoulder_Stretch (Ctrl) parent:205 0545b34263d78b15
+416 Left.Arm_HandStretch (Ctrl) parent:211 0b5a5cba86f75d3a
+420 Left.Thumb_Stretch (Ctrl) parent:213 b3a57cc6c0c8b0c2
+429 Left.Index_Stretch (Ctrl) parent:219 f60a2ef661f99b26
+438 Left.Middle_Stretch (Ctrl) parent:225 5a649490c2a527e2
+447 Left.Ring_Stretch (Ctrl) parent:231 13a9873f707a65cf
+456 Left.Pinky_Stretch (Ctrl) parent:237 b2e07f32487a0925
+465 Left.Eyeball_Stretch (Ctrl) parent:201 3362f4322c7794ae
+469 Right.Shoulder_Stretch (Ctrl) parent:243 f492c7878e8207ea
+473 Right.Arm_HandStretch (Ctrl) parent:249 5b17fe3b6378cf83
+477 Right.Thumb_Stretch (Ctrl) parent:251 b414a1157193644f
+486 Right.Index_Stretch (Ctrl) parent:257 3b9262babc411e8e
+495 Right.Middle_Stretch (Ctrl) parent:263 a2d995a46993c02c
+504 Right.Ring_Stretch (Ctrl) parent:269 cc8553833a85937d
+513 Right.Pinky_Stretch (Ctrl) parent:275 f5c48af9874930fe
+522 Right.Eyeball_Stretch (Ctrl) parent:203 06dc53a9bbccb461
+526 Jaw_Stretch (Ctrl) parent:199 38e323ece0411ce9
+530 Root_Stretch (Ctrl) parent:180 d4cb4efc26733074
+536 Left.Leg_Panel (Ctrl) parent:281 3f785d6a1d234ffc
+557 Left.Arm_Panel (Ctrl) parent:207 def250e549c271c3
+580 Left.Thumb_Panel (Ctrl) parent:211 825bb101a5ea2347
+581 Left.Index_Panel (Ctrl) parent:211 66dcb2a9b2b842d2
+582 Left.Middle_Panel (Ctrl) parent:211 74d852d9370e3e8b
+583 Left.Ring_Panel (Ctrl) parent:211 463a0bc6dc4d2df1
+584 Left.Pinky_Panel (Ctrl) parent:211 571a19782f015e3a
+585 Right.Leg_Panel (Ctrl) parent:289 4f7e6721d241d154
+606 Right.Arm_Panel (Ctrl) parent:245 036f0f81c6bfc375
+629 Right.Thumb_Panel (Ctrl) parent:249 de6cddadcc49b6f8
+630 Right.Index_Panel (Ctrl) parent:249 055dfb7d81d1f678
+631 Right.Middle_Panel (Ctrl) parent:249 32d5af3193bb2419
+632 Right.Ring_Panel (Ctrl) parent:249 713acb4c5a0ce625
+633 Right.Pinky_Panel (Ctrl) parent:249 98cf56f3cd081faa
+634 Spine_Panel (Ctrl) parent:184 c8d34d7170e5f3b3
+641 Neck_Panel (Ctrl) parent:195 1a233206cd2d95ee
+642 Head_Panel (Ctrl) parent:197 2c3e25586647248c
+643 Base_Panel (Ctrl) parent:297 e685736c27082926
+644 EyesController_Panel (Ctrl) parent:197 02b291f85f842c2c
+645 Left.Shoulder_Panel (Ctrl) parent:205 af2ab79971d412ab
+646 Right.Shoulder_Panel (Ctrl) parent:243 17a7177f5a94cff7
+683 EyesController_FKMain (Ctrl) parent:197 ba598e25104c1400
+688 EyesController_TargetMain (Ctrl) parent:197 95f8b2dd571e5f4d
+689 EyesController_TargetBank (Ctrl) parent:688 bfc3221bf360d680
+690 EyesController_AimUpVector (Ctrl) parent:197 b4e019708ee5763e
+696 Head_TargetMain (Ctrl) parent:297 c412b6df4cbac05d
+697 Head_TargetBank (Ctrl) parent:696 1637302f414a76ea
+698 Head_AimUpVector (Ctrl) parent:297 1ad77734d0e2d7a1
+706 Left.Shoulder_Target (Ctrl) parent:193 0fbf6ce794c8dfc1
+707 Left.Shoulder_Extra (Ctrl) parent:706 b8101b1af47c56fa
+708 Left.Shoulder_UpVector (Ctrl) parent:193 d86296f86dbc723e
+716 Right.Shoulder_Target (Ctrl) parent:193 67bb20aa1a22d3f9
+717 Right.Shoulder_Extra (Ctrl) parent:716 035ddb18f9977a3d
+718 Right.Shoulder_UpVector (Ctrl) parent:193 b63d4c4c9b9467ea
+guide root.C.main 3
+guide spine.C.root 4
+guide spine.C.vertebra1 5
+guide spine.C.vertebra2 6
+guide spine.C.vertebra3 7
+guide spine.C.chest 8
+guide spine.C.chestTip 9
+guide neck.C.seg1 10
+guide head.C.base 11
+guide head.C.tip 12
+guide jaw.C.main 13
+guide jaw.C.tip 14
+guide eyes.C.base 15
+guide eyes.C.tip 16
+guide eyeball.L.main 17
+guide eyeball.R.main 18
+guide shoulder.L.base 19
+guide shoulder.R.base 20
+guide arm.L.arm 21
+guide arm.R.arm 22
+guide arm.L.forearm 23
+guide arm.R.forearm 24
+guide arm.L.hand 25
+guide arm.R.hand 26
+guide arm.L.handTip 27
+guide arm.R.handTip 28
+guide thumb.L.seg1 29
+guide thumb.R.seg1 30
+guide thumb.L.seg2 31
+guide thumb.R.seg2 32
+guide thumb.L.seg3 33
+guide thumb.R.seg3 34
+guide thumb.L.tip 35
+guide thumb.R.tip 36
+guide index.L.seg1 37
+guide index.R.seg1 38
+guide index.L.seg2 39
+guide index.R.seg2 40
+guide index.L.seg3 41
+guide index.R.seg3 42
+guide index.L.tip 43
+guide index.R.tip 44
+guide middle.L.seg1 45
+guide middle.R.seg1 46
+guide middle.L.seg2 47
+guide middle.R.seg2 48
+guide middle.L.seg3 49
+guide middle.R.seg3 50
+guide middle.L.tip 51
+guide middle.R.tip 52
+guide ring.L.seg1 53
+guide ring.R.seg1 54
+guide ring.L.seg2 55
+guide ring.R.seg2 56
+guide ring.L.seg3 57
+guide ring.R.seg3 58
+guide ring.L.tip 59
+guide ring.R.tip 60
+guide pinky.L.seg1 61
+guide pinky.R.seg1 62
+guide pinky.L.seg2 63
+guide pinky.R.seg2 64
+guide pinky.L.seg3 65
+guide pinky.R.seg3 66
+guide pinky.L.tip 67
+guide pinky.R.tip 68
+guide leg.L.thigh 69
+guide leg.R.thigh 70
+guide leg.L.shin 71
+guide leg.R.shin 72
+guide leg.L.foot 73
+guide leg.R.foot 74
+guide leg.L.footToes 75
+guide leg.R.footToes 76
+guide leg.L.footTip 77
+guide leg.R.footTip 78
+guide leg.L.heel 79
+guide leg.R.heel 80
+guide leg.L.footTipPivot 81
+guide leg.R.footTipPivot 82
+guide leg.L.bankInner 83
+guide leg.R.bankInner 84
+guide leg.L.bankOuter 85
+guide leg.R.bankOuter 86
+joint root.C.main 88
+joint spine.C.root 89
+joint spine.C.vertebra1 90
+joint spine.C.vertebra2 91
+joint spine.C.vertebra3 92
+joint spine.C.chest 93
+joint spine.C.chestTip 94
+joint neck.C.seg1 95
+joint neck.C.tip 96
+joint head.C.base 97
+joint head.C.tip 98
+joint jaw.C.main 99
+joint jaw.C.tip 100
+joint eyes.C.base 101
+joint eyeball.L.main 102
+joint eyeball.R.main 103
+joint shoulder.L.base 104
+joint shoulder.L.tip 105
+joint arm.L.arm 106
+joint arm.L.forearm 107
+joint arm.L.hand 108
+joint arm.L.handTip 109
+joint thumb.L.seg1 110
+joint thumb.L.seg2 111
+joint thumb.L.seg3 112
+joint thumb.L.tip 113
+joint index.L.seg1 114
+joint index.L.seg2 115
+joint index.L.seg3 116
+joint index.L.tip 117
+joint middle.L.seg1 118
+joint middle.L.seg2 119
+joint middle.L.seg3 120
+joint middle.L.tip 121
+joint ring.L.seg1 122
+joint ring.L.seg2 123
+joint ring.L.seg3 124
+joint ring.L.tip 125
+joint pinky.L.seg1 126
+joint pinky.L.seg2 127
+joint pinky.L.seg3 128
+joint pinky.L.tip 129
+joint arm.L.armTwist1 130
+joint arm.L.armTwist2 131
+joint arm.L.forearmTwist1 132
+joint arm.L.forearmTwist2 133
+joint shoulder.R.base 134
+joint shoulder.R.tip 135
+joint arm.R.arm 136
+joint arm.R.forearm 137
+joint arm.R.hand 138
+joint arm.R.handTip 139
+joint thumb.R.seg1 140
+joint thumb.R.seg2 141
+joint thumb.R.seg3 142
+joint thumb.R.tip 143
+joint index.R.seg1 144
+joint index.R.seg2 145
+joint index.R.seg3 146
+joint index.R.tip 147
+joint middle.R.seg1 148
+joint middle.R.seg2 149
+joint middle.R.seg3 150
+joint middle.R.tip 151
+joint ring.R.seg1 152
+joint ring.R.seg2 153
+joint ring.R.seg3 154
+joint ring.R.tip 155
+joint pinky.R.seg1 156
+joint pinky.R.seg2 157
+joint pinky.R.seg3 158
+joint pinky.R.tip 159
+joint arm.R.armTwist1 160
+joint arm.R.armTwist2 161
+joint arm.R.forearmTwist1 162
+joint arm.R.forearmTwist2 163
+joint leg.L.thigh 164
+joint leg.L.shin 165
+joint leg.L.foot 166
+joint leg.L.footToes 167
+joint leg.L.footTip 168
+joint leg.L.thighTwist1 169
+joint leg.L.thighTwist2 170
+joint leg.L.shinTwist1 171
+joint leg.R.thigh 172
+joint leg.R.shin 173
+joint leg.R.foot 174
+joint leg.R.footToes 175
+joint leg.R.footTip 176
+joint leg.R.thighTwist1 177
+joint leg.R.thighTwist2 178
+joint leg.R.shinTwist1 179
+controller root.C.main 181
+controller spine.C.lower 183
+controller spine.C.upper 184
+controller spine.C.root 185
+controller spine.C.vertebra1 187
+controller spine.C.vertebra2 189
+controller spine.C.vertebra3 191
+controller spine.C.chest 193
+controller neck.C.seg1 195
+controller head.C.base 197
+controller jaw.C.main 199
+controller eyeball.L.main 201
+controller eyeball.R.main 203
+controller shoulder.L.base 205
+controller arm.L.arm 207
+controller arm.L.forearm 209
+controller arm.L.hand 211
+controller thumb.L.seg1 213
+controller thumb.L.seg2 215
+controller thumb.L.seg3 217
+controller index.L.seg1 219
+controller index.L.seg2 221
+controller index.L.seg3 223
+controller middle.L.seg1 225
+controller middle.L.seg2 227
+controller middle.L.seg3 229
+controller ring.L.seg1 231
+controller ring.L.seg2 233
+controller ring.L.seg3 235
+controller pinky.L.seg1 237
+controller pinky.L.seg2 239
+controller pinky.L.seg3 241
+controller shoulder.R.base 243
+controller arm.R.arm 245
+controller arm.R.forearm 247
+controller arm.R.hand 249
+controller thumb.R.seg1 251
+controller thumb.R.seg2 253
+controller thumb.R.seg3 255
+controller index.R.seg1 257
+controller index.R.seg2 259
+controller index.R.seg3 261
+controller middle.R.seg1 263
+controller middle.R.seg2 265
+controller middle.R.seg3 267
+controller ring.R.seg1 269
+controller ring.R.seg2 271
+controller ring.R.seg3 273
+controller pinky.R.seg1 275
+controller pinky.R.seg2 277
+controller pinky.R.seg3 279
+controller leg.L.thigh 281
+controller leg.L.shin 283
+controller leg.L.foot 285
+controller leg.L.footToes 287
+controller leg.R.thigh 289
+controller leg.R.shin 291
+controller leg.R.foot 293
+controller leg.R.footToes 295
+controller base.C.main 297
+controller leg.L.ikHeel 324
+controller leg.L.ikTip 325
+controller leg.L.bankInner 326
+controller leg.L.bankOuter 327
+controller leg.L.ballDriven 328
+controller leg.L.footTwist 329
+controller leg.L.ikBall 330
+controller leg.L.ikToes 331
+controller leg.L.ikGoal 332
+controller leg.L.kneeOrient 333
+controller leg.L.pole 334
+controller arm.L.ikHand 342
+controller arm.L.pole 343
+controller leg.R.ikHeel 346
+controller leg.R.ikTip 347
+controller leg.R.bankInner 348
+controller leg.R.bankOuter 349
+controller leg.R.ballDriven 350
+controller leg.R.footTwist 351
+controller leg.R.ikBall 352
+controller leg.R.ikToes 353
+controller leg.R.ikGoal 354
+controller leg.R.kneeOrient 355
+controller leg.R.pole 356
+controller arm.R.ikHand 364
+controller arm.R.pole 365
+controller leg.L.stretch 368
+controller arm.L.stretch 375
+controller leg.R.stretch 382
+controller arm.R.stretch 389
+controller neck.C.stretch 396
+controller head.C.stretch 400
+controller spine.C.hipsStretch 404
+controller spine.C.chestStretch 408
+controller shoulder.L.stretch 412
+controller arm.L.handStretch 416
+controller thumb.L.stretch 420
+controller index.L.stretch 429
+controller middle.L.stretch 438
+controller ring.L.stretch 447
+controller pinky.L.stretch 456
+controller eyeball.L.stretch 465
+controller shoulder.R.stretch 469
+controller arm.R.handStretch 473
+controller thumb.R.stretch 477
+controller index.R.stretch 486
+controller middle.R.stretch 495
+controller ring.R.stretch 504
+controller pinky.R.stretch 513
+controller eyeball.R.stretch 522
+controller jaw.C.stretch 526
+controller root.C.stretch 530
+controller leg.L.panel 536
+controller arm.L.panel 557
+controller thumb.L.panel 580
+controller index.L.panel 581
+controller middle.L.panel 582
+controller ring.L.panel 583
+controller pinky.L.panel 584
+controller leg.R.panel 585
+controller arm.R.panel 606
+controller thumb.R.panel 629
+controller index.R.panel 630
+controller middle.R.panel 631
+controller ring.R.panel 632
+controller pinky.R.panel 633
+controller spine.C.panel 634
+controller neck.C.panel 641
+controller head.C.panel 642
+controller base.C.panel 643
+controller eyes.C.panel 644
+controller shoulder.L.panel 645
+controller shoulder.R.panel 646
+controller eyes.C.main 683
+controller eyes.C.target 688
+controller eyes.C.targetBank 689
+controller eyes.C.aimUp 690
+controller head.C.target 696
+controller head.C.targetBank 697
+controller head.C.aimUp 698
+controller shoulder.L.target 706
+controller shoulder.L.targetBank 707
+controller shoulder.L.aimUp 708
+controller shoulder.R.target 716
+controller shoulder.R.targetBank 717
+controller shoulder.R.aimUp 718
+spineRig spine.C.rig 298
+spineRig spine.C.vertebra1Out 299
+spineRig spine.C.vertebra2Out 300
+spineRig spine.C.vertebra3Out 301
+spineRig spine.C.chestOut 302
+spineRig spine.C.vertebra1UpVector 303
+spineRig spine.C.vertebra2UpVector 304
+spineRig spine.C.vertebra2UpVectorLow 305
+spineRig spine.C.vertebra2UpVectorUp 306
+spineRig spine.C.vertebra3UpVector 308
+spineRig spine.C.vertebra3UpVectorLow 309
+spineRig spine.C.vertebra3UpVectorUp 310
+spineRig spine.C.vertebra2Deform 312
+spineRig spine.C.vertebra2DeformLow 313
+spineRig spine.C.vertebra2DeformUp 314
+spineRig spine.C.vertebra3Deform 316
+spineRig spine.C.vertebra3DeformLow 317
+spineRig spine.C.vertebra3DeformUp 318
+options BipedOptions { spine: 3, neck: 1, upper_arm_twist: 2, forearm_twist: 2, thigh_twist: 2, shin_twist: 1 }
+== case: spine:5 neck:3 upperArmTwist:0 forearmTwist:4 thighTwist:1 shinTwist:0
+1 Biped parent:- 00253255ad3f50b2
+2 Guides parent:1 1bde9a2a6b435aca
+3 Root_Main (Guide) parent:2 cfaa0b323fe8a192
+4 Spine_Root (Guide) parent:2 51481e2bbb6039c9
+5 Spine_Vertebra1 (Guide) parent:4 3b0d5735b7e66512
+6 Spine_Vertebra2 (Guide) parent:5 15507a2db35d8f6a
+7 Spine_Vertebra3 (Guide) parent:5 7f01b54cd26ad1d7
+8 Spine_Chest (Guide) parent:5 9c6eff0695da6177
+9 Spine_ChestTip (Guide) parent:8 e57155eb8115e160
+10 Neck_Seg1 (Guide) parent:2 82ee23d85f076acc
+11 Head_Base (Guide) parent:2 f1cfe823f847daf3
+12 Head_Tip (Guide) parent:11 45183f5f8513ef04
+13 Jaw_Main (Guide) parent:2 81e0ed6d70ba090e
+14 Jaw_Tip (Guide) parent:13 9ffeb43308ee7fb6
+15 EyesController_Base (Guide) parent:2 6bb75f4d375a1dd4
+16 EyesController_Tip (Guide) parent:15 0bffdbbdbf429f39
+17 Left.Eyeball_Main (Guide) parent:15 480e9aff628f93d7
+18 Right.Eyeball_Main (Guide) parent:15 1034846d1d3630e0
+19 Left.Shoulder_Base (Guide) parent:2 3155242e667e01b6
+20 Right.Shoulder_Base (Guide) parent:2 351087ad4a890792
+21 Left.Arm_Arm (Guide) parent:2 d3e69f8e75b1ea03
+22 Right.Arm_Arm (Guide) parent:2 29f1349e9ac7409a
+23 Left.Arm_Forearm (Guide) parent:21 5b82b3ae4c7f362f
+24 Right.Arm_Forearm (Guide) parent:22 c45e2ef85976704d
+25 Left.Arm_Hand (Guide) parent:21 113dc8f43dd0acb8
+26 Right.Arm_Hand (Guide) parent:22 46bb4eaf9dadc2d4
+27 Left.Arm_HandTip (Guide) parent:25 2e05ab7e8eae9af0
+28 Right.Arm_HandTip (Guide) parent:26 75610907210e807e
+29 Left.Thumb_Seg1 (Guide) parent:25 9e4b08c901c547d0
+30 Right.Thumb_Seg1 (Guide) parent:26 00077cd81b307a69
+31 Left.Thumb_Seg2 (Guide) parent:29 de74df5620bf5b4a
+32 Right.Thumb_Seg2 (Guide) parent:30 bffe37acfd2a0101
+33 Left.Thumb_Seg3 (Guide) parent:29 f334d37039fa28a8
+34 Right.Thumb_Seg3 (Guide) parent:30 d489d77c9da0f5d7
+35 Left.Thumb_Tip (Guide) parent:29 debcb8fff9c5c126
+36 Right.Thumb_Tip (Guide) parent:30 43d07c60db3004db
+37 Left.Index_Seg1 (Guide) parent:25 eea9722ba1abf3f9
+38 Right.Index_Seg1 (Guide) parent:26 e84b00765a391fb3
+39 Left.Index_Seg2 (Guide) parent:37 0b6b7ecdf0310cce
+40 Right.Index_Seg2 (Guide) parent:38 b346db7abb2b73d5
+41 Left.Index_Seg3 (Guide) parent:37 3e1f6c70130ac4e6
+42 Right.Index_Seg3 (Guide) parent:38 afa37fcf1828c4ce
+43 Left.Index_Tip (Guide) parent:37 60fb9625750dfe6a
+44 Right.Index_Tip (Guide) parent:38 f58ffb3f5f53c6b4
+45 Left.Middle_Seg1 (Guide) parent:25 51cfd5f6e3bb2b0a
+46 Right.Middle_Seg1 (Guide) parent:26 e4de85eafa02866e
+47 Left.Middle_Seg2 (Guide) parent:45 6d6b76ad97678e47
+48 Right.Middle_Seg2 (Guide) parent:46 eed3931490984bc5
+49 Left.Middle_Seg3 (Guide) parent:45 928cbbd417dfaf17
+50 Right.Middle_Seg3 (Guide) parent:46 344931de7fb20430
+51 Left.Middle_Tip (Guide) parent:45 b356c8d370b93e36
+52 Right.Middle_Tip (Guide) parent:46 07e3e942369970f4
+53 Left.Ring_Seg1 (Guide) parent:25 fed6dd49bcb1c200
+54 Right.Ring_Seg1 (Guide) parent:26 6f1bb823b60ca3de
+55 Left.Ring_Seg2 (Guide) parent:53 671ac4d18ab78711
+56 Right.Ring_Seg2 (Guide) parent:54 55d00991666cb917
+57 Left.Ring_Seg3 (Guide) parent:53 43ed1ebb182d1db7
+58 Right.Ring_Seg3 (Guide) parent:54 23373720b844c94b
+59 Left.Ring_Tip (Guide) parent:53 90cce51eef2e23cf
+60 Right.Ring_Tip (Guide) parent:54 c34ee8674e5d6d5a
+61 Left.Pinky_Seg1 (Guide) parent:25 7f9ff8b841b2e974
+62 Right.Pinky_Seg1 (Guide) parent:26 1b3163a45843e858
+63 Left.Pinky_Seg2 (Guide) parent:61 e2d497fc9f070302
+64 Right.Pinky_Seg2 (Guide) parent:62 4311cc24b66c3a88
+65 Left.Pinky_Seg3 (Guide) parent:61 f34cdcb1be5b9069
+66 Right.Pinky_Seg3 (Guide) parent:62 0458402041e93619
+67 Left.Pinky_Tip (Guide) parent:61 f980ff802ba129cd
+68 Right.Pinky_Tip (Guide) parent:62 42213b5671e427e3
+69 Left.Leg_Thigh (Guide) parent:2 07488567ccc49ffb
+70 Right.Leg_Thigh (Guide) parent:2 92529e14e7fc921b
+71 Left.Leg_Shin (Guide) parent:69 5a7f19e4c63bf3d0
+72 Right.Leg_Shin (Guide) parent:70 08cd9489d2ce478e
+73 Left.Leg_Foot (Guide) parent:69 20f859b24eecdddf
+74 Right.Leg_Foot (Guide) parent:70 b1b6261ad8543505
+75 Left.Leg_FootToes (Guide) parent:73 c982c99ca5ac6b80
+76 Right.Leg_FootToes (Guide) parent:74 5cf40cca306ebe8f
+77 Left.Leg_FootTip (Guide) parent:73 5b60abca822b16a8
+78 Right.Leg_FootTip (Guide) parent:74 961c54059dcc05d3
+79 Left.Leg_Heel (Guide) parent:73 bdf30f07feb0cb89
+80 Right.Leg_Heel (Guide) parent:74 c820413f8176d5cf
+81 Left.Leg_FootTipPivot (Guide) parent:73 ee32d6ab036e090b
+82 Right.Leg_FootTipPivot (Guide) parent:74 6807919295c5b6d6
+83 Left.Leg_BankInnerPivot (Guide) parent:73 5e2e9c86c7ef43f1
+84 Right.Leg_BankInnerPivot (Guide) parent:74 1e3a44fb76bddc8f
+85 Left.Leg_BankOuterPivot (Guide) parent:73 1e064e244fb4e97e
+86 Right.Leg_BankOuterPivot (Guide) parent:74 eac617becec343b8
+87 Spine_Vertebra4 (Guide) parent:5 e77c673b166f2b73
+88 Spine_Vertebra5 (Guide) parent:5 67ef945e631fae3e
+89 Skeleton parent:1 873fa3f89fb05c7b
+90 Root_Main parent:89 cc8a67bbc5fd3a3d
+91 Spine_Root parent:90 ba92e0092483320a
+92 Spine_Vertebra1 parent:91 22ba552aa976f359
+93 Spine_Vertebra2 parent:92 71fcb3a7d79b19d5
+94 Spine_Vertebra3 parent:93 787f884465fec628
+95 Spine_Vertebra4 parent:94 fa82a56723911b43
+96 Spine_Vertebra5 parent:95 35e7a117bb7767ae
+97 Spine_Chest parent:96 81ee40b5f1ef7b45
+98 Spine_ChestTip parent:97 c1b803439bf356f7
+99 Neck_Seg1 parent:97 a1097779ffdea243
+100 Neck_Seg2 parent:99 ec0dd631c0307e3d
+101 Neck_Seg3 parent:100 44da3914471f88c4
+102 Neck_Tip parent:101 f9c5f190e87f45ab
+103 Head_Base parent:101 5e57b2ecd0c60c97
+104 Head_Tip parent:103 b59e5742a93232f9
+105 Jaw_Main parent:103 40f245d0f8d833e3
+106 Jaw_Tip parent:105 74750abfda5be5dc
+107 EyesController_Base parent:103 5cd29bc00bd5ed73
+108 Left.Eyeball_Main parent:103 63f6da3b3188e705
+109 Right.Eyeball_Main parent:103 57d5c2ff2833d154
+110 Left.Shoulder_Base parent:97 cc5fb3bc52d3b1de
+111 Left.Shoulder_Tip parent:110 32f6dc90d3962fb2
+112 Left.Arm_Arm parent:110 e20271a10b1c7273
+113 Left.Arm_Forearm parent:112 d061c0035abdcc49
+114 Left.Arm_Hand parent:113 f6d28666697dccab
+115 Left.Arm_HandTip parent:114 25c9e8412398b639
+116 Left.Thumb_Seg1 parent:114 8bf01194d7540868
+117 Left.Thumb_Seg2 parent:116 a767892565afe45b
+118 Left.Thumb_Seg3 parent:117 28538dc4359b0699
+119 Left.Thumb_Tip parent:118 670525cf35c98845
+120 Left.Index_Seg1 parent:114 b3bb3ea7c4f79784
+121 Left.Index_Seg2 parent:120 2604c850e950d57b
+122 Left.Index_Seg3 parent:121 564894fabfa75c54
+123 Left.Index_Tip parent:122 071df1a8503944de
+124 Left.Middle_Seg1 parent:114 97105b9fcadfddd2
+125 Left.Middle_Seg2 parent:124 418ae516fd34cc04
+126 Left.Middle_Seg3 parent:125 b98c660b8de2d0b3
+127 Left.Middle_Tip parent:126 be7f92b71d73b094
+128 Left.Ring_Seg1 parent:114 dd6a5597ed22215b
+129 Left.Ring_Seg2 parent:128 ed3a8d1d81f2f799
+130 Left.Ring_Seg3 parent:129 fac60fcb506b21b7
+131 Left.Ring_Tip parent:130 400e6ebe66d26ed3
+132 Left.Pinky_Seg1 parent:114 8a0c17e882862dda
+133 Left.Pinky_Seg2 parent:132 145e1699901c09fd
+134 Left.Pinky_Seg3 parent:133 3bee23c343db2122
+135 Left.Pinky_Tip parent:134 14ee9c8553eb32b8
+136 Left.Arm_ForearmTwist1 parent:113 cd273ca41890579a
+137 Left.Arm_ForearmTwist2 parent:113 229c932513ad3403
+138 Left.Arm_ForearmTwist3 parent:113 0b383875b770439f
+139 Left.Arm_ForearmTwist4 parent:113 e808f7810d0bf287
+140 Right.Shoulder_Base parent:97 bbdb97db9a562756
+141 Right.Shoulder_Tip parent:140 4040a97a88aee56f
+142 Right.Arm_Arm parent:140 956d3f2d4560d148
+143 Right.Arm_Forearm parent:142 e934761d5dd78136
+144 Right.Arm_Hand parent:143 632c8c946032fbdc
+145 Right.Arm_HandTip parent:144 6e9b0db808711918
+146 Right.Thumb_Seg1 parent:144 c63dd56b3b069b62
+147 Right.Thumb_Seg2 parent:146 c15e47cf3ac37070
+148 Right.Thumb_Seg3 parent:147 1e48ca42229c8b4c
+149 Right.Thumb_Tip parent:148 05ea7eb278882b38
+150 Right.Index_Seg1 parent:144 44567ca6d179fe10
+151 Right.Index_Seg2 parent:150 8e74411162a7cd9c
+152 Right.Index_Seg3 parent:151 18f72b1eb7b840d5
+153 Right.Index_Tip parent:152 41582f467d941be9
+154 Right.Middle_Seg1 parent:144 35a3475098857b36
+155 Right.Middle_Seg2 parent:154 a7528cb7e32e5b35
+156 Right.Middle_Seg3 parent:155 c3e91496e4023466
+157 Right.Middle_Tip parent:156 8f4903b336256ea3
+158 Right.Ring_Seg1 parent:144 ace0de86fc33f8db
+159 Right.Ring_Seg2 parent:158 2418df70c75242c8
+160 Right.Ring_Seg3 parent:159 ef10f3e4732d3b84
+161 Right.Ring_Tip parent:160 c34a37faa75fbbbe
+162 Right.Pinky_Seg1 parent:144 889331460ab0826c
+163 Right.Pinky_Seg2 parent:162 1ae955131617be60
+164 Right.Pinky_Seg3 parent:163 25f93de41ed17587
+165 Right.Pinky_Tip parent:164 1087456d64df65f5
+166 Right.Arm_ForearmTwist1 parent:143 c61d2cbdcbc819a1
+167 Right.Arm_ForearmTwist2 parent:143 3152f5432509bc96
+168 Right.Arm_ForearmTwist3 parent:143 9bad8033e0b8e07c
+169 Right.Arm_ForearmTwist4 parent:143 97c58ce77dbf8d6e
+170 Left.Leg_Thigh parent:91 8bef42a8e648773d
+171 Left.Leg_Shin parent:170 9e196915f5c15495
+172 Left.Leg_Foot parent:171 bf980ced3bbbc8f3
+173 Left.Leg_FootToes parent:172 8dfc09c2fbf3ddac
+174 Left.Leg_FootTip parent:173 d41f653f99f71709
+175 Left.Leg_ThighTwist1 parent:170 3147eca3a5715c40
+176 Right.Leg_Thigh parent:91 494580ea51fc921f
+177 Right.Leg_Shin parent:176 04939a7fecb4bd92
+178 Right.Leg_Foot parent:177 452bf1c0802cd960
+179 Right.Leg_FootToes parent:178 8a11cc817352dc61
+180 Right.Leg_FootTip parent:179 3fc324a4a656b469
+181 Right.Leg_ThighTwist1 parent:176 5ea7c878311e55aa
+182 Controllers parent:1 a9957f803b40cb59
+183 Root_Main (Ctrl) parent:307 3960b039a8e3383f
+185 Spine_Lower (Ctrl) parent:183 6b222bdcaf635617
+186 Spine_Upper (Ctrl) parent:183 7c2b691c5284b8fd
+187 Spine_Hips (Ctrl) parent:185 7f3413d5547f6751
+189 Spine_Vertebra1_Tweak (Ctrl) parent:309 f06556a0accb2412
+191 Spine_Vertebra2_Tweak (Ctrl) parent:310 cc2acc060f56c6f4
+193 Spine_Vertebra3_Tweak (Ctrl) parent:311 b8c9d92697394e30
+195 Spine_Vertebra4_Tweak (Ctrl) parent:312 1c5d1638013ad904
+197 Spine_Vertebra5_Tweak (Ctrl) parent:313 7dfc25c08666290c
+199 Spine_Chest_Tweak (Ctrl) parent:314 d44228f3f6f801b8
+201 Neck_Seg1 (Ctrl) parent:199 ed860da77f56bcb7
+203 Neck_Seg2 (Ctrl) parent:201 bbcc323871f9ba08
+205 Neck_Seg3 (Ctrl) parent:203 5d215bcffe5ae517
+207 Head_FKMain (Ctrl) parent:205 081c73b0b9c3c92e
+209 Jaw_Main (Ctrl) parent:207 863ffa08c8dc93f5
+211 Left.Eyeball_Main (Ctrl) parent:207 b7fe3f17d69196e9
+213 Right.Eyeball_Main (Ctrl) parent:207 6eb5245c812c0c2b
+215 Left.Shoulder_Base (Ctrl) parent:199 01fb2d0c6f226d9f
+217 Left.Arm_Arm (Ctrl) parent:215 810fc764e161f881
+219 Left.Arm_Forearm (Ctrl) parent:217 dab668fc766ddb0e
+221 Left.Arm_Hand (Ctrl) parent:219 3e2caeec2a444333
+223 Left.Thumb_Seg1 (Ctrl) parent:221 1da18f8566ee5960
+225 Left.Thumb_Seg2 (Ctrl) parent:223 c2bded97beb9e402
+227 Left.Thumb_Seg3 (Ctrl) parent:225 04ea1ee65ab778e2
+229 Left.Index_Seg1 (Ctrl) parent:221 3a50ba2c0c3165fb
+231 Left.Index_Seg2 (Ctrl) parent:229 6b9e6bb81aa2ce81
+233 Left.Index_Seg3 (Ctrl) parent:231 92c378e3b8aae12d
+235 Left.Middle_Seg1 (Ctrl) parent:221 aad0fefb1b1e7d38
+237 Left.Middle_Seg2 (Ctrl) parent:235 fb3609dcd194f5ff
+239 Left.Middle_Seg3 (Ctrl) parent:237 9f97333bf37d26e4
+241 Left.Ring_Seg1 (Ctrl) parent:221 76f2ae63f5b2d4e2
+243 Left.Ring_Seg2 (Ctrl) parent:241 972d302afd8b7f08
+245 Left.Ring_Seg3 (Ctrl) parent:243 f923473b180b07a1
+247 Left.Pinky_Seg1 (Ctrl) parent:221 310a5c080bf4887c
+249 Left.Pinky_Seg2 (Ctrl) parent:247 47353daa581e1ae6
+251 Left.Pinky_Seg3 (Ctrl) parent:249 de19166e802b0d06
+253 Right.Shoulder_Base (Ctrl) parent:199 594461ac17cc63c0
+255 Right.Arm_Arm (Ctrl) parent:253 cd72d6c62ce87faa
+257 Right.Arm_Forearm (Ctrl) parent:255 6ebf921a967a4f83
+259 Right.Arm_Hand (Ctrl) parent:257 6ef4415b86d635b3
+261 Right.Thumb_Seg1 (Ctrl) parent:259 5e1c95148aabe949
+263 Right.Thumb_Seg2 (Ctrl) parent:261 68d227f0c1260b87
+265 Right.Thumb_Seg3 (Ctrl) parent:263 be14b474e848c077
+267 Right.Index_Seg1 (Ctrl) parent:259 897e77d3c5902d20
+269 Right.Index_Seg2 (Ctrl) parent:267 8c916a56f5f9ed99
+271 Right.Index_Seg3 (Ctrl) parent:269 e2daa85568b083cd
+273 Right.Middle_Seg1 (Ctrl) parent:259 69284d5ca6600f91
+275 Right.Middle_Seg2 (Ctrl) parent:273 79a390dd2dcfa7fe
+277 Right.Middle_Seg3 (Ctrl) parent:275 6ebdaabd1b876ed3
+279 Right.Ring_Seg1 (Ctrl) parent:259 c71184b94fdc7728
+281 Right.Ring_Seg2 (Ctrl) parent:279 53eb22e2e38e962e
+283 Right.Ring_Seg3 (Ctrl) parent:281 da1ef67b0106c346
+285 Right.Pinky_Seg1 (Ctrl) parent:259 9d7ff09d3a90384b
+287 Right.Pinky_Seg2 (Ctrl) parent:285 42b416749d967a2d
+289 Right.Pinky_Seg3 (Ctrl) parent:287 234af2af2520c0b8
+291 Left.Leg_Thigh (Ctrl) parent:187 be98482ff9ad97eb
+293 Left.Leg_Shin (Ctrl) parent:291 d53f74bc90d6aeb4
+295 Left.Leg_Foot (Ctrl) parent:293 66ad167d6eb0f098
+297 Left.Leg_FootToes (Ctrl) parent:295 f9f9105e06047d71
+299 Right.Leg_Thigh (Ctrl) parent:187 d0f91e8fec4002df
+301 Right.Leg_Shin (Ctrl) parent:299 ff9d9731eb3f462b
+303 Right.Leg_Foot (Ctrl) parent:301 44c347703cb2476d
+305 Right.Leg_FootToes (Ctrl) parent:303 c368107836e7f72c
+307 Base_Main (Ctrl) parent:182 0473f51c59abdb01
+308 Spine_Rig parent:182 e1cd8226223699f0
+309 Spine_Vertebra1Out parent:185 23f44a834b05df20
+310 Spine_Vertebra2_Out parent:189 73782bad447ca368
+311 Spine_Vertebra3_Out parent:191 eb23b4cd8e4ee04d
+312 Spine_Vertebra4_Out parent:193 5163a3562698cab1
+313 Spine_Vertebra5_Out parent:195 a2447f51f1fcc085
+314 Spine_Chest_Out parent:197 b60bfb6da1664b51
+315 Spine_Vertebra1UpVector parent:185 5a9c221e3d7ee292
+316 Spine_Vertebra2UpVector parent:308 08031eb9b4026910
+317 Spine_Vertebra2UpVector_LowerPin parent:185 7b3df1f22f3cf7a8
+318 Spine_Vertebra2UpVector_UpperPin parent:186 9b0ea56a44bcc08d
+320 Spine_Vertebra3UpVector parent:308 4bf93d05afdcfe85
+321 Spine_Vertebra3UpVector_LowerPin parent:185 e2f0491be82de8af
+322 Spine_Vertebra3UpVector_UpperPin parent:186 8f0a4363cddceed8
+324 Spine_Vertebra4UpVector parent:308 b7b9fa0dc48b1e16
+325 Spine_Vertebra4UpVector_LowerPin parent:185 7ff85a1f40b307cf
+326 Spine_Vertebra4UpVector_UpperPin parent:186 29be33a838930abe
+328 Spine_Vertebra5UpVector parent:308 c837d989df1a3239
+329 Spine_Vertebra5UpVector_LowerPin parent:185 378cc2e20ddabecd
+330 Spine_Vertebra5UpVector_UpperPin parent:186 418109e981ad6183
+332 Spine_Vertebra2_Deform parent:308 ad60df4546dd69d8
+333 Spine_Vertebra2_Deform_LowerPin parent:185 c1965580ec0d846f
+334 Spine_Vertebra2_Deform_UpperPin parent:186 744ace290b373430
+336 Spine_Vertebra3_Deform parent:308 8983aa4afd651666
+337 Spine_Vertebra3_Deform_LowerPin parent:185 3eb88fe83f542e8f
+338 Spine_Vertebra3_Deform_UpperPin parent:186 dceac75c4cc203f8
+340 Spine_Vertebra4_Deform parent:308 eb5622fea69d9c48
+341 Spine_Vertebra4_Deform_LowerPin parent:185 a29f043f27d58704
+342 Spine_Vertebra4_Deform_UpperPin parent:186 7c8af62274efef93
+344 Spine_Vertebra5_Deform parent:308 6a478e2c896040ed
+345 Spine_Vertebra5_Deform_LowerPin parent:185 68b1cf4740d0a20e
+346 Spine_Vertebra5_Deform_UpperPin parent:186 71a3a81de5f6a311
+354 Left.Leg_RevHeel (Ctrl) parent:183 f226a91ab6f38894
+355 Left.Leg_RevFootTip (Ctrl) parent:354 179362910a756ad2
+356 Left.Leg_RevFootBankInnerPivot parent:355 b84ec46427d27bd9
+357 Left.Leg_RevFootBankOuterPivot parent:356 56a7feb7e7f1a6f6
+358 Left.Leg_RevFootBallDriven parent:357 4d01f853a2b09afe
+359 Left.Leg_RevFootTwist (Ctrl) parent:358 32bc38f725d7520c
+360 Left.Leg_RevFootBall (Ctrl) parent:355 6a533de84839828e
+361 Left.Leg_RevFootToes (Ctrl) parent:355 09f8ea60858dba51
+362 Left.Leg_IKFoot parent:359 eee425540d4a3c0d
+363 Left.Leg_KneeOrientation (Ctrl) parent:293 50273c334c65cf2e
+364 Left.Leg_UpVector (Ctrl) parent:183 61ebeb2ac79147cd
+372 Left.Arm_Hand_IK (Ctrl) parent:183 90db61b76c985ad1
+373 Left.Arm_PoleVector (Ctrl) parent:183 386356f108bede94
+376 Right.Leg_RevHeel (Ctrl) parent:183 becaf4dabf68e9f8
+377 Right.Leg_RevFootTip (Ctrl) parent:376 63f7a76dfd39d5d5
+378 Right.Leg_RevFootBankInnerPivot parent:377 0db45460c2688913
+379 Right.Leg_RevFootBankOuterPivot parent:378 b9a8a902a80f922a
+380 Right.Leg_RevFootBallDriven parent:379 1b55a081cbfbfa85
+381 Right.Leg_RevFootTwist (Ctrl) parent:380 83c9583d48556a75
+382 Right.Leg_RevFootBall (Ctrl) parent:377 54bc712ca07b7939
+383 Right.Leg_RevFootToes (Ctrl) parent:377 2bd88e2889e0f370
+384 Right.Leg_IKFoot parent:381 3fa3fe6157cf4acd
+385 Right.Leg_KneeOrientation (Ctrl) parent:301 2a611b6c55871275
+386 Right.Leg_UpVector (Ctrl) parent:183 b3e235fd92c07c5d
+394 Right.Arm_Hand_IK (Ctrl) parent:183 71439bfadf796f71
+395 Right.Arm_PoleVector (Ctrl) parent:183 989f777d7d07ea7e
+398 Left.Leg_Stretch (Ctrl) parent:291 275b890ac9aace0c
+405 Left.Arm_Stretch (Ctrl) parent:217 51e4e21029a60354
+412 Right.Leg_Stretch (Ctrl) parent:299 77d550981fb8fd08
+419 Right.Arm_Stretch (Ctrl) parent:255 660af97b3dbc917e
+426 Neck_Stretch (Ctrl) parent:201 2f29f14e25ca6b59
+436 Head_Stretch (Ctrl) parent:207 3fdb039ee44ca50c
+440 Spine_HipsStretch (Ctrl) parent:187 58320e6e8bd6442e
+444 Spine_ChestStretch (Ctrl) parent:199 607997896279c66a
+448 Left.Shoulder_Stretch (Ctrl) parent:215 a901cc823ee2ffb9
+452 Left.Arm_HandStretch (Ctrl) parent:221 15441124d96761a1
+456 Left.Thumb_Stretch (Ctrl) parent:223 1cc7a543f9e17068
+465 Left.Index_Stretch (Ctrl) parent:229 adcbf36abfe92883
+474 Left.Middle_Stretch (Ctrl) parent:235 12b0c649889fa511
+483 Left.Ring_Stretch (Ctrl) parent:241 bf50f1dbcc8151ce
+492 Left.Pinky_Stretch (Ctrl) parent:247 374e4ba5283a2cec
+501 Left.Eyeball_Stretch (Ctrl) parent:211 253b2184d1b083ce
+505 Right.Shoulder_Stretch (Ctrl) parent:253 fb1ec7c98fcd64b2
+509 Right.Arm_HandStretch (Ctrl) parent:259 a271c6ccb6bd145c
+513 Right.Thumb_Stretch (Ctrl) parent:261 99c638ed3e8fa7df
+522 Right.Index_Stretch (Ctrl) parent:267 38b2bbec26702c32
+531 Right.Middle_Stretch (Ctrl) parent:273 4cd10b2e0a364340
+540 Right.Ring_Stretch (Ctrl) parent:279 acfdbe71f59e6dc6
+549 Right.Pinky_Stretch (Ctrl) parent:285 1ce3888fd2ac3cdc
+558 Right.Eyeball_Stretch (Ctrl) parent:213 0664390820adcd67
+562 Jaw_Stretch (Ctrl) parent:209 910dd94a67d3425d
+566 Root_Stretch (Ctrl) parent:182 d3767bdc6f36f19d
+572 Left.Leg_Panel (Ctrl) parent:291 8459434b12d117e3
+587 Left.Arm_Panel (Ctrl) parent:217 21a0dcf4ecf26f03
+610 Left.Thumb_Panel (Ctrl) parent:221 94ddbf86ad8a581c
+611 Left.Index_Panel (Ctrl) parent:221 481973d3f0df1ed9
+612 Left.Middle_Panel (Ctrl) parent:221 3a838d9b3c02ec5a
+613 Left.Ring_Panel (Ctrl) parent:221 b5dc825b3712c188
+614 Left.Pinky_Panel (Ctrl) parent:221 8013310680bb7a21
+615 Right.Leg_Panel (Ctrl) parent:299 020983db355722e1
+630 Right.Arm_Panel (Ctrl) parent:255 7f782a76651613d7
+653 Right.Thumb_Panel (Ctrl) parent:259 fc26b053e2b0cfd6
+654 Right.Index_Panel (Ctrl) parent:259 6ba6eb83ee310edd
+655 Right.Middle_Panel (Ctrl) parent:259 4323a32b671fe16a
+656 Right.Ring_Panel (Ctrl) parent:259 adbd401285292722
+657 Right.Pinky_Panel (Ctrl) parent:259 7734f56e037ce2b3
+658 Spine_Panel (Ctrl) parent:186 077399d40d79d68f
+669 Neck_Panel (Ctrl) parent:201 50c1199fac5a1c48
+670 Head_Panel (Ctrl) parent:207 c247eeb1adf728f9
+671 Base_Panel (Ctrl) parent:307 17b14bf0cea53c03
+672 EyesController_Panel (Ctrl) parent:207 1776ab52f31ab48b
+673 Left.Shoulder_Panel (Ctrl) parent:215 b1b5b7fd68f3d019
+674 Right.Shoulder_Panel (Ctrl) parent:253 db8e3bb4eb6f932f
+711 EyesController_FKMain (Ctrl) parent:207 7f7ca8a22ac0a98c
+716 EyesController_TargetMain (Ctrl) parent:207 001b57bae8755df5
+717 EyesController_TargetBank (Ctrl) parent:716 7beb6534eb9f2a08
+718 EyesController_AimUpVector (Ctrl) parent:207 98c34c047562fdcf
+724 Head_TargetMain (Ctrl) parent:307 df5941ebb66cb289
+725 Head_TargetBank (Ctrl) parent:724 0de33da2b64335ae
+726 Head_AimUpVector (Ctrl) parent:307 5fb528c8b6993329
+734 Left.Shoulder_Target (Ctrl) parent:199 eccb8e25a705be78
+735 Left.Shoulder_Extra (Ctrl) parent:734 bd327c0c0da2e6ac
+736 Left.Shoulder_UpVector (Ctrl) parent:199 5441cdacda26040f
+744 Right.Shoulder_Target (Ctrl) parent:199 307c4f0f966b713c
+745 Right.Shoulder_Extra (Ctrl) parent:744 0336eb99e4afc331
+746 Right.Shoulder_UpVector (Ctrl) parent:199 4010f217f46b65bb
+guide root.C.main 3
+guide spine.C.root 4
+guide spine.C.vertebra1 5
+guide spine.C.vertebra2 6
+guide spine.C.vertebra3 7
+guide spine.C.vertebra4 87
+guide spine.C.vertebra5 88
+guide spine.C.chest 8
+guide spine.C.chestTip 9
+guide neck.C.seg1 10
+guide head.C.base 11
+guide head.C.tip 12
+guide jaw.C.main 13
+guide jaw.C.tip 14
+guide eyes.C.base 15
+guide eyes.C.tip 16
+guide eyeball.L.main 17
+guide eyeball.R.main 18
+guide shoulder.L.base 19
+guide shoulder.R.base 20
+guide arm.L.arm 21
+guide arm.R.arm 22
+guide arm.L.forearm 23
+guide arm.R.forearm 24
+guide arm.L.hand 25
+guide arm.R.hand 26
+guide arm.L.handTip 27
+guide arm.R.handTip 28
+guide thumb.L.seg1 29
+guide thumb.R.seg1 30
+guide thumb.L.seg2 31
+guide thumb.R.seg2 32
+guide thumb.L.seg3 33
+guide thumb.R.seg3 34
+guide thumb.L.tip 35
+guide thumb.R.tip 36
+guide index.L.seg1 37
+guide index.R.seg1 38
+guide index.L.seg2 39
+guide index.R.seg2 40
+guide index.L.seg3 41
+guide index.R.seg3 42
+guide index.L.tip 43
+guide index.R.tip 44
+guide middle.L.seg1 45
+guide middle.R.seg1 46
+guide middle.L.seg2 47
+guide middle.R.seg2 48
+guide middle.L.seg3 49
+guide middle.R.seg3 50
+guide middle.L.tip 51
+guide middle.R.tip 52
+guide ring.L.seg1 53
+guide ring.R.seg1 54
+guide ring.L.seg2 55
+guide ring.R.seg2 56
+guide ring.L.seg3 57
+guide ring.R.seg3 58
+guide ring.L.tip 59
+guide ring.R.tip 60
+guide pinky.L.seg1 61
+guide pinky.R.seg1 62
+guide pinky.L.seg2 63
+guide pinky.R.seg2 64
+guide pinky.L.seg3 65
+guide pinky.R.seg3 66
+guide pinky.L.tip 67
+guide pinky.R.tip 68
+guide leg.L.thigh 69
+guide leg.R.thigh 70
+guide leg.L.shin 71
+guide leg.R.shin 72
+guide leg.L.foot 73
+guide leg.R.foot 74
+guide leg.L.footToes 75
+guide leg.R.footToes 76
+guide leg.L.footTip 77
+guide leg.R.footTip 78
+guide leg.L.heel 79
+guide leg.R.heel 80
+guide leg.L.footTipPivot 81
+guide leg.R.footTipPivot 82
+guide leg.L.bankInner 83
+guide leg.R.bankInner 84
+guide leg.L.bankOuter 85
+guide leg.R.bankOuter 86
+joint root.C.main 90
+joint spine.C.root 91
+joint spine.C.vertebra1 92
+joint spine.C.vertebra2 93
+joint spine.C.vertebra3 94
+joint spine.C.vertebra4 95
+joint spine.C.vertebra5 96
+joint spine.C.chest 97
+joint spine.C.chestTip 98
+joint neck.C.seg1 99
+joint neck.C.seg2 100
+joint neck.C.seg3 101
+joint neck.C.tip 102
+joint head.C.base 103
+joint head.C.tip 104
+joint jaw.C.main 105
+joint jaw.C.tip 106
+joint eyes.C.base 107
+joint eyeball.L.main 108
+joint eyeball.R.main 109
+joint shoulder.L.base 110
+joint shoulder.L.tip 111
+joint arm.L.arm 112
+joint arm.L.forearm 113
+joint arm.L.hand 114
+joint arm.L.handTip 115
+joint thumb.L.seg1 116
+joint thumb.L.seg2 117
+joint thumb.L.seg3 118
+joint thumb.L.tip 119
+joint index.L.seg1 120
+joint index.L.seg2 121
+joint index.L.seg3 122
+joint index.L.tip 123
+joint middle.L.seg1 124
+joint middle.L.seg2 125
+joint middle.L.seg3 126
+joint middle.L.tip 127
+joint ring.L.seg1 128
+joint ring.L.seg2 129
+joint ring.L.seg3 130
+joint ring.L.tip 131
+joint pinky.L.seg1 132
+joint pinky.L.seg2 133
+joint pinky.L.seg3 134
+joint pinky.L.tip 135
+joint arm.L.forearmTwist1 136
+joint arm.L.forearmTwist2 137
+joint arm.L.forearmTwist3 138
+joint arm.L.forearmTwist4 139
+joint shoulder.R.base 140
+joint shoulder.R.tip 141
+joint arm.R.arm 142
+joint arm.R.forearm 143
+joint arm.R.hand 144
+joint arm.R.handTip 145
+joint thumb.R.seg1 146
+joint thumb.R.seg2 147
+joint thumb.R.seg3 148
+joint thumb.R.tip 149
+joint index.R.seg1 150
+joint index.R.seg2 151
+joint index.R.seg3 152
+joint index.R.tip 153
+joint middle.R.seg1 154
+joint middle.R.seg2 155
+joint middle.R.seg3 156
+joint middle.R.tip 157
+joint ring.R.seg1 158
+joint ring.R.seg2 159
+joint ring.R.seg3 160
+joint ring.R.tip 161
+joint pinky.R.seg1 162
+joint pinky.R.seg2 163
+joint pinky.R.seg3 164
+joint pinky.R.tip 165
+joint arm.R.forearmTwist1 166
+joint arm.R.forearmTwist2 167
+joint arm.R.forearmTwist3 168
+joint arm.R.forearmTwist4 169
+joint leg.L.thigh 170
+joint leg.L.shin 171
+joint leg.L.foot 172
+joint leg.L.footToes 173
+joint leg.L.footTip 174
+joint leg.L.thighTwist1 175
+joint leg.R.thigh 176
+joint leg.R.shin 177
+joint leg.R.foot 178
+joint leg.R.footToes 179
+joint leg.R.footTip 180
+joint leg.R.thighTwist1 181
+controller root.C.main 183
+controller spine.C.lower 185
+controller spine.C.upper 186
+controller spine.C.root 187
+controller spine.C.vertebra1 189
+controller spine.C.vertebra2 191
+controller spine.C.vertebra3 193
+controller spine.C.vertebra4 195
+controller spine.C.vertebra5 197
+controller spine.C.chest 199
+controller neck.C.seg1 201
+controller neck.C.seg2 203
+controller neck.C.seg3 205
+controller head.C.base 207
+controller jaw.C.main 209
+controller eyeball.L.main 211
+controller eyeball.R.main 213
+controller shoulder.L.base 215
+controller arm.L.arm 217
+controller arm.L.forearm 219
+controller arm.L.hand 221
+controller thumb.L.seg1 223
+controller thumb.L.seg2 225
+controller thumb.L.seg3 227
+controller index.L.seg1 229
+controller index.L.seg2 231
+controller index.L.seg3 233
+controller middle.L.seg1 235
+controller middle.L.seg2 237
+controller middle.L.seg3 239
+controller ring.L.seg1 241
+controller ring.L.seg2 243
+controller ring.L.seg3 245
+controller pinky.L.seg1 247
+controller pinky.L.seg2 249
+controller pinky.L.seg3 251
+controller shoulder.R.base 253
+controller arm.R.arm 255
+controller arm.R.forearm 257
+controller arm.R.hand 259
+controller thumb.R.seg1 261
+controller thumb.R.seg2 263
+controller thumb.R.seg3 265
+controller index.R.seg1 267
+controller index.R.seg2 269
+controller index.R.seg3 271
+controller middle.R.seg1 273
+controller middle.R.seg2 275
+controller middle.R.seg3 277
+controller ring.R.seg1 279
+controller ring.R.seg2 281
+controller ring.R.seg3 283
+controller pinky.R.seg1 285
+controller pinky.R.seg2 287
+controller pinky.R.seg3 289
+controller leg.L.thigh 291
+controller leg.L.shin 293
+controller leg.L.foot 295
+controller leg.L.footToes 297
+controller leg.R.thigh 299
+controller leg.R.shin 301
+controller leg.R.foot 303
+controller leg.R.footToes 305
+controller base.C.main 307
+controller leg.L.ikHeel 354
+controller leg.L.ikTip 355
+controller leg.L.bankInner 356
+controller leg.L.bankOuter 357
+controller leg.L.ballDriven 358
+controller leg.L.footTwist 359
+controller leg.L.ikBall 360
+controller leg.L.ikToes 361
+controller leg.L.ikGoal 362
+controller leg.L.kneeOrient 363
+controller leg.L.pole 364
+controller arm.L.ikHand 372
+controller arm.L.pole 373
+controller leg.R.ikHeel 376
+controller leg.R.ikTip 377
+controller leg.R.bankInner 378
+controller leg.R.bankOuter 379
+controller leg.R.ballDriven 380
+controller leg.R.footTwist 381
+controller leg.R.ikBall 382
+controller leg.R.ikToes 383
+controller leg.R.ikGoal 384
+controller leg.R.kneeOrient 385
+controller leg.R.pole 386
+controller arm.R.ikHand 394
+controller arm.R.pole 395
+controller leg.L.stretch 398
+controller arm.L.stretch 405
+controller leg.R.stretch 412
+controller arm.R.stretch 419
+controller neck.C.stretch 426
+controller head.C.stretch 436
+controller spine.C.hipsStretch 440
+controller spine.C.chestStretch 444
+controller shoulder.L.stretch 448
+controller arm.L.handStretch 452
+controller thumb.L.stretch 456
+controller index.L.stretch 465
+controller middle.L.stretch 474
+controller ring.L.stretch 483
+controller pinky.L.stretch 492
+controller eyeball.L.stretch 501
+controller shoulder.R.stretch 505
+controller arm.R.handStretch 509
+controller thumb.R.stretch 513
+controller index.R.stretch 522
+controller middle.R.stretch 531
+controller ring.R.stretch 540
+controller pinky.R.stretch 549
+controller eyeball.R.stretch 558
+controller jaw.C.stretch 562
+controller root.C.stretch 566
+controller leg.L.panel 572
+controller arm.L.panel 587
+controller thumb.L.panel 610
+controller index.L.panel 611
+controller middle.L.panel 612
+controller ring.L.panel 613
+controller pinky.L.panel 614
+controller leg.R.panel 615
+controller arm.R.panel 630
+controller thumb.R.panel 653
+controller index.R.panel 654
+controller middle.R.panel 655
+controller ring.R.panel 656
+controller pinky.R.panel 657
+controller spine.C.panel 658
+controller neck.C.panel 669
+controller head.C.panel 670
+controller base.C.panel 671
+controller eyes.C.panel 672
+controller shoulder.L.panel 673
+controller shoulder.R.panel 674
+controller eyes.C.main 711
+controller eyes.C.target 716
+controller eyes.C.targetBank 717
+controller eyes.C.aimUp 718
+controller head.C.target 724
+controller head.C.targetBank 725
+controller head.C.aimUp 726
+controller shoulder.L.target 734
+controller shoulder.L.targetBank 735
+controller shoulder.L.aimUp 736
+controller shoulder.R.target 744
+controller shoulder.R.targetBank 745
+controller shoulder.R.aimUp 746
+spineRig spine.C.rig 308
+spineRig spine.C.vertebra1Out 309
+spineRig spine.C.vertebra2Out 310
+spineRig spine.C.vertebra3Out 311
+spineRig spine.C.vertebra4Out 312
+spineRig spine.C.vertebra5Out 313
+spineRig spine.C.chestOut 314
+spineRig spine.C.vertebra1UpVector 315
+spineRig spine.C.vertebra2UpVector 316
+spineRig spine.C.vertebra2UpVectorLow 317
+spineRig spine.C.vertebra2UpVectorUp 318
+spineRig spine.C.vertebra3UpVector 320
+spineRig spine.C.vertebra3UpVectorLow 321
+spineRig spine.C.vertebra3UpVectorUp 322
+spineRig spine.C.vertebra4UpVector 324
+spineRig spine.C.vertebra4UpVectorLow 325
+spineRig spine.C.vertebra4UpVectorUp 326
+spineRig spine.C.vertebra5UpVector 328
+spineRig spine.C.vertebra5UpVectorLow 329
+spineRig spine.C.vertebra5UpVectorUp 330
+spineRig spine.C.vertebra2Deform 332
+spineRig spine.C.vertebra2DeformLow 333
+spineRig spine.C.vertebra2DeformUp 334
+spineRig spine.C.vertebra3Deform 336
+spineRig spine.C.vertebra3DeformLow 337
+spineRig spine.C.vertebra3DeformUp 338
+spineRig spine.C.vertebra4Deform 340
+spineRig spine.C.vertebra4DeformLow 341
+spineRig spine.C.vertebra4DeformUp 342
+spineRig spine.C.vertebra5Deform 344
+spineRig spine.C.vertebra5DeformLow 345
+spineRig spine.C.vertebra5DeformUp 346
+options BipedOptions { spine: 5, neck: 3, upper_arm_twist: 0, forearm_twist: 4, thigh_twist: 1, shin_twist: 0 }
+== case: spine:2 neck:1 upperArmTwist:15 forearmTwist:0 thighTwist:0 shinTwist:15
+1 Biped parent:- 00253255ad3f50b2
+2 Guides parent:1 1bde9a2a6b435aca
+3 Root_Main (Guide) parent:2 cfaa0b323fe8a192
+4 Spine_Root (Guide) parent:2 51481e2bbb6039c9
+5 Spine_Vertebra1 (Guide) parent:4 3b0d5735b7e66512
+6 Spine_Vertebra2 (Guide) parent:5 b113f9614749723f
+8 Spine_Chest (Guide) parent:5 9c6eff0695da6177
+9 Spine_ChestTip (Guide) parent:8 e57155eb8115e160
+10 Neck_Seg1 (Guide) parent:2 82ee23d85f076acc
+11 Head_Base (Guide) parent:2 f1cfe823f847daf3
+12 Head_Tip (Guide) parent:11 45183f5f8513ef04
+13 Jaw_Main (Guide) parent:2 81e0ed6d70ba090e
+14 Jaw_Tip (Guide) parent:13 9ffeb43308ee7fb6
+15 EyesController_Base (Guide) parent:2 6bb75f4d375a1dd4
+16 EyesController_Tip (Guide) parent:15 0bffdbbdbf429f39
+17 Left.Eyeball_Main (Guide) parent:15 480e9aff628f93d7
+18 Right.Eyeball_Main (Guide) parent:15 1034846d1d3630e0
+19 Left.Shoulder_Base (Guide) parent:2 3155242e667e01b6
+20 Right.Shoulder_Base (Guide) parent:2 351087ad4a890792
+21 Left.Arm_Arm (Guide) parent:2 d3e69f8e75b1ea03
+22 Right.Arm_Arm (Guide) parent:2 29f1349e9ac7409a
+23 Left.Arm_Forearm (Guide) parent:21 5b82b3ae4c7f362f
+24 Right.Arm_Forearm (Guide) parent:22 c45e2ef85976704d
+25 Left.Arm_Hand (Guide) parent:21 113dc8f43dd0acb8
+26 Right.Arm_Hand (Guide) parent:22 46bb4eaf9dadc2d4
+27 Left.Arm_HandTip (Guide) parent:25 2e05ab7e8eae9af0
+28 Right.Arm_HandTip (Guide) parent:26 75610907210e807e
+29 Left.Thumb_Seg1 (Guide) parent:25 9e4b08c901c547d0
+30 Right.Thumb_Seg1 (Guide) parent:26 00077cd81b307a69
+31 Left.Thumb_Seg2 (Guide) parent:29 de74df5620bf5b4a
+32 Right.Thumb_Seg2 (Guide) parent:30 bffe37acfd2a0101
+33 Left.Thumb_Seg3 (Guide) parent:29 f334d37039fa28a8
+34 Right.Thumb_Seg3 (Guide) parent:30 d489d77c9da0f5d7
+35 Left.Thumb_Tip (Guide) parent:29 debcb8fff9c5c126
+36 Right.Thumb_Tip (Guide) parent:30 43d07c60db3004db
+37 Left.Index_Seg1 (Guide) parent:25 eea9722ba1abf3f9
+38 Right.Index_Seg1 (Guide) parent:26 e84b00765a391fb3
+39 Left.Index_Seg2 (Guide) parent:37 0b6b7ecdf0310cce
+40 Right.Index_Seg2 (Guide) parent:38 b346db7abb2b73d5
+41 Left.Index_Seg3 (Guide) parent:37 3e1f6c70130ac4e6
+42 Right.Index_Seg3 (Guide) parent:38 afa37fcf1828c4ce
+43 Left.Index_Tip (Guide) parent:37 60fb9625750dfe6a
+44 Right.Index_Tip (Guide) parent:38 f58ffb3f5f53c6b4
+45 Left.Middle_Seg1 (Guide) parent:25 51cfd5f6e3bb2b0a
+46 Right.Middle_Seg1 (Guide) parent:26 e4de85eafa02866e
+47 Left.Middle_Seg2 (Guide) parent:45 6d6b76ad97678e47
+48 Right.Middle_Seg2 (Guide) parent:46 eed3931490984bc5
+49 Left.Middle_Seg3 (Guide) parent:45 928cbbd417dfaf17
+50 Right.Middle_Seg3 (Guide) parent:46 344931de7fb20430
+51 Left.Middle_Tip (Guide) parent:45 b356c8d370b93e36
+52 Right.Middle_Tip (Guide) parent:46 07e3e942369970f4
+53 Left.Ring_Seg1 (Guide) parent:25 fed6dd49bcb1c200
+54 Right.Ring_Seg1 (Guide) parent:26 6f1bb823b60ca3de
+55 Left.Ring_Seg2 (Guide) parent:53 671ac4d18ab78711
+56 Right.Ring_Seg2 (Guide) parent:54 55d00991666cb917
+57 Left.Ring_Seg3 (Guide) parent:53 43ed1ebb182d1db7
+58 Right.Ring_Seg3 (Guide) parent:54 23373720b844c94b
+59 Left.Ring_Tip (Guide) parent:53 90cce51eef2e23cf
+60 Right.Ring_Tip (Guide) parent:54 c34ee8674e5d6d5a
+61 Left.Pinky_Seg1 (Guide) parent:25 7f9ff8b841b2e974
+62 Right.Pinky_Seg1 (Guide) parent:26 1b3163a45843e858
+63 Left.Pinky_Seg2 (Guide) parent:61 e2d497fc9f070302
+64 Right.Pinky_Seg2 (Guide) parent:62 4311cc24b66c3a88
+65 Left.Pinky_Seg3 (Guide) parent:61 f34cdcb1be5b9069
+66 Right.Pinky_Seg3 (Guide) parent:62 0458402041e93619
+67 Left.Pinky_Tip (Guide) parent:61 f980ff802ba129cd
+68 Right.Pinky_Tip (Guide) parent:62 42213b5671e427e3
+69 Left.Leg_Thigh (Guide) parent:2 07488567ccc49ffb
+70 Right.Leg_Thigh (Guide) parent:2 92529e14e7fc921b
+71 Left.Leg_Shin (Guide) parent:69 5a7f19e4c63bf3d0
+72 Right.Leg_Shin (Guide) parent:70 08cd9489d2ce478e
+73 Left.Leg_Foot (Guide) parent:69 20f859b24eecdddf
+74 Right.Leg_Foot (Guide) parent:70 b1b6261ad8543505
+75 Left.Leg_FootToes (Guide) parent:73 c982c99ca5ac6b80
+76 Right.Leg_FootToes (Guide) parent:74 5cf40cca306ebe8f
+77 Left.Leg_FootTip (Guide) parent:73 5b60abca822b16a8
+78 Right.Leg_FootTip (Guide) parent:74 961c54059dcc05d3
+79 Left.Leg_Heel (Guide) parent:73 bdf30f07feb0cb89
+80 Right.Leg_Heel (Guide) parent:74 c820413f8176d5cf
+81 Left.Leg_FootTipPivot (Guide) parent:73 ee32d6ab036e090b
+82 Right.Leg_FootTipPivot (Guide) parent:74 6807919295c5b6d6
+83 Left.Leg_BankInnerPivot (Guide) parent:73 5e2e9c86c7ef43f1
+84 Right.Leg_BankInnerPivot (Guide) parent:74 1e3a44fb76bddc8f
+85 Left.Leg_BankOuterPivot (Guide) parent:73 1e064e244fb4e97e
+86 Right.Leg_BankOuterPivot (Guide) parent:74 eac617becec343b8
+87 Skeleton parent:1 3d38097c1409ab95
+88 Root_Main parent:87 97cb313511e5d8d6
+89 Spine_Root parent:88 f9d3f1967c1f770c
+90 Spine_Vertebra1 parent:89 d59b93b90f8e87b4
+91 Spine_Vertebra2 parent:90 1e2044ebac8afb5c
+92 Spine_Chest parent:91 87ae7c2b1ec01172
+93 Spine_ChestTip parent:92 c1338b95af9863ff
+94 Neck_Seg1 parent:92 7b17e3ae15512003
+95 Neck_Tip parent:94 47505c795900d409
+96 Head_Base parent:94 4a8b67ca11535e51
+97 Head_Tip parent:96 fed66d6a78c97545
+98 Jaw_Main parent:96 795b05bd558a634f
+99 Jaw_Tip parent:98 8ae41146f8530446
+100 EyesController_Base parent:96 4e82a517b7f3b2df
+101 Left.Eyeball_Main parent:96 b36f5be3f164c88f
+102 Right.Eyeball_Main parent:96 4b27ed277006978a
+103 Left.Shoulder_Base parent:92 0b21f1c4d29f5ac5
+104 Left.Shoulder_Tip parent:103 b96f533ed46e23e8
+105 Left.Arm_Arm parent:103 a89f334e685955e7
+106 Left.Arm_Forearm parent:105 b8a36003a3c5df53
+107 Left.Arm_Hand parent:106 38151bea2853a47d
+108 Left.Arm_HandTip parent:107 1914983692b973fb
+109 Left.Thumb_Seg1 parent:107 c1387d5f8685b024
+110 Left.Thumb_Seg2 parent:109 20d27779d6754b04
+111 Left.Thumb_Seg3 parent:110 1fab2081eb16aeb1
+112 Left.Thumb_Tip parent:111 66ddf06e752b6c67
+113 Left.Index_Seg1 parent:107 0951ef3182533dfe
+114 Left.Index_Seg2 parent:113 1f82ef3026556c9d
+115 Left.Index_Seg3 parent:114 3b3c1b0ab15804de
+116 Left.Index_Tip parent:115 fff2aa0b7348a980
+117 Left.Middle_Seg1 parent:107 08b90a719a2fa3d0
+118 Left.Middle_Seg2 parent:117 9a1806905470fcee
+119 Left.Middle_Seg3 parent:118 6e95c5714017aca1
+120 Left.Middle_Tip parent:119 9369af78dc65091b
+121 Left.Ring_Seg1 parent:107 aa24f5773bad4d3e
+122 Left.Ring_Seg2 parent:121 421f28d33144bb47
+123 Left.Ring_Seg3 parent:122 cfeee3f859f94f84
+124 Left.Ring_Tip parent:123 984b19cfe02bf6d1
+125 Left.Pinky_Seg1 parent:107 53683425bd721246
+126 Left.Pinky_Seg2 parent:125 41cb6b209c043c6f
+127 Left.Pinky_Seg3 parent:126 2592671c7e81f268
+128 Left.Pinky_Tip parent:127 f4171c7140a5cd7a
+129 Left.Arm_ArmTwist1 parent:105 cec21510c79db3a4
+130 Left.Arm_ArmTwist2 parent:105 9c99c0649f176ac4
+131 Left.Arm_ArmTwist3 parent:105 4cb77483841e7af2
+132 Left.Arm_ArmTwist4 parent:105 3494e975239631c1
+133 Left.Arm_ArmTwist5 parent:105 39b711d25393aee3
+134 Left.Arm_ArmTwist6 parent:105 2822a910c0449177
+135 Left.Arm_ArmTwist7 parent:105 7cb5e259689f6fd2
+136 Left.Arm_ArmTwist8 parent:105 bc659d7b76c31153
+137 Left.Arm_ArmTwist9 parent:105 440b9eaf97f0958c
+138 Left.Arm_ArmTwist10 parent:105 688ea1de0e18f4b6
+139 Left.Arm_ArmTwist11 parent:105 2715f55035f01827
+140 Left.Arm_ArmTwist12 parent:105 c375a96dce3a9f96
+141 Left.Arm_ArmTwist13 parent:105 676a3166be2ae426
+142 Left.Arm_ArmTwist14 parent:105 c4b34bed020534b3
+143 Left.Arm_ArmTwist15 parent:105 d993019698001f76
+144 Right.Shoulder_Base parent:92 047179a0db70c5e9
+145 Right.Shoulder_Tip parent:144 7a07de488f7c9607
+146 Right.Arm_Arm parent:144 558c9c27b9970f58
+147 Right.Arm_Forearm parent:146 9f534a95a8b2fd5e
+148 Right.Arm_Hand parent:147 91ea019fd9cd9034
+149 Right.Arm_HandTip parent:148 d7d37cf0b2ca9188
+150 Right.Thumb_Seg1 parent:148 db0eb66759d247cf
+151 Right.Thumb_Seg2 parent:150 820cc9a82a868a4c
+152 Right.Thumb_Seg3 parent:151 b1a89bbc963cf310
+153 Right.Thumb_Tip parent:152 24de756d1f1abd7a
+154 Right.Index_Seg1 parent:148 da5fe3f8dc86cf40
+155 Right.Index_Seg2 parent:154 1a5cf9f7e04a35dc
+156 Right.Index_Seg3 parent:155 27ef16e50c8ef64d
+157 Right.Index_Tip parent:156 9f74e6c712955181
+158 Right.Middle_Seg1 parent:148 764d829513b2b35e
+159 Right.Middle_Seg2 parent:158 17481d1003cd54ad
+160 Right.Middle_Seg3 parent:159 df878b4221b17201
+161 Right.Middle_Tip parent:160 36ad1b3b699e96cb
+162 Right.Ring_Seg1 parent:148 ad3fee32bcc132bc
+163 Right.Ring_Seg2 parent:162 793588ad8cfffece
+164 Right.Ring_Seg3 parent:163 65ce56359508fd47
+165 Right.Ring_Tip parent:164 595c44bc84466e7e
+166 Right.Pinky_Seg1 parent:148 41bb4c58e427f0f4
+167 Right.Pinky_Seg2 parent:166 7b6f4c6a3b659278
+168 Right.Pinky_Seg3 parent:167 b1f631eb325352bf
+169 Right.Pinky_Tip parent:168 1f70766ce7b88e5d
+170 Right.Arm_ArmTwist1 parent:146 22bf8e00420c105c
+171 Right.Arm_ArmTwist2 parent:146 fb00facc5f7034a3
+172 Right.Arm_ArmTwist3 parent:146 201a45ab92849a1f
+173 Right.Arm_ArmTwist4 parent:146 2f108e53da21e1c8
+174 Right.Arm_ArmTwist5 parent:146 071f94d3547f1ac2
+175 Right.Arm_ArmTwist6 parent:146 e23b19b154c06b06
+176 Right.Arm_ArmTwist7 parent:146 36dcfbbd9a697917
+177 Right.Arm_ArmTwist8 parent:146 f0af7e69f40dc87a
+178 Right.Arm_ArmTwist9 parent:146 e64235b3bc809ce1
+179 Right.Arm_ArmTwist10 parent:146 899a852ea12936bb
+180 Right.Arm_ArmTwist11 parent:146 c7f71b49d5086ab1
+181 Right.Arm_ArmTwist12 parent:146 6c854c0c0f1bbc31
+182 Right.Arm_ArmTwist13 parent:146 ccf5b916b2ed5529
+183 Right.Arm_ArmTwist14 parent:146 d226d0923daad7e0
+184 Right.Arm_ArmTwist15 parent:146 d6aaff039e0f5255
+185 Left.Leg_Thigh parent:89 5460fd334d1be39c
+186 Left.Leg_Shin parent:185 c633454bd740d2d7
+187 Left.Leg_Foot parent:186 f74cfdbee2c6d2e9
+188 Left.Leg_FootToes parent:187 e7eae87a17137f22
+189 Left.Leg_FootTip parent:188 5d990881936f9603
+190 Left.Leg_ShinTwist1 parent:186 cba51ae3ea3ce1f4
+191 Left.Leg_ShinTwist2 parent:186 7def59aef12aebff
+192 Left.Leg_ShinTwist3 parent:186 b23a644b0febce54
+193 Left.Leg_ShinTwist4 parent:186 9b29cf1d2ca09904
+194 Left.Leg_ShinTwist5 parent:186 667d5f8e844c57a8
+195 Left.Leg_ShinTwist6 parent:186 8f826abeeaaf495c
+196 Left.Leg_ShinTwist7 parent:186 142f4257f71ca086
+197 Left.Leg_ShinTwist8 parent:186 879451449ec5e875
+198 Left.Leg_ShinTwist9 parent:186 13c1bbc05081e7c8
+199 Left.Leg_ShinTwist10 parent:186 444d0878cce645b1
+200 Left.Leg_ShinTwist11 parent:186 6b54363b2c748d58
+201 Left.Leg_ShinTwist12 parent:186 ff7be030b700cc27
+202 Left.Leg_ShinTwist13 parent:186 d1c401b64660f3e4
+203 Left.Leg_ShinTwist14 parent:186 531529b752785b88
+204 Left.Leg_ShinTwist15 parent:186 587116263406ee62
+205 Right.Leg_Thigh parent:89 1387e62346eb9cb1
+206 Right.Leg_Shin parent:205 54f845a3f15b0da8
+207 Right.Leg_Foot parent:206 d1801a4339477b86
+208 Right.Leg_FootToes parent:207 49397bb361f429ef
+209 Right.Leg_FootTip parent:208 d195d44980693f6c
+210 Right.Leg_ShinTwist1 parent:206 8765fb99bfb9e6a1
+211 Right.Leg_ShinTwist2 parent:206 bac8f8b80af30df0
+212 Right.Leg_ShinTwist3 parent:206 cec0b1bd1709b767
+213 Right.Leg_ShinTwist4 parent:206 8baf1340f4819555
+214 Right.Leg_ShinTwist5 parent:206 c3833b547a35e32b
+215 Right.Leg_ShinTwist6 parent:206 1ad4ee7a08623ac1
+216 Right.Leg_ShinTwist7 parent:206 bed629e8bc3d6b61
+217 Right.Leg_ShinTwist8 parent:206 94e95033532b7544
+218 Right.Leg_ShinTwist9 parent:206 1c19aaa904c4bf73
+219 Right.Leg_ShinTwist10 parent:206 58ca1b098b432550
+220 Right.Leg_ShinTwist11 parent:206 7821196d63571888
+221 Right.Leg_ShinTwist12 parent:206 b8b9fac4a2f93955
+222 Right.Leg_ShinTwist13 parent:206 87099346cbc938f4
+223 Right.Leg_ShinTwist14 parent:206 383ab542ab2f465a
+224 Right.Leg_ShinTwist15 parent:206 2a16f16344ee3f92
+225 Controllers parent:1 3e688730229f4d6b
+226 Root_Main (Ctrl) parent:340 960aa38017b4b9a2
+228 Spine_Lower (Ctrl) parent:226 984ae2fa07b1d137
+229 Spine_Upper (Ctrl) parent:226 e29fd18b61920c3b
+230 Spine_Hips (Ctrl) parent:228 f9b4d28bdca8d1e2
+232 Spine_Vertebra1_Tweak (Ctrl) parent:342 c10367bbeced46d2
+234 Spine_Vertebra2_Tweak (Ctrl) parent:343 f44e8d14cec9b720
+236 Spine_Chest_Tweak (Ctrl) parent:344 449bc77e991d3e5b
+238 Neck_Seg1 (Ctrl) parent:236 fddd541f5b394575
+240 Head_FKMain (Ctrl) parent:238 19e9881721f5aad5
+242 Jaw_Main (Ctrl) parent:240 3aff58945d22fd49
+244 Left.Eyeball_Main (Ctrl) parent:240 c54bcdea31d18332
+246 Right.Eyeball_Main (Ctrl) parent:240 45de9ab60462e956
+248 Left.Shoulder_Base (Ctrl) parent:236 92d67b6a803ba703
+250 Left.Arm_Arm (Ctrl) parent:248 4df8099c6c5f9146
+252 Left.Arm_Forearm (Ctrl) parent:250 18c9a03dce00f122
+254 Left.Arm_Hand (Ctrl) parent:252 44fa32eaf4154f5c
+256 Left.Thumb_Seg1 (Ctrl) parent:254 77eeb426fb283ba0
+258 Left.Thumb_Seg2 (Ctrl) parent:256 015af9efcb9083ee
+260 Left.Thumb_Seg3 (Ctrl) parent:258 bc0008df7b71ae05
+262 Left.Index_Seg1 (Ctrl) parent:254 80c97229ddafb846
+264 Left.Index_Seg2 (Ctrl) parent:262 b14c197edaf11394
+266 Left.Index_Seg3 (Ctrl) parent:264 970d3f0c80c65c45
+268 Left.Middle_Seg1 (Ctrl) parent:254 639bc73bd538115e
+270 Left.Middle_Seg2 (Ctrl) parent:268 d33b8a25f42b38f0
+272 Left.Middle_Seg3 (Ctrl) parent:270 952614839f14b9d4
+274 Left.Ring_Seg1 (Ctrl) parent:254 7cfe56867d266216
+276 Left.Ring_Seg2 (Ctrl) parent:274 24a7eaa015173308
+278 Left.Ring_Seg3 (Ctrl) parent:276 b7a42aac6ade3f69
+280 Left.Pinky_Seg1 (Ctrl) parent:254 a266e8f133aa8d45
+282 Left.Pinky_Seg2 (Ctrl) parent:280 825af63f04c2f8b8
+284 Left.Pinky_Seg3 (Ctrl) parent:282 125de3ab6b8840ef
+286 Right.Shoulder_Base (Ctrl) parent:236 eeac78fdb87def8c
+288 Right.Arm_Arm (Ctrl) parent:286 26ae56d08ca16d3a
+290 Right.Arm_Forearm (Ctrl) parent:288 797672ee472598ae
+292 Right.Arm_Hand (Ctrl) parent:290 daa88b34744f674b
+294 Right.Thumb_Seg1 (Ctrl) parent:292 3915994edb228e8a
+296 Right.Thumb_Seg2 (Ctrl) parent:294 2f98e595ef69765b
+298 Right.Thumb_Seg3 (Ctrl) parent:296 b2998f7e529acca3
+300 Right.Index_Seg1 (Ctrl) parent:292 03f716c153b982d1
+302 Right.Index_Seg2 (Ctrl) parent:300 af4c2168dc7b0115
+304 Right.Index_Seg3 (Ctrl) parent:302 dd8102dac1b569f8
+306 Right.Middle_Seg1 (Ctrl) parent:292 4ec5479b78b3fa71
+308 Right.Middle_Seg2 (Ctrl) parent:306 58dc1d2ac8826448
+310 Right.Middle_Seg3 (Ctrl) parent:308 2c764a87ea6ed90c
+312 Right.Ring_Seg1 (Ctrl) parent:292 401a6285d6faf355
+314 Right.Ring_Seg2 (Ctrl) parent:312 d7024d88c90338d5
+316 Right.Ring_Seg3 (Ctrl) parent:314 0d5cb9771a6ba6dc
+318 Right.Pinky_Seg1 (Ctrl) parent:292 b907773509bb33d3
+320 Right.Pinky_Seg2 (Ctrl) parent:318 6d85e3b47c957294
+322 Right.Pinky_Seg3 (Ctrl) parent:320 a124ed9c793dd68c
+324 Left.Leg_Thigh (Ctrl) parent:230 f686f82fb6b869ff
+326 Left.Leg_Shin (Ctrl) parent:324 2fbddea77acaf106
+328 Left.Leg_Foot (Ctrl) parent:326 b26e32e5b7c6d622
+330 Left.Leg_FootToes (Ctrl) parent:328 83f52294382c7f90
+332 Right.Leg_Thigh (Ctrl) parent:230 1190395aced9e76e
+334 Right.Leg_Shin (Ctrl) parent:332 20de0032007bc1ef
+336 Right.Leg_Foot (Ctrl) parent:334 614452ba4e86f835
+338 Right.Leg_FootToes (Ctrl) parent:336 a8902f02e257b090
+340 Base_Main (Ctrl) parent:225 5333ec96e626da78
+341 Spine_Rig parent:225 201ce3c20dc85d5b
+342 Spine_Vertebra1Out parent:228 7728717093637771
+343 Spine_Vertebra2_Out parent:232 a3cb62ddb274dfdc
+344 Spine_Chest_Out parent:234 1a1e7def29fa8b47
+345 Spine_Vertebra1UpVector parent:228 f66db23e3d19ef75
+346 Spine_Vertebra2UpVector parent:341 415d182da7006a6c
+347 Spine_Vertebra2UpVector_LowerPin parent:228 74cd51df80377dba
+348 Spine_Vertebra2UpVector_UpperPin parent:229 8b73815c57030494
+350 Spine_Vertebra2_Deform parent:341 e2b81e420a59a945
+351 Spine_Vertebra2_Deform_LowerPin parent:228 2b3ddcad9c417f82
+352 Spine_Vertebra2_Deform_UpperPin parent:229 d3c5ba1244ccb4f8
+357 Left.Leg_RevHeel (Ctrl) parent:226 5af50007d726f9b9
+358 Left.Leg_RevFootTip (Ctrl) parent:357 eb431155f01df0ce
+359 Left.Leg_RevFootBankInnerPivot parent:358 6db5419d009c10ff
+360 Left.Leg_RevFootBankOuterPivot parent:359 31029973d8d2057b
+361 Left.Leg_RevFootBallDriven parent:360 4e1ad972bd3fdaf4
+362 Left.Leg_RevFootTwist (Ctrl) parent:361 09ac1d5a0c035a9a
+363 Left.Leg_RevFootBall (Ctrl) parent:358 5d9cc0a3aaded774
+364 Left.Leg_RevFootToes (Ctrl) parent:358 67ba4c3b64d7f5bd
+365 Left.Leg_IKFoot parent:362 88a5aebb5cfbee8c
+366 Left.Leg_KneeOrientation (Ctrl) parent:326 3201fb8f3086e6fe
+367 Left.Leg_UpVector (Ctrl) parent:226 200a6941a94f5346
+375 Left.Arm_Hand_IK (Ctrl) parent:226 943c439230c88902
+376 Left.Arm_PoleVector (Ctrl) parent:226 a6b1f5041b6d4053
+379 Right.Leg_RevHeel (Ctrl) parent:226 3d6621ad5efc490d
+380 Right.Leg_RevFootTip (Ctrl) parent:379 38411fe8a33b69c4
+381 Right.Leg_RevFootBankInnerPivot parent:380 cd74766a00ccd5ed
+382 Right.Leg_RevFootBankOuterPivot parent:381 313e69c010c64fc8
+383 Right.Leg_RevFootBallDriven parent:382 9109e4127d5c1060
+384 Right.Leg_RevFootTwist (Ctrl) parent:383 2ead126e7cfe6dab
+385 Right.Leg_RevFootBall (Ctrl) parent:380 a3bbf1c1d9e2deb8
+386 Right.Leg_RevFootToes (Ctrl) parent:380 7f5f6be45bad05d7
+387 Right.Leg_IKFoot parent:384 001f67aba94402c3
+388 Right.Leg_KneeOrientation (Ctrl) parent:334 5fa872793675f8d6
+389 Right.Leg_UpVector (Ctrl) parent:226 50c388af6646ebf6
+397 Right.Arm_Hand_IK (Ctrl) parent:226 deb6a6ae6bc0a394
+398 Right.Arm_PoleVector (Ctrl) parent:226 652f22a35a643fa5
+401 Left.Leg_Stretch (Ctrl) parent:324 9d7a68569f7ec00c
+408 Left.Arm_Stretch (Ctrl) parent:250 41af4be86d0c044e
+415 Right.Leg_Stretch (Ctrl) parent:332 a0b90bca01ed9e41
+422 Right.Arm_Stretch (Ctrl) parent:288 9429a253b70dc4d2
+429 Neck_Stretch (Ctrl) parent:238 06b65bf25ad0b251
+433 Head_Stretch (Ctrl) parent:240 1887577d2245087e
+437 Spine_HipsStretch (Ctrl) parent:230 dbc14e82cfd77a9f
+441 Spine_ChestStretch (Ctrl) parent:236 cf7640202dec873f
+445 Left.Shoulder_Stretch (Ctrl) parent:248 aa65dbcb4120e790
+449 Left.Arm_HandStretch (Ctrl) parent:254 5ed311551ce38c2d
+453 Left.Thumb_Stretch (Ctrl) parent:256 2d1440c0722b9a11
+462 Left.Index_Stretch (Ctrl) parent:262 a5fba49955a8af5f
+471 Left.Middle_Stretch (Ctrl) parent:268 43fdeb0ced2df7f0
+480 Left.Ring_Stretch (Ctrl) parent:274 5567b9a155a7bb37
+489 Left.Pinky_Stretch (Ctrl) parent:280 1e02c7248ef635a7
+498 Left.Eyeball_Stretch (Ctrl) parent:244 ed569fdd135872f9
+502 Right.Shoulder_Stretch (Ctrl) parent:286 1c6725a740510687
+506 Right.Arm_HandStretch (Ctrl) parent:292 702ed6f14f7bc872
+510 Right.Thumb_Stretch (Ctrl) parent:294 28615dc3d0e2619a
+519 Right.Index_Stretch (Ctrl) parent:300 663e9b7fdbf585c4
+528 Right.Middle_Stretch (Ctrl) parent:306 64024a2b326c1627
+537 Right.Ring_Stretch (Ctrl) parent:312 f4aadcfd97f0bbfc
+546 Right.Pinky_Stretch (Ctrl) parent:318 8a32109a3924cfce
+555 Right.Eyeball_Stretch (Ctrl) parent:246 91999d672d3018a0
+559 Jaw_Stretch (Ctrl) parent:242 548f9679ae4efa4a
+563 Root_Stretch (Ctrl) parent:225 7ca8281b9491123c
+569 Left.Leg_Panel (Ctrl) parent:324 5865201dd2cebde2
+626 Left.Arm_Panel (Ctrl) parent:250 ab41e991712d8776
+682 Left.Thumb_Panel (Ctrl) parent:254 ffac284920dde9ff
+683 Left.Index_Panel (Ctrl) parent:254 1993c2f645546da6
+684 Left.Middle_Panel (Ctrl) parent:254 e7837d2c25b8ea5d
+685 Left.Ring_Panel (Ctrl) parent:254 f257f544d44469af
+686 Left.Pinky_Panel (Ctrl) parent:254 2706089503d4164a
+687 Right.Leg_Panel (Ctrl) parent:332 bad4bb14ed9196f0
+744 Right.Arm_Panel (Ctrl) parent:288 a31dea33563999c1
+800 Right.Thumb_Panel (Ctrl) parent:292 2b0b31fbb386ad4b
+801 Right.Index_Panel (Ctrl) parent:292 8e98f14d951ce13a
+802 Right.Middle_Panel (Ctrl) parent:292 9372cb1b424b51b5
+803 Right.Ring_Panel (Ctrl) parent:292 8d4744e758b5243b
+804 Right.Pinky_Panel (Ctrl) parent:292 990862a2eb0d676a
+805 Spine_Panel (Ctrl) parent:229 caa13e494b1cdbd5
+810 Neck_Panel (Ctrl) parent:238 2bf1786df00634e2
+811 Head_Panel (Ctrl) parent:240 0eab6c77317c2a33
+812 Base_Panel (Ctrl) parent:340 9cfb76199d01a4ff
+813 EyesController_Panel (Ctrl) parent:240 1fd884764781992d
+814 Left.Shoulder_Panel (Ctrl) parent:248 b10844b0f8d1f304
+815 Right.Shoulder_Panel (Ctrl) parent:286 ae0dc821ba91232a
+852 EyesController_FKMain (Ctrl) parent:240 b1f6b741dd0dca87
+857 EyesController_TargetMain (Ctrl) parent:240 cd94249adec49ca0
+858 EyesController_TargetBank (Ctrl) parent:857 4a9fa441726f9cb2
+859 EyesController_AimUpVector (Ctrl) parent:240 e6c956e388945d52
+865 Head_TargetMain (Ctrl) parent:340 ec11cec8f386cbd2
+866 Head_TargetBank (Ctrl) parent:865 eaa5587c89a6d5e8
+867 Head_AimUpVector (Ctrl) parent:340 893690b4d926e240
+875 Left.Shoulder_Target (Ctrl) parent:236 b30342e4e39196d8
+876 Left.Shoulder_Extra (Ctrl) parent:875 d7b7901e1049a53a
+877 Left.Shoulder_UpVector (Ctrl) parent:236 d8bbe98ceab35b1f
+885 Right.Shoulder_Target (Ctrl) parent:236 9bc71ae534076540
+886 Right.Shoulder_Extra (Ctrl) parent:885 a7a65812735d1753
+887 Right.Shoulder_UpVector (Ctrl) parent:236 6e42748da8d38dcf
+guide root.C.main 3
+guide spine.C.root 4
+guide spine.C.vertebra1 5
+guide spine.C.vertebra2 6
+guide spine.C.chest 8
+guide spine.C.chestTip 9
+guide neck.C.seg1 10
+guide head.C.base 11
+guide head.C.tip 12
+guide jaw.C.main 13
+guide jaw.C.tip 14
+guide eyes.C.base 15
+guide eyes.C.tip 16
+guide eyeball.L.main 17
+guide eyeball.R.main 18
+guide shoulder.L.base 19
+guide shoulder.R.base 20
+guide arm.L.arm 21
+guide arm.R.arm 22
+guide arm.L.forearm 23
+guide arm.R.forearm 24
+guide arm.L.hand 25
+guide arm.R.hand 26
+guide arm.L.handTip 27
+guide arm.R.handTip 28
+guide thumb.L.seg1 29
+guide thumb.R.seg1 30
+guide thumb.L.seg2 31
+guide thumb.R.seg2 32
+guide thumb.L.seg3 33
+guide thumb.R.seg3 34
+guide thumb.L.tip 35
+guide thumb.R.tip 36
+guide index.L.seg1 37
+guide index.R.seg1 38
+guide index.L.seg2 39
+guide index.R.seg2 40
+guide index.L.seg3 41
+guide index.R.seg3 42
+guide index.L.tip 43
+guide index.R.tip 44
+guide middle.L.seg1 45
+guide middle.R.seg1 46
+guide middle.L.seg2 47
+guide middle.R.seg2 48
+guide middle.L.seg3 49
+guide middle.R.seg3 50
+guide middle.L.tip 51
+guide middle.R.tip 52
+guide ring.L.seg1 53
+guide ring.R.seg1 54
+guide ring.L.seg2 55
+guide ring.R.seg2 56
+guide ring.L.seg3 57
+guide ring.R.seg3 58
+guide ring.L.tip 59
+guide ring.R.tip 60
+guide pinky.L.seg1 61
+guide pinky.R.seg1 62
+guide pinky.L.seg2 63
+guide pinky.R.seg2 64
+guide pinky.L.seg3 65
+guide pinky.R.seg3 66
+guide pinky.L.tip 67
+guide pinky.R.tip 68
+guide leg.L.thigh 69
+guide leg.R.thigh 70
+guide leg.L.shin 71
+guide leg.R.shin 72
+guide leg.L.foot 73
+guide leg.R.foot 74
+guide leg.L.footToes 75
+guide leg.R.footToes 76
+guide leg.L.footTip 77
+guide leg.R.footTip 78
+guide leg.L.heel 79
+guide leg.R.heel 80
+guide leg.L.footTipPivot 81
+guide leg.R.footTipPivot 82
+guide leg.L.bankInner 83
+guide leg.R.bankInner 84
+guide leg.L.bankOuter 85
+guide leg.R.bankOuter 86
+joint root.C.main 88
+joint spine.C.root 89
+joint spine.C.vertebra1 90
+joint spine.C.vertebra2 91
+joint spine.C.chest 92
+joint spine.C.chestTip 93
+joint neck.C.seg1 94
+joint neck.C.tip 95
+joint head.C.base 96
+joint head.C.tip 97
+joint jaw.C.main 98
+joint jaw.C.tip 99
+joint eyes.C.base 100
+joint eyeball.L.main 101
+joint eyeball.R.main 102
+joint shoulder.L.base 103
+joint shoulder.L.tip 104
+joint arm.L.arm 105
+joint arm.L.forearm 106
+joint arm.L.hand 107
+joint arm.L.handTip 108
+joint thumb.L.seg1 109
+joint thumb.L.seg2 110
+joint thumb.L.seg3 111
+joint thumb.L.tip 112
+joint index.L.seg1 113
+joint index.L.seg2 114
+joint index.L.seg3 115
+joint index.L.tip 116
+joint middle.L.seg1 117
+joint middle.L.seg2 118
+joint middle.L.seg3 119
+joint middle.L.tip 120
+joint ring.L.seg1 121
+joint ring.L.seg2 122
+joint ring.L.seg3 123
+joint ring.L.tip 124
+joint pinky.L.seg1 125
+joint pinky.L.seg2 126
+joint pinky.L.seg3 127
+joint pinky.L.tip 128
+joint arm.L.armTwist1 129
+joint arm.L.armTwist2 130
+joint arm.L.armTwist3 131
+joint arm.L.armTwist4 132
+joint arm.L.armTwist5 133
+joint arm.L.armTwist6 134
+joint arm.L.armTwist7 135
+joint arm.L.armTwist8 136
+joint arm.L.armTwist9 137
+joint arm.L.armTwist10 138
+joint arm.L.armTwist11 139
+joint arm.L.armTwist12 140
+joint arm.L.armTwist13 141
+joint arm.L.armTwist14 142
+joint arm.L.armTwist15 143
+joint shoulder.R.base 144
+joint shoulder.R.tip 145
+joint arm.R.arm 146
+joint arm.R.forearm 147
+joint arm.R.hand 148
+joint arm.R.handTip 149
+joint thumb.R.seg1 150
+joint thumb.R.seg2 151
+joint thumb.R.seg3 152
+joint thumb.R.tip 153
+joint index.R.seg1 154
+joint index.R.seg2 155
+joint index.R.seg3 156
+joint index.R.tip 157
+joint middle.R.seg1 158
+joint middle.R.seg2 159
+joint middle.R.seg3 160
+joint middle.R.tip 161
+joint ring.R.seg1 162
+joint ring.R.seg2 163
+joint ring.R.seg3 164
+joint ring.R.tip 165
+joint pinky.R.seg1 166
+joint pinky.R.seg2 167
+joint pinky.R.seg3 168
+joint pinky.R.tip 169
+joint arm.R.armTwist1 170
+joint arm.R.armTwist2 171
+joint arm.R.armTwist3 172
+joint arm.R.armTwist4 173
+joint arm.R.armTwist5 174
+joint arm.R.armTwist6 175
+joint arm.R.armTwist7 176
+joint arm.R.armTwist8 177
+joint arm.R.armTwist9 178
+joint arm.R.armTwist10 179
+joint arm.R.armTwist11 180
+joint arm.R.armTwist12 181
+joint arm.R.armTwist13 182
+joint arm.R.armTwist14 183
+joint arm.R.armTwist15 184
+joint leg.L.thigh 185
+joint leg.L.shin 186
+joint leg.L.foot 187
+joint leg.L.footToes 188
+joint leg.L.footTip 189
+joint leg.L.shinTwist1 190
+joint leg.L.shinTwist2 191
+joint leg.L.shinTwist3 192
+joint leg.L.shinTwist4 193
+joint leg.L.shinTwist5 194
+joint leg.L.shinTwist6 195
+joint leg.L.shinTwist7 196
+joint leg.L.shinTwist8 197
+joint leg.L.shinTwist9 198
+joint leg.L.shinTwist10 199
+joint leg.L.shinTwist11 200
+joint leg.L.shinTwist12 201
+joint leg.L.shinTwist13 202
+joint leg.L.shinTwist14 203
+joint leg.L.shinTwist15 204
+joint leg.R.thigh 205
+joint leg.R.shin 206
+joint leg.R.foot 207
+joint leg.R.footToes 208
+joint leg.R.footTip 209
+joint leg.R.shinTwist1 210
+joint leg.R.shinTwist2 211
+joint leg.R.shinTwist3 212
+joint leg.R.shinTwist4 213
+joint leg.R.shinTwist5 214
+joint leg.R.shinTwist6 215
+joint leg.R.shinTwist7 216
+joint leg.R.shinTwist8 217
+joint leg.R.shinTwist9 218
+joint leg.R.shinTwist10 219
+joint leg.R.shinTwist11 220
+joint leg.R.shinTwist12 221
+joint leg.R.shinTwist13 222
+joint leg.R.shinTwist14 223
+joint leg.R.shinTwist15 224
+controller root.C.main 226
+controller spine.C.lower 228
+controller spine.C.upper 229
+controller spine.C.root 230
+controller spine.C.vertebra1 232
+controller spine.C.vertebra2 234
+controller spine.C.chest 236
+controller neck.C.seg1 238
+controller head.C.base 240
+controller jaw.C.main 242
+controller eyeball.L.main 244
+controller eyeball.R.main 246
+controller shoulder.L.base 248
+controller arm.L.arm 250
+controller arm.L.forearm 252
+controller arm.L.hand 254
+controller thumb.L.seg1 256
+controller thumb.L.seg2 258
+controller thumb.L.seg3 260
+controller index.L.seg1 262
+controller index.L.seg2 264
+controller index.L.seg3 266
+controller middle.L.seg1 268
+controller middle.L.seg2 270
+controller middle.L.seg3 272
+controller ring.L.seg1 274
+controller ring.L.seg2 276
+controller ring.L.seg3 278
+controller pinky.L.seg1 280
+controller pinky.L.seg2 282
+controller pinky.L.seg3 284
+controller shoulder.R.base 286
+controller arm.R.arm 288
+controller arm.R.forearm 290
+controller arm.R.hand 292
+controller thumb.R.seg1 294
+controller thumb.R.seg2 296
+controller thumb.R.seg3 298
+controller index.R.seg1 300
+controller index.R.seg2 302
+controller index.R.seg3 304
+controller middle.R.seg1 306
+controller middle.R.seg2 308
+controller middle.R.seg3 310
+controller ring.R.seg1 312
+controller ring.R.seg2 314
+controller ring.R.seg3 316
+controller pinky.R.seg1 318
+controller pinky.R.seg2 320
+controller pinky.R.seg3 322
+controller leg.L.thigh 324
+controller leg.L.shin 326
+controller leg.L.foot 328
+controller leg.L.footToes 330
+controller leg.R.thigh 332
+controller leg.R.shin 334
+controller leg.R.foot 336
+controller leg.R.footToes 338
+controller base.C.main 340
+controller leg.L.ikHeel 357
+controller leg.L.ikTip 358
+controller leg.L.bankInner 359
+controller leg.L.bankOuter 360
+controller leg.L.ballDriven 361
+controller leg.L.footTwist 362
+controller leg.L.ikBall 363
+controller leg.L.ikToes 364
+controller leg.L.ikGoal 365
+controller leg.L.kneeOrient 366
+controller leg.L.pole 367
+controller arm.L.ikHand 375
+controller arm.L.pole 376
+controller leg.R.ikHeel 379
+controller leg.R.ikTip 380
+controller leg.R.bankInner 381
+controller leg.R.bankOuter 382
+controller leg.R.ballDriven 383
+controller leg.R.footTwist 384
+controller leg.R.ikBall 385
+controller leg.R.ikToes 386
+controller leg.R.ikGoal 387
+controller leg.R.kneeOrient 388
+controller leg.R.pole 389
+controller arm.R.ikHand 397
+controller arm.R.pole 398
+controller leg.L.stretch 401
+controller arm.L.stretch 408
+controller leg.R.stretch 415
+controller arm.R.stretch 422
+controller neck.C.stretch 429
+controller head.C.stretch 433
+controller spine.C.hipsStretch 437
+controller spine.C.chestStretch 441
+controller shoulder.L.stretch 445
+controller arm.L.handStretch 449
+controller thumb.L.stretch 453
+controller index.L.stretch 462
+controller middle.L.stretch 471
+controller ring.L.stretch 480
+controller pinky.L.stretch 489
+controller eyeball.L.stretch 498
+controller shoulder.R.stretch 502
+controller arm.R.handStretch 506
+controller thumb.R.stretch 510
+controller index.R.stretch 519
+controller middle.R.stretch 528
+controller ring.R.stretch 537
+controller pinky.R.stretch 546
+controller eyeball.R.stretch 555
+controller jaw.C.stretch 559
+controller root.C.stretch 563
+controller leg.L.panel 569
+controller arm.L.panel 626
+controller thumb.L.panel 682
+controller index.L.panel 683
+controller middle.L.panel 684
+controller ring.L.panel 685
+controller pinky.L.panel 686
+controller leg.R.panel 687
+controller arm.R.panel 744
+controller thumb.R.panel 800
+controller index.R.panel 801
+controller middle.R.panel 802
+controller ring.R.panel 803
+controller pinky.R.panel 804
+controller spine.C.panel 805
+controller neck.C.panel 810
+controller head.C.panel 811
+controller base.C.panel 812
+controller eyes.C.panel 813
+controller shoulder.L.panel 814
+controller shoulder.R.panel 815
+controller eyes.C.main 852
+controller eyes.C.target 857
+controller eyes.C.targetBank 858
+controller eyes.C.aimUp 859
+controller head.C.target 865
+controller head.C.targetBank 866
+controller head.C.aimUp 867
+controller shoulder.L.target 875
+controller shoulder.L.targetBank 876
+controller shoulder.L.aimUp 877
+controller shoulder.R.target 885
+controller shoulder.R.targetBank 886
+controller shoulder.R.aimUp 887
+spineRig spine.C.rig 341
+spineRig spine.C.vertebra1Out 342
+spineRig spine.C.vertebra2Out 343
+spineRig spine.C.chestOut 344
+spineRig spine.C.vertebra1UpVector 345
+spineRig spine.C.vertebra2UpVector 346
+spineRig spine.C.vertebra2UpVectorLow 347
+spineRig spine.C.vertebra2UpVectorUp 348
+spineRig spine.C.vertebra2Deform 350
+spineRig spine.C.vertebra2DeformLow 351
+spineRig spine.C.vertebra2DeformUp 352
+options BipedOptions { spine: 2, neck: 1, upper_arm_twist: 15, forearm_twist: 0, thigh_twist: 0, shin_twist: 15 }
+== case: spine:15 neck:4
+1 Biped parent:- 00253255ad3f50b2
+2 Guides parent:1 1bde9a2a6b435aca
+3 Root_Main (Guide) parent:2 cfaa0b323fe8a192
+4 Spine_Root (Guide) parent:2 51481e2bbb6039c9
+5 Spine_Vertebra1 (Guide) parent:4 3b0d5735b7e66512
+6 Spine_Vertebra2 (Guide) parent:5 f98e6aa44ff2a608
+7 Spine_Vertebra3 (Guide) parent:5 8074deac9a88c006
+8 Spine_Chest (Guide) parent:5 9c6eff0695da6177
+9 Spine_ChestTip (Guide) parent:8 e57155eb8115e160
+10 Neck_Seg1 (Guide) parent:2 82ee23d85f076acc
+11 Head_Base (Guide) parent:2 f1cfe823f847daf3
+12 Head_Tip (Guide) parent:11 45183f5f8513ef04
+13 Jaw_Main (Guide) parent:2 81e0ed6d70ba090e
+14 Jaw_Tip (Guide) parent:13 9ffeb43308ee7fb6
+15 EyesController_Base (Guide) parent:2 6bb75f4d375a1dd4
+16 EyesController_Tip (Guide) parent:15 0bffdbbdbf429f39
+17 Left.Eyeball_Main (Guide) parent:15 480e9aff628f93d7
+18 Right.Eyeball_Main (Guide) parent:15 1034846d1d3630e0
+19 Left.Shoulder_Base (Guide) parent:2 3155242e667e01b6
+20 Right.Shoulder_Base (Guide) parent:2 351087ad4a890792
+21 Left.Arm_Arm (Guide) parent:2 d3e69f8e75b1ea03
+22 Right.Arm_Arm (Guide) parent:2 29f1349e9ac7409a
+23 Left.Arm_Forearm (Guide) parent:21 5b82b3ae4c7f362f
+24 Right.Arm_Forearm (Guide) parent:22 c45e2ef85976704d
+25 Left.Arm_Hand (Guide) parent:21 113dc8f43dd0acb8
+26 Right.Arm_Hand (Guide) parent:22 46bb4eaf9dadc2d4
+27 Left.Arm_HandTip (Guide) parent:25 2e05ab7e8eae9af0
+28 Right.Arm_HandTip (Guide) parent:26 75610907210e807e
+29 Left.Thumb_Seg1 (Guide) parent:25 9e4b08c901c547d0
+30 Right.Thumb_Seg1 (Guide) parent:26 00077cd81b307a69
+31 Left.Thumb_Seg2 (Guide) parent:29 de74df5620bf5b4a
+32 Right.Thumb_Seg2 (Guide) parent:30 bffe37acfd2a0101
+33 Left.Thumb_Seg3 (Guide) parent:29 f334d37039fa28a8
+34 Right.Thumb_Seg3 (Guide) parent:30 d489d77c9da0f5d7
+35 Left.Thumb_Tip (Guide) parent:29 debcb8fff9c5c126
+36 Right.Thumb_Tip (Guide) parent:30 43d07c60db3004db
+37 Left.Index_Seg1 (Guide) parent:25 eea9722ba1abf3f9
+38 Right.Index_Seg1 (Guide) parent:26 e84b00765a391fb3
+39 Left.Index_Seg2 (Guide) parent:37 0b6b7ecdf0310cce
+40 Right.Index_Seg2 (Guide) parent:38 b346db7abb2b73d5
+41 Left.Index_Seg3 (Guide) parent:37 3e1f6c70130ac4e6
+42 Right.Index_Seg3 (Guide) parent:38 afa37fcf1828c4ce
+43 Left.Index_Tip (Guide) parent:37 60fb9625750dfe6a
+44 Right.Index_Tip (Guide) parent:38 f58ffb3f5f53c6b4
+45 Left.Middle_Seg1 (Guide) parent:25 51cfd5f6e3bb2b0a
+46 Right.Middle_Seg1 (Guide) parent:26 e4de85eafa02866e
+47 Left.Middle_Seg2 (Guide) parent:45 6d6b76ad97678e47
+48 Right.Middle_Seg2 (Guide) parent:46 eed3931490984bc5
+49 Left.Middle_Seg3 (Guide) parent:45 928cbbd417dfaf17
+50 Right.Middle_Seg3 (Guide) parent:46 344931de7fb20430
+51 Left.Middle_Tip (Guide) parent:45 b356c8d370b93e36
+52 Right.Middle_Tip (Guide) parent:46 07e3e942369970f4
+53 Left.Ring_Seg1 (Guide) parent:25 fed6dd49bcb1c200
+54 Right.Ring_Seg1 (Guide) parent:26 6f1bb823b60ca3de
+55 Left.Ring_Seg2 (Guide) parent:53 671ac4d18ab78711
+56 Right.Ring_Seg2 (Guide) parent:54 55d00991666cb917
+57 Left.Ring_Seg3 (Guide) parent:53 43ed1ebb182d1db7
+58 Right.Ring_Seg3 (Guide) parent:54 23373720b844c94b
+59 Left.Ring_Tip (Guide) parent:53 90cce51eef2e23cf
+60 Right.Ring_Tip (Guide) parent:54 c34ee8674e5d6d5a
+61 Left.Pinky_Seg1 (Guide) parent:25 7f9ff8b841b2e974
+62 Right.Pinky_Seg1 (Guide) parent:26 1b3163a45843e858
+63 Left.Pinky_Seg2 (Guide) parent:61 e2d497fc9f070302
+64 Right.Pinky_Seg2 (Guide) parent:62 4311cc24b66c3a88
+65 Left.Pinky_Seg3 (Guide) parent:61 f34cdcb1be5b9069
+66 Right.Pinky_Seg3 (Guide) parent:62 0458402041e93619
+67 Left.Pinky_Tip (Guide) parent:61 f980ff802ba129cd
+68 Right.Pinky_Tip (Guide) parent:62 42213b5671e427e3
+69 Left.Leg_Thigh (Guide) parent:2 07488567ccc49ffb
+70 Right.Leg_Thigh (Guide) parent:2 92529e14e7fc921b
+71 Left.Leg_Shin (Guide) parent:69 5a7f19e4c63bf3d0
+72 Right.Leg_Shin (Guide) parent:70 08cd9489d2ce478e
+73 Left.Leg_Foot (Guide) parent:69 20f859b24eecdddf
+74 Right.Leg_Foot (Guide) parent:70 b1b6261ad8543505
+75 Left.Leg_FootToes (Guide) parent:73 c982c99ca5ac6b80
+76 Right.Leg_FootToes (Guide) parent:74 5cf40cca306ebe8f
+77 Left.Leg_FootTip (Guide) parent:73 5b60abca822b16a8
+78 Right.Leg_FootTip (Guide) parent:74 961c54059dcc05d3
+79 Left.Leg_Heel (Guide) parent:73 bdf30f07feb0cb89
+80 Right.Leg_Heel (Guide) parent:74 c820413f8176d5cf
+81 Left.Leg_FootTipPivot (Guide) parent:73 ee32d6ab036e090b
+82 Right.Leg_FootTipPivot (Guide) parent:74 6807919295c5b6d6
+83 Left.Leg_BankInnerPivot (Guide) parent:73 5e2e9c86c7ef43f1
+84 Right.Leg_BankInnerPivot (Guide) parent:74 1e3a44fb76bddc8f
+85 Left.Leg_BankOuterPivot (Guide) parent:73 1e064e244fb4e97e
+86 Right.Leg_BankOuterPivot (Guide) parent:74 eac617becec343b8
+87 Spine_Vertebra4 (Guide) parent:5 ba418dd3159dcb8d
+88 Spine_Vertebra5 (Guide) parent:5 7d808f2ea73888df
+89 Spine_Vertebra6 (Guide) parent:5 3a5c94e2915beee2
+90 Spine_Vertebra7 (Guide) parent:5 53b20481a49e459d
+91 Spine_Vertebra8 (Guide) parent:5 320552f37a48ec57
+92 Spine_Vertebra9 (Guide) parent:5 fdd6a18a621b13eb
+93 Spine_Vertebra10 (Guide) parent:5 a61496e673dfc693
+94 Spine_Vertebra11 (Guide) parent:5 1fcc611803c87807
+95 Spine_Vertebra12 (Guide) parent:5 811314a5c8203aaa
+96 Spine_Vertebra13 (Guide) parent:5 a3f611dd12fde858
+97 Spine_Vertebra14 (Guide) parent:5 fff1356a0a37f48a
+98 Spine_Vertebra15 (Guide) parent:5 9d35067470fc5533
+99 Skeleton parent:1 5241d1941daf93b2
+100 Root_Main parent:99 7bc68fbda6d2cafc
+101 Spine_Root parent:100 69069c35a03a0dfc
+102 Spine_Vertebra1 parent:101 cdb49a560a57d07d
+103 Spine_Vertebra2 parent:102 97c6492bb3aa400f
+104 Spine_Vertebra3 parent:103 0e61efd76ddf5026
+105 Spine_Vertebra4 parent:104 42100137a5128615
+106 Spine_Vertebra5 parent:105 0efcb6075618cc14
+107 Spine_Vertebra6 parent:106 86553e6a4855b383
+108 Spine_Vertebra7 parent:107 0c1d48fa2b34d15a
+109 Spine_Vertebra8 parent:108 7dade2346e4b8d99
+110 Spine_Vertebra9 parent:109 27fb08b3cfea925b
+111 Spine_Vertebra10 parent:110 b5441ab050a07dc8
+112 Spine_Vertebra11 parent:111 5844020e593713bb
+113 Spine_Vertebra12 parent:112 0a83c3252b0007fa
+114 Spine_Vertebra13 parent:113 996b0ad6f86e0f15
+115 Spine_Vertebra14 parent:114 bde9b1484395c224
+116 Spine_Vertebra15 parent:115 5a63ba9958e53e0f
+117 Spine_Chest parent:116 33142b5b260c772d
+118 Spine_ChestTip parent:117 a3daefefb134b9d3
+119 Neck_Seg1 parent:117 5ecef82a09a5586b
+120 Neck_Seg2 parent:119 dd740ac00a60aed6
+121 Neck_Seg3 parent:120 f06fcec6b3e0e710
+122 Neck_Seg4 parent:121 ae7d8d956374557b
+123 Neck_Tip parent:122 eb83ae9d0a1b83b5
+124 Head_Base parent:122 d2def139c7b3a8d1
+125 Head_Tip parent:124 1f9ce1bad1135543
+126 Jaw_Main parent:124 ac0694cf7ca604cb
+127 Jaw_Tip parent:126 f0b2421eabae6c80
+128 EyesController_Base parent:124 c5ef47430fcf3341
+129 Left.Eyeball_Main parent:124 bb2d477cac9c37ed
+130 Right.Eyeball_Main parent:124 edcbfec6b6e73a61
+131 Left.Shoulder_Base parent:117 2b733248a73fee46
+132 Left.Shoulder_Tip parent:131 39d7537bf0fefc36
+133 Left.Arm_Arm parent:131 cc56afad80b15783
+134 Left.Arm_Forearm parent:133 0e3bcfa9b68d11b3
+135 Left.Arm_Hand parent:134 5dcd0c2f3f843b13
+136 Left.Arm_HandTip parent:135 4802a6f43bc74213
+137 Left.Thumb_Seg1 parent:135 9ba8988835814eda
+138 Left.Thumb_Seg2 parent:137 bf5b9313c8b5b087
+139 Left.Thumb_Seg3 parent:138 582c310aa7601a01
+140 Left.Thumb_Tip parent:139 e44541a9f6adf640
+141 Left.Index_Seg1 parent:135 3dffb24f306a038a
+142 Left.Index_Seg2 parent:141 3b9f44fef79306ab
+143 Left.Index_Seg3 parent:142 b4d271e14d94e1a0
+144 Left.Index_Tip parent:143 2cf431ba1b577650
+145 Left.Middle_Seg1 parent:135 894a20de1c82e1de
+146 Left.Middle_Seg2 parent:145 069033956c8b05b6
+147 Left.Middle_Seg3 parent:146 b638407430b34345
+148 Left.Middle_Tip parent:147 54a4066d172dbb64
+149 Left.Ring_Seg1 parent:135 766ba453e210a4f7
+150 Left.Ring_Seg2 parent:149 5ba6e1c9f5d523e4
+151 Left.Ring_Seg3 parent:150 4550c4b34277f9b4
+152 Left.Ring_Tip parent:151 704582f51b8ba7bf
+153 Left.Pinky_Seg1 parent:135 e2d5159515958384
+154 Left.Pinky_Seg2 parent:153 53de6d7d0e1574f5
+155 Left.Pinky_Seg3 parent:154 94f883e05162ca4e
+156 Left.Pinky_Tip parent:155 fcdb1d111320242e
+157 Left.Arm_ArmTwist1 parent:133 feb4d7b6d939dc9f
+158 Left.Arm_ArmTwist2 parent:133 bb32efcbbf2cad1d
+159 Left.Arm_ForearmTwist1 parent:134 851004258fedc5d6
+160 Left.Arm_ForearmTwist2 parent:134 219867675f6f1243
+161 Right.Shoulder_Base parent:117 a8d49ca70cc24384
+162 Right.Shoulder_Tip parent:161 b179c88792d8aac9
+163 Right.Arm_Arm parent:161 5596a0a58f26223e
+164 Right.Arm_Forearm parent:163 ed6509166fe944d2
+165 Right.Arm_Hand parent:164 b0c8784fc9d32c3e
+166 Right.Arm_HandTip parent:165 bddee6845d5fd994
+167 Right.Thumb_Seg1 parent:165 4b21211c1068ef22
+168 Right.Thumb_Seg2 parent:167 a2290545b1a7cf9e
+169 Right.Thumb_Seg3 parent:168 2b5c2c6328e72792
+170 Right.Thumb_Tip parent:169 af5b9200a53c704b
+171 Right.Index_Seg1 parent:165 da475cf85fb6130c
+172 Right.Index_Seg2 parent:171 6fbe65fe75341ba2
+173 Right.Index_Seg3 parent:172 cc4589392fa9806b
+174 Right.Index_Tip parent:173 9f967bc8a2cd4d31
+175 Right.Middle_Seg1 parent:165 348e6706caf30764
+176 Right.Middle_Seg2 parent:175 986c1e1e9aabb761
+177 Right.Middle_Seg3 parent:176 28b6e8b260ce1182
+178 Right.Middle_Tip parent:177 5dbd8711c7e1a8f9
+179 Right.Ring_Seg1 parent:165 22b5757df4dbeb09
+180 Right.Ring_Seg2 parent:179 4d349c2ebf5d5b5b
+181 Right.Ring_Seg3 parent:180 d123858fdc67901b
+182 Right.Ring_Tip parent:181 cf4131735018fe74
+183 Right.Pinky_Seg1 parent:165 e928e742226033bc
+184 Right.Pinky_Seg2 parent:183 87258787073e4c72
+185 Right.Pinky_Seg3 parent:184 8e46897b68e98c35
+186 Right.Pinky_Tip parent:185 1495b44401f70f81
+187 Right.Arm_ArmTwist1 parent:163 c6f242328941f4da
+188 Right.Arm_ArmTwist2 parent:163 3cd3c2ea6c603dbe
+189 Right.Arm_ForearmTwist1 parent:164 92aa25da223816b7
+190 Right.Arm_ForearmTwist2 parent:164 9c402bd374ab55a8
+191 Left.Leg_Thigh parent:101 0e5f90aea9c2edfe
+192 Left.Leg_Shin parent:191 91f0b6a80e0f64e9
+193 Left.Leg_Foot parent:192 1e7fac1465efff4f
+194 Left.Leg_FootToes parent:193 f3812d235d2f7068
+195 Left.Leg_FootTip parent:194 52979fb32c7ca7e7
+196 Left.Leg_ThighTwist1 parent:191 ed7cb946d54af1ef
+197 Left.Leg_ThighTwist2 parent:191 365ce26070db4d53
+198 Left.Leg_ShinTwist1 parent:192 a846149dce1d66e6
+199 Right.Leg_Thigh parent:101 db147243b534afe8
+200 Right.Leg_Shin parent:199 8b4f3ee2481926c2
+201 Right.Leg_Foot parent:200 d3e8a88d93d9d47e
+202 Right.Leg_FootToes parent:201 a9f5451e2b6b9c17
+203 Right.Leg_FootTip parent:202 16e94998abfd93dc
+204 Right.Leg_ThighTwist1 parent:199 95e988db234e9c50
+205 Right.Leg_ThighTwist2 parent:199 727edcf29204cc8a
+206 Right.Leg_ShinTwist1 parent:200 7f03ae30e5af39d1
+207 Controllers parent:1 3c54e02e9fe5ecf3
+208 Root_Main (Ctrl) parent:354 30a171efeb6e85af
+210 Spine_Lower (Ctrl) parent:208 46a1031f688e7d02
+211 Spine_Upper (Ctrl) parent:208 c58e61ed1fac097c
+212 Spine_Hips (Ctrl) parent:210 9e62dfe9034eab9d
+214 Spine_Vertebra1_Tweak (Ctrl) parent:356 2482db71b0e6397f
+216 Spine_Vertebra2_Tweak (Ctrl) parent:357 2878d4d84672c1f5
+218 Spine_Vertebra3_Tweak (Ctrl) parent:358 4b2017462179ac9b
+220 Spine_Vertebra4_Tweak (Ctrl) parent:359 9803f0f5a596085a
+222 Spine_Vertebra5_Tweak (Ctrl) parent:360 6f46c466bba1b249
+224 Spine_Vertebra6_Tweak (Ctrl) parent:361 e2cdcfdcf4b59f17
+226 Spine_Vertebra7_Tweak (Ctrl) parent:362 fde24bfecc1387a1
+228 Spine_Vertebra8_Tweak (Ctrl) parent:363 e2983b8945f0a7d7
+230 Spine_Vertebra9_Tweak (Ctrl) parent:364 5afcb0280368a7d0
+232 Spine_Vertebra10_Tweak (Ctrl) parent:365 1f626c18f8c2cf2f
+234 Spine_Vertebra11_Tweak (Ctrl) parent:366 e313a1ab2603c1ed
+236 Spine_Vertebra12_Tweak (Ctrl) parent:367 53833728a71b0073
+238 Spine_Vertebra13_Tweak (Ctrl) parent:368 9a4df180b656f141
+240 Spine_Vertebra14_Tweak (Ctrl) parent:369 04ed3a3ac226ba6a
+242 Spine_Vertebra15_Tweak (Ctrl) parent:370 093395515671abab
+244 Spine_Chest_Tweak (Ctrl) parent:371 cf7a4ed77a9fd5d8
+246 Neck_Seg1 (Ctrl) parent:244 70e91626b01e8bb3
+248 Neck_Seg2 (Ctrl) parent:246 ff892128942bfcb6
+250 Neck_Seg3 (Ctrl) parent:248 8a104c30ff72df72
+252 Neck_Seg4 (Ctrl) parent:250 680e404c20f7c4e2
+254 Head_FKMain (Ctrl) parent:252 512fc95dee79f06a
+256 Jaw_Main (Ctrl) parent:254 4daddfdb190fb0b9
+258 Left.Eyeball_Main (Ctrl) parent:254 e4472eb409eada80
+260 Right.Eyeball_Main (Ctrl) parent:254 fe3fdd38af1c7ded
+262 Left.Shoulder_Base (Ctrl) parent:244 e0488e1bfaa7078a
+264 Left.Arm_Arm (Ctrl) parent:262 ef80881c190efd49
+266 Left.Arm_Forearm (Ctrl) parent:264 07edc7c1ba369416
+268 Left.Arm_Hand (Ctrl) parent:266 e3b0ea2025eff8fe
+270 Left.Thumb_Seg1 (Ctrl) parent:268 5ec822cdb5d84aa3
+272 Left.Thumb_Seg2 (Ctrl) parent:270 1a8fa6131e30d4ce
+274 Left.Thumb_Seg3 (Ctrl) parent:272 206559c82fb09b0a
+276 Left.Index_Seg1 (Ctrl) parent:268 092d61fbd32d95be
+278 Left.Index_Seg2 (Ctrl) parent:276 709b9e11ee7b64da
+280 Left.Index_Seg3 (Ctrl) parent:278 ed638d43ff34b256
+282 Left.Middle_Seg1 (Ctrl) parent:268 32b02335fb9d0b8f
+284 Left.Middle_Seg2 (Ctrl) parent:282 0e8de98519d9590f
+286 Left.Middle_Seg3 (Ctrl) parent:284 3efd4c9eadf18eb0
+288 Left.Ring_Seg1 (Ctrl) parent:268 f5530c7d030e9dee
+290 Left.Ring_Seg2 (Ctrl) parent:288 b4f3900a5fc527e7
+292 Left.Ring_Seg3 (Ctrl) parent:290 7f6dc85d4478139d
+294 Left.Pinky_Seg1 (Ctrl) parent:268 57f8d0d456a3f145
+296 Left.Pinky_Seg2 (Ctrl) parent:294 062bbeec08c2317a
+298 Left.Pinky_Seg3 (Ctrl) parent:296 051176a127c0782d
+300 Right.Shoulder_Base (Ctrl) parent:244 9f901d3eb1fc0ba2
+302 Right.Arm_Arm (Ctrl) parent:300 ce627a01ee97f588
+304 Right.Arm_Forearm (Ctrl) parent:302 49ef5aa766a7be71
+306 Right.Arm_Hand (Ctrl) parent:304 5ddea5724fd752b3
+308 Right.Thumb_Seg1 (Ctrl) parent:306 59f837a6dec4a686
+310 Right.Thumb_Seg2 (Ctrl) parent:308 ab19283222da5c80
+312 Right.Thumb_Seg3 (Ctrl) parent:310 c4ebd45f20c542eb
+314 Right.Index_Seg1 (Ctrl) parent:306 a310a55e338d2432
+316 Right.Index_Seg2 (Ctrl) parent:314 5a7b728c1faf45bd
+318 Right.Index_Seg3 (Ctrl) parent:316 a3079bc2e1052624
+320 Right.Middle_Seg1 (Ctrl) parent:306 207daf7aafb27603
+322 Right.Middle_Seg2 (Ctrl) parent:320 722300ee88510af0
+324 Right.Middle_Seg3 (Ctrl) parent:322 2c809f19486b3419
+326 Right.Ring_Seg1 (Ctrl) parent:306 b523af4eed3e2ffa
+328 Right.Ring_Seg2 (Ctrl) parent:326 cb089638f969bed3
+330 Right.Ring_Seg3 (Ctrl) parent:328 0b9eb95a398ed019
+332 Right.Pinky_Seg1 (Ctrl) parent:306 bc7f1145f1144061
+334 Right.Pinky_Seg2 (Ctrl) parent:332 e17818b390a254a5
+336 Right.Pinky_Seg3 (Ctrl) parent:334 862147b0d3b839e8
+338 Left.Leg_Thigh (Ctrl) parent:212 0b16b558b6e9b68a
+340 Left.Leg_Shin (Ctrl) parent:338 fb6f2112ad1a0cbb
+342 Left.Leg_Foot (Ctrl) parent:340 ea380fa1d6ef5796
+344 Left.Leg_FootToes (Ctrl) parent:342 6c222bea1bec1227
+346 Right.Leg_Thigh (Ctrl) parent:212 097de9e0a0d065bd
+348 Right.Leg_Shin (Ctrl) parent:346 d91659bb6666ccff
+350 Right.Leg_Foot (Ctrl) parent:348 d53d53d50a0f8924
+352 Right.Leg_FootToes (Ctrl) parent:350 4625003a8ab70638
+354 Base_Main (Ctrl) parent:207 78b854a512f33587
+355 Spine_Rig parent:207 6e3daae4bf10a42c
+356 Spine_Vertebra1Out parent:210 a8bf8a8f80dc2333
+357 Spine_Vertebra2_Out parent:214 cc6ca9b2e53f85ca
+358 Spine_Vertebra3_Out parent:216 d0b681bdbc83edbc
+359 Spine_Vertebra4_Out parent:218 f22382bb776dde3e
+360 Spine_Vertebra5_Out parent:220 6bedf38b5418850a
+361 Spine_Vertebra6_Out parent:222 5559161483c137f8
+362 Spine_Vertebra7_Out parent:224 73a22ea92d41b396
+363 Spine_Vertebra8_Out parent:226 3e6d489735ca102c
+364 Spine_Vertebra9_Out parent:228 6df9e7f411136f92
+365 Spine_Vertebra10_Out parent:230 774c440006e4dafc
+366 Spine_Vertebra11_Out parent:232 8e746ccc463d952c
+367 Spine_Vertebra12_Out parent:234 e2d510b41c5e97ac
+368 Spine_Vertebra13_Out parent:236 745d83be14d68788
+369 Spine_Vertebra14_Out parent:238 ebbca20424f0ee5c
+370 Spine_Vertebra15_Out parent:240 803daf25551ff0e2
+371 Spine_Chest_Out parent:242 f3924e3e04b62343
+372 Spine_Vertebra1UpVector parent:210 3788cc048aee2e48
+373 Spine_Vertebra2UpVector parent:355 ec88fc2d282323f3
+374 Spine_Vertebra2UpVector_LowerPin parent:210 e8cca51a62f9e38a
+375 Spine_Vertebra2UpVector_UpperPin parent:211 13b19541b1b4e43e
+377 Spine_Vertebra3UpVector parent:355 1559d109f90e5ecc
+378 Spine_Vertebra3UpVector_LowerPin parent:210 01fd2cf020443af5
+379 Spine_Vertebra3UpVector_UpperPin parent:211 9e45f0a8c1a4ded8
+381 Spine_Vertebra4UpVector parent:355 e8a088d5087c0a1c
+382 Spine_Vertebra4UpVector_LowerPin parent:210 d1448c805593c131
+383 Spine_Vertebra4UpVector_UpperPin parent:211 e0d19ea15f92098e
+385 Spine_Vertebra5UpVector parent:355 d52c31cda1c9c060
+386 Spine_Vertebra5UpVector_LowerPin parent:210 ef686eae59623edc
+387 Spine_Vertebra5UpVector_UpperPin parent:211 dfa7a9a5d715be6b
+389 Spine_Vertebra6UpVector parent:355 21dc420e58c6a745
+390 Spine_Vertebra6UpVector_LowerPin parent:210 08c4b78afd8b79dd
+391 Spine_Vertebra6UpVector_UpperPin parent:211 5921b59ea49d28ec
+393 Spine_Vertebra7UpVector parent:355 c560d20383cb4641
+394 Spine_Vertebra7UpVector_LowerPin parent:210 10b2c56876e4616a
+395 Spine_Vertebra7UpVector_UpperPin parent:211 d18be0a0090354eb
+397 Spine_Vertebra8UpVector parent:355 8fa78d961be7c397
+398 Spine_Vertebra8UpVector_LowerPin parent:210 2314045453bbd60d
+399 Spine_Vertebra8UpVector_UpperPin parent:211 b63f2e31e42ba99f
+401 Spine_Vertebra9UpVector parent:355 80dd0835a47674f7
+402 Spine_Vertebra9UpVector_LowerPin parent:210 dd3b79c5d3dc8c06
+403 Spine_Vertebra9UpVector_UpperPin parent:211 9438c4d61b8687c0
+405 Spine_Vertebra10UpVector parent:355 97e9ad7c78045405
+406 Spine_Vertebra10UpVector_LowerPin parent:210 e4bb5405ea562299
+407 Spine_Vertebra10UpVector_UpperPin parent:211 774a760eba9a0d0a
+409 Spine_Vertebra11UpVector parent:355 b807131a58780a42
+410 Spine_Vertebra11UpVector_LowerPin parent:210 2667fd8d378f65df
+411 Spine_Vertebra11UpVector_UpperPin parent:211 931c32dd5c1101b2
+413 Spine_Vertebra12UpVector parent:355 222f2f0eaeffa076
+414 Spine_Vertebra12UpVector_LowerPin parent:210 34b71085d44c3361
+415 Spine_Vertebra12UpVector_UpperPin parent:211 cae6438dbf5fe514
+417 Spine_Vertebra13UpVector parent:355 a7320775d866efc9
+418 Spine_Vertebra13UpVector_LowerPin parent:210 aca2ba2de0662a96
+419 Spine_Vertebra13UpVector_UpperPin parent:211 a4eba48b315e93ef
+421 Spine_Vertebra14UpVector parent:355 d77cd15c60c365b1
+422 Spine_Vertebra14UpVector_LowerPin parent:210 c551612b4af59eb6
+423 Spine_Vertebra14UpVector_UpperPin parent:211 c50ab37a06fdfc99
+425 Spine_Vertebra15UpVector parent:355 cebbcb5da2fcaaf2
+426 Spine_Vertebra15UpVector_LowerPin parent:210 79bbee1abffabf4e
+427 Spine_Vertebra15UpVector_UpperPin parent:211 e7e648706eb88038
+429 Spine_Vertebra2_Deform parent:355 8ec80b49bc73e935
+430 Spine_Vertebra2_Deform_LowerPin parent:210 4f7db3ee905ae2c6
+431 Spine_Vertebra2_Deform_UpperPin parent:211 1a4b9678f435262a
+433 Spine_Vertebra3_Deform parent:355 27184e5482bdc88d
+434 Spine_Vertebra3_Deform_LowerPin parent:210 81a1a4d71fc20dd9
+435 Spine_Vertebra3_Deform_UpperPin parent:211 81e910c33729e044
+437 Spine_Vertebra4_Deform parent:355 6e96ca8469c6352e
+438 Spine_Vertebra4_Deform_LowerPin parent:210 c8a65d3d427abeda
+439 Spine_Vertebra4_Deform_UpperPin parent:211 c797fd778828bdb3
+441 Spine_Vertebra5_Deform parent:355 bd6c5a81f4a9c9eb
+442 Spine_Vertebra5_Deform_LowerPin parent:210 2e509c193d27adfc
+443 Spine_Vertebra5_Deform_UpperPin parent:211 9aaeb905e3214dd3
+445 Spine_Vertebra6_Deform parent:355 f101905e0f62a214
+446 Spine_Vertebra6_Deform_LowerPin parent:210 771ef447b5052340
+447 Spine_Vertebra6_Deform_UpperPin parent:211 25312388a294bcf7
+449 Spine_Vertebra7_Deform parent:355 022322c71914e015
+450 Spine_Vertebra7_Deform_LowerPin parent:210 b141af9b8d7a509e
+451 Spine_Vertebra7_Deform_UpperPin parent:211 9687e81fc6c90307
+453 Spine_Vertebra8_Deform parent:355 0742e9290a99dc9c
+454 Spine_Vertebra8_Deform_LowerPin parent:210 fee9a0aceef372c1
+455 Spine_Vertebra8_Deform_UpperPin parent:211 d33bd27aa77938eb
+457 Spine_Vertebra9_Deform parent:355 a06540d9b4f6f092
+458 Spine_Vertebra9_Deform_LowerPin parent:210 c9cc6399f1356ee8
+459 Spine_Vertebra9_Deform_UpperPin parent:211 ecc39d50846c1c3a
+461 Spine_Vertebra10_Deform parent:355 56f23c7bce92e249
+462 Spine_Vertebra10_Deform_LowerPin parent:210 6359686a4b9e2fc0
+463 Spine_Vertebra10_Deform_UpperPin parent:211 571164d0e40e26fd
+465 Spine_Vertebra11_Deform parent:355 18d5eb776b975870
+466 Spine_Vertebra11_Deform_LowerPin parent:210 d22f8fa7f82780f5
+467 Spine_Vertebra11_Deform_UpperPin parent:211 ecec7bc356008a9c
+469 Spine_Vertebra12_Deform parent:355 6200e34a4976d18b
+470 Spine_Vertebra12_Deform_LowerPin parent:210 eb92afdf9f4cbf34
+471 Spine_Vertebra12_Deform_UpperPin parent:211 7f38648b23a9c46f
+473 Spine_Vertebra13_Deform parent:355 091e46f7716aceb9
+474 Spine_Vertebra13_Deform_LowerPin parent:210 0a1575bd59dcbbf7
+475 Spine_Vertebra13_Deform_UpperPin parent:211 536895520b75afec
+477 Spine_Vertebra14_Deform parent:355 da75274d87d8e94c
+478 Spine_Vertebra14_Deform_LowerPin parent:210 dd455d1a17fd8c42
+479 Spine_Vertebra14_Deform_UpperPin parent:211 a6207cdd860213b1
+481 Spine_Vertebra15_Deform parent:355 beb4fc1b47700f3c
+482 Spine_Vertebra15_Deform_LowerPin parent:210 2a79333f8c5fcb0f
+483 Spine_Vertebra15_Deform_UpperPin parent:211 614d26ee9ee7a4cb
+501 Left.Leg_RevHeel (Ctrl) parent:208 e18bde5016a3997c
+502 Left.Leg_RevFootTip (Ctrl) parent:501 45bc98bb13e66da0
+503 Left.Leg_RevFootBankInnerPivot parent:502 43e7d103ded518ef
+504 Left.Leg_RevFootBankOuterPivot parent:503 df5733d4ba1add08
+505 Left.Leg_RevFootBallDriven parent:504 0de34d3f4f9e0864
+506 Left.Leg_RevFootTwist (Ctrl) parent:505 c61644f5e4b2f922
+507 Left.Leg_RevFootBall (Ctrl) parent:502 eb2c31530a551c8d
+508 Left.Leg_RevFootToes (Ctrl) parent:502 20446da762d5d474
+509 Left.Leg_IKFoot parent:506 d1776b4d970024b4
+510 Left.Leg_KneeOrientation (Ctrl) parent:340 b422bee09adbd25f
+511 Left.Leg_UpVector (Ctrl) parent:208 3c138ed50459efdf
+519 Left.Arm_Hand_IK (Ctrl) parent:208 0841ac9686e0b226
+520 Left.Arm_PoleVector (Ctrl) parent:208 16dd7a191288f3da
+523 Right.Leg_RevHeel (Ctrl) parent:208 d3053386486ba31c
+524 Right.Leg_RevFootTip (Ctrl) parent:523 614025b299b76a17
+525 Right.Leg_RevFootBankInnerPivot parent:524 75c3cb310d12fba5
+526 Right.Leg_RevFootBankOuterPivot parent:525 bc510e2a72cbdcb0
+527 Right.Leg_RevFootBallDriven parent:526 67bbeb5c04b2d684
+528 Right.Leg_RevFootTwist (Ctrl) parent:527 9bdd333a6aca26f7
+529 Right.Leg_RevFootBall (Ctrl) parent:524 3393f1d4abaeb728
+530 Right.Leg_RevFootToes (Ctrl) parent:524 29f2810b461b8476
+531 Right.Leg_IKFoot parent:528 226627130782fa58
+532 Right.Leg_KneeOrientation (Ctrl) parent:348 01e51ff94556be08
+533 Right.Leg_UpVector (Ctrl) parent:208 3d23f54237bda233
+541 Right.Arm_Hand_IK (Ctrl) parent:208 0e8e3e989fad9161
+542 Right.Arm_PoleVector (Ctrl) parent:208 19bee59f1387b888
+545 Left.Leg_Stretch (Ctrl) parent:338 98ade8162593e552
+552 Left.Arm_Stretch (Ctrl) parent:264 c438340901607c43
+559 Right.Leg_Stretch (Ctrl) parent:346 6e4f5ce73e67ef9f
+566 Right.Arm_Stretch (Ctrl) parent:302 af96c649dd4a153a
+573 Neck_Stretch (Ctrl) parent:246 926fac8b204bb9b2
+586 Head_Stretch (Ctrl) parent:254 fe5496527bcd97ac
+590 Spine_HipsStretch (Ctrl) parent:212 e04dbd44fc17c27f
+594 Spine_ChestStretch (Ctrl) parent:244 2f02b0ff379d8f7f
+598 Left.Shoulder_Stretch (Ctrl) parent:262 4e9d582ca56ae8a1
+602 Left.Arm_HandStretch (Ctrl) parent:268 e9bbc15c0a3b98f9
+606 Left.Thumb_Stretch (Ctrl) parent:270 b70972b1bd90279d
+615 Left.Index_Stretch (Ctrl) parent:276 97e1c3df6511c88c
+624 Left.Middle_Stretch (Ctrl) parent:282 bc50f3da7d2ea4e0
+633 Left.Ring_Stretch (Ctrl) parent:288 47a2ed3846294e16
+642 Left.Pinky_Stretch (Ctrl) parent:294 1637d9b2ef7141f1
+651 Left.Eyeball_Stretch (Ctrl) parent:258 803498307edc6195
+655 Right.Shoulder_Stretch (Ctrl) parent:300 2abb9af58eaa79c3
+659 Right.Arm_HandStretch (Ctrl) parent:306 57f6305f4b879c0b
+663 Right.Thumb_Stretch (Ctrl) parent:308 1c5b6beb2d7e4837
+672 Right.Index_Stretch (Ctrl) parent:314 95181d50ee9db7f5
+681 Right.Middle_Stretch (Ctrl) parent:320 fa3fffdb608d6357
+690 Right.Ring_Stretch (Ctrl) parent:326 4999c5a6ac2315f3
+699 Right.Pinky_Stretch (Ctrl) parent:332 0752197bcf769c3f
+708 Right.Eyeball_Stretch (Ctrl) parent:260 ee7e36f31b37b8fc
+712 Jaw_Stretch (Ctrl) parent:256 8148288b7529bee6
+716 Root_Stretch (Ctrl) parent:207 a1afb7debc0b2a32
+722 Left.Leg_Panel (Ctrl) parent:338 70c8fc617b647c9c
+743 Left.Arm_Panel (Ctrl) parent:264 ced9a1441272b96b
+766 Left.Thumb_Panel (Ctrl) parent:268 0aecae7998347591
+767 Left.Index_Panel (Ctrl) parent:268 79bd0fe498f94b78
+768 Left.Middle_Panel (Ctrl) parent:268 2f51e7569b348555
+769 Left.Ring_Panel (Ctrl) parent:268 a6945e3bb613c2cf
+770 Left.Pinky_Panel (Ctrl) parent:268 1ec8dc419acc7763
+771 Right.Leg_Panel (Ctrl) parent:346 ca5e9d4e81b3a95d
+792 Right.Arm_Panel (Ctrl) parent:302 52f2da3af680f8e1
+815 Right.Thumb_Panel (Ctrl) parent:306 411e0eb5eb3487ff
+816 Right.Index_Panel (Ctrl) parent:306 35850c29a22b0a64
+817 Right.Middle_Panel (Ctrl) parent:306 346c266ad4213ae1
+818 Right.Ring_Panel (Ctrl) parent:306 c75ca1d4d6917ad1
+819 Right.Pinky_Panel (Ctrl) parent:306 03d3c5024e7d23b6
+820 Spine_Panel (Ctrl) parent:211 a42c5e804ec4a1e5
+851 Neck_Panel (Ctrl) parent:246 a99ca795d8e3fad8
+852 Head_Panel (Ctrl) parent:254 176e994c6dfa58a7
+853 Base_Panel (Ctrl) parent:354 e035260a384d70c9
+854 EyesController_Panel (Ctrl) parent:254 ebe9388fdf943f69
+855 Left.Shoulder_Panel (Ctrl) parent:262 a8647cf63c93a78d
+856 Right.Shoulder_Panel (Ctrl) parent:300 6b891481ac9543e6
+893 EyesController_FKMain (Ctrl) parent:254 7ec5da54979b5923
+898 EyesController_TargetMain (Ctrl) parent:254 d8d3c762df80a84e
+899 EyesController_TargetBank (Ctrl) parent:898 c88ffcbc933421ee
+900 EyesController_AimUpVector (Ctrl) parent:254 35342174b81ec48e
+906 Head_TargetMain (Ctrl) parent:354 ee093bb25f1e984b
+907 Head_TargetBank (Ctrl) parent:906 fe6123f9e2d90712
+908 Head_AimUpVector (Ctrl) parent:354 003a596e35f55cf7
+916 Left.Shoulder_Target (Ctrl) parent:244 701a65b9dc7b22bb
+917 Left.Shoulder_Extra (Ctrl) parent:916 1aaa711bf3b45f48
+918 Left.Shoulder_UpVector (Ctrl) parent:244 e22730652e2dc5ec
+926 Right.Shoulder_Target (Ctrl) parent:244 4351475dacb4f88b
+927 Right.Shoulder_Extra (Ctrl) parent:926 1ca4fb054a14ecb5
+928 Right.Shoulder_UpVector (Ctrl) parent:244 4ba4db490583c334
+guide root.C.main 3
+guide spine.C.root 4
+guide spine.C.vertebra1 5
+guide spine.C.vertebra2 6
+guide spine.C.vertebra3 7
+guide spine.C.vertebra4 87
+guide spine.C.vertebra5 88
+guide spine.C.vertebra6 89
+guide spine.C.vertebra7 90
+guide spine.C.vertebra8 91
+guide spine.C.vertebra9 92
+guide spine.C.vertebra10 93
+guide spine.C.vertebra11 94
+guide spine.C.vertebra12 95
+guide spine.C.vertebra13 96
+guide spine.C.vertebra14 97
+guide spine.C.vertebra15 98
+guide spine.C.chest 8
+guide spine.C.chestTip 9
+guide neck.C.seg1 10
+guide head.C.base 11
+guide head.C.tip 12
+guide jaw.C.main 13
+guide jaw.C.tip 14
+guide eyes.C.base 15
+guide eyes.C.tip 16
+guide eyeball.L.main 17
+guide eyeball.R.main 18
+guide shoulder.L.base 19
+guide shoulder.R.base 20
+guide arm.L.arm 21
+guide arm.R.arm 22
+guide arm.L.forearm 23
+guide arm.R.forearm 24
+guide arm.L.hand 25
+guide arm.R.hand 26
+guide arm.L.handTip 27
+guide arm.R.handTip 28
+guide thumb.L.seg1 29
+guide thumb.R.seg1 30
+guide thumb.L.seg2 31
+guide thumb.R.seg2 32
+guide thumb.L.seg3 33
+guide thumb.R.seg3 34
+guide thumb.L.tip 35
+guide thumb.R.tip 36
+guide index.L.seg1 37
+guide index.R.seg1 38
+guide index.L.seg2 39
+guide index.R.seg2 40
+guide index.L.seg3 41
+guide index.R.seg3 42
+guide index.L.tip 43
+guide index.R.tip 44
+guide middle.L.seg1 45
+guide middle.R.seg1 46
+guide middle.L.seg2 47
+guide middle.R.seg2 48
+guide middle.L.seg3 49
+guide middle.R.seg3 50
+guide middle.L.tip 51
+guide middle.R.tip 52
+guide ring.L.seg1 53
+guide ring.R.seg1 54
+guide ring.L.seg2 55
+guide ring.R.seg2 56
+guide ring.L.seg3 57
+guide ring.R.seg3 58
+guide ring.L.tip 59
+guide ring.R.tip 60
+guide pinky.L.seg1 61
+guide pinky.R.seg1 62
+guide pinky.L.seg2 63
+guide pinky.R.seg2 64
+guide pinky.L.seg3 65
+guide pinky.R.seg3 66
+guide pinky.L.tip 67
+guide pinky.R.tip 68
+guide leg.L.thigh 69
+guide leg.R.thigh 70
+guide leg.L.shin 71
+guide leg.R.shin 72
+guide leg.L.foot 73
+guide leg.R.foot 74
+guide leg.L.footToes 75
+guide leg.R.footToes 76
+guide leg.L.footTip 77
+guide leg.R.footTip 78
+guide leg.L.heel 79
+guide leg.R.heel 80
+guide leg.L.footTipPivot 81
+guide leg.R.footTipPivot 82
+guide leg.L.bankInner 83
+guide leg.R.bankInner 84
+guide leg.L.bankOuter 85
+guide leg.R.bankOuter 86
+joint root.C.main 100
+joint spine.C.root 101
+joint spine.C.vertebra1 102
+joint spine.C.vertebra2 103
+joint spine.C.vertebra3 104
+joint spine.C.vertebra4 105
+joint spine.C.vertebra5 106
+joint spine.C.vertebra6 107
+joint spine.C.vertebra7 108
+joint spine.C.vertebra8 109
+joint spine.C.vertebra9 110
+joint spine.C.vertebra10 111
+joint spine.C.vertebra11 112
+joint spine.C.vertebra12 113
+joint spine.C.vertebra13 114
+joint spine.C.vertebra14 115
+joint spine.C.vertebra15 116
+joint spine.C.chest 117
+joint spine.C.chestTip 118
+joint neck.C.seg1 119
+joint neck.C.seg2 120
+joint neck.C.seg3 121
+joint neck.C.seg4 122
+joint neck.C.tip 123
+joint head.C.base 124
+joint head.C.tip 125
+joint jaw.C.main 126
+joint jaw.C.tip 127
+joint eyes.C.base 128
+joint eyeball.L.main 129
+joint eyeball.R.main 130
+joint shoulder.L.base 131
+joint shoulder.L.tip 132
+joint arm.L.arm 133
+joint arm.L.forearm 134
+joint arm.L.hand 135
+joint arm.L.handTip 136
+joint thumb.L.seg1 137
+joint thumb.L.seg2 138
+joint thumb.L.seg3 139
+joint thumb.L.tip 140
+joint index.L.seg1 141
+joint index.L.seg2 142
+joint index.L.seg3 143
+joint index.L.tip 144
+joint middle.L.seg1 145
+joint middle.L.seg2 146
+joint middle.L.seg3 147
+joint middle.L.tip 148
+joint ring.L.seg1 149
+joint ring.L.seg2 150
+joint ring.L.seg3 151
+joint ring.L.tip 152
+joint pinky.L.seg1 153
+joint pinky.L.seg2 154
+joint pinky.L.seg3 155
+joint pinky.L.tip 156
+joint arm.L.armTwist1 157
+joint arm.L.armTwist2 158
+joint arm.L.forearmTwist1 159
+joint arm.L.forearmTwist2 160
+joint shoulder.R.base 161
+joint shoulder.R.tip 162
+joint arm.R.arm 163
+joint arm.R.forearm 164
+joint arm.R.hand 165
+joint arm.R.handTip 166
+joint thumb.R.seg1 167
+joint thumb.R.seg2 168
+joint thumb.R.seg3 169
+joint thumb.R.tip 170
+joint index.R.seg1 171
+joint index.R.seg2 172
+joint index.R.seg3 173
+joint index.R.tip 174
+joint middle.R.seg1 175
+joint middle.R.seg2 176
+joint middle.R.seg3 177
+joint middle.R.tip 178
+joint ring.R.seg1 179
+joint ring.R.seg2 180
+joint ring.R.seg3 181
+joint ring.R.tip 182
+joint pinky.R.seg1 183
+joint pinky.R.seg2 184
+joint pinky.R.seg3 185
+joint pinky.R.tip 186
+joint arm.R.armTwist1 187
+joint arm.R.armTwist2 188
+joint arm.R.forearmTwist1 189
+joint arm.R.forearmTwist2 190
+joint leg.L.thigh 191
+joint leg.L.shin 192
+joint leg.L.foot 193
+joint leg.L.footToes 194
+joint leg.L.footTip 195
+joint leg.L.thighTwist1 196
+joint leg.L.thighTwist2 197
+joint leg.L.shinTwist1 198
+joint leg.R.thigh 199
+joint leg.R.shin 200
+joint leg.R.foot 201
+joint leg.R.footToes 202
+joint leg.R.footTip 203
+joint leg.R.thighTwist1 204
+joint leg.R.thighTwist2 205
+joint leg.R.shinTwist1 206
+controller root.C.main 208
+controller spine.C.lower 210
+controller spine.C.upper 211
+controller spine.C.root 212
+controller spine.C.vertebra1 214
+controller spine.C.vertebra2 216
+controller spine.C.vertebra3 218
+controller spine.C.vertebra4 220
+controller spine.C.vertebra5 222
+controller spine.C.vertebra6 224
+controller spine.C.vertebra7 226
+controller spine.C.vertebra8 228
+controller spine.C.vertebra9 230
+controller spine.C.vertebra10 232
+controller spine.C.vertebra11 234
+controller spine.C.vertebra12 236
+controller spine.C.vertebra13 238
+controller spine.C.vertebra14 240
+controller spine.C.vertebra15 242
+controller spine.C.chest 244
+controller neck.C.seg1 246
+controller neck.C.seg2 248
+controller neck.C.seg3 250
+controller neck.C.seg4 252
+controller head.C.base 254
+controller jaw.C.main 256
+controller eyeball.L.main 258
+controller eyeball.R.main 260
+controller shoulder.L.base 262
+controller arm.L.arm 264
+controller arm.L.forearm 266
+controller arm.L.hand 268
+controller thumb.L.seg1 270
+controller thumb.L.seg2 272
+controller thumb.L.seg3 274
+controller index.L.seg1 276
+controller index.L.seg2 278
+controller index.L.seg3 280
+controller middle.L.seg1 282
+controller middle.L.seg2 284
+controller middle.L.seg3 286
+controller ring.L.seg1 288
+controller ring.L.seg2 290
+controller ring.L.seg3 292
+controller pinky.L.seg1 294
+controller pinky.L.seg2 296
+controller pinky.L.seg3 298
+controller shoulder.R.base 300
+controller arm.R.arm 302
+controller arm.R.forearm 304
+controller arm.R.hand 306
+controller thumb.R.seg1 308
+controller thumb.R.seg2 310
+controller thumb.R.seg3 312
+controller index.R.seg1 314
+controller index.R.seg2 316
+controller index.R.seg3 318
+controller middle.R.seg1 320
+controller middle.R.seg2 322
+controller middle.R.seg3 324
+controller ring.R.seg1 326
+controller ring.R.seg2 328
+controller ring.R.seg3 330
+controller pinky.R.seg1 332
+controller pinky.R.seg2 334
+controller pinky.R.seg3 336
+controller leg.L.thigh 338
+controller leg.L.shin 340
+controller leg.L.foot 342
+controller leg.L.footToes 344
+controller leg.R.thigh 346
+controller leg.R.shin 348
+controller leg.R.foot 350
+controller leg.R.footToes 352
+controller base.C.main 354
+controller leg.L.ikHeel 501
+controller leg.L.ikTip 502
+controller leg.L.bankInner 503
+controller leg.L.bankOuter 504
+controller leg.L.ballDriven 505
+controller leg.L.footTwist 506
+controller leg.L.ikBall 507
+controller leg.L.ikToes 508
+controller leg.L.ikGoal 509
+controller leg.L.kneeOrient 510
+controller leg.L.pole 511
+controller arm.L.ikHand 519
+controller arm.L.pole 520
+controller leg.R.ikHeel 523
+controller leg.R.ikTip 524
+controller leg.R.bankInner 525
+controller leg.R.bankOuter 526
+controller leg.R.ballDriven 527
+controller leg.R.footTwist 528
+controller leg.R.ikBall 529
+controller leg.R.ikToes 530
+controller leg.R.ikGoal 531
+controller leg.R.kneeOrient 532
+controller leg.R.pole 533
+controller arm.R.ikHand 541
+controller arm.R.pole 542
+controller leg.L.stretch 545
+controller arm.L.stretch 552
+controller leg.R.stretch 559
+controller arm.R.stretch 566
+controller neck.C.stretch 573
+controller head.C.stretch 586
+controller spine.C.hipsStretch 590
+controller spine.C.chestStretch 594
+controller shoulder.L.stretch 598
+controller arm.L.handStretch 602
+controller thumb.L.stretch 606
+controller index.L.stretch 615
+controller middle.L.stretch 624
+controller ring.L.stretch 633
+controller pinky.L.stretch 642
+controller eyeball.L.stretch 651
+controller shoulder.R.stretch 655
+controller arm.R.handStretch 659
+controller thumb.R.stretch 663
+controller index.R.stretch 672
+controller middle.R.stretch 681
+controller ring.R.stretch 690
+controller pinky.R.stretch 699
+controller eyeball.R.stretch 708
+controller jaw.C.stretch 712
+controller root.C.stretch 716
+controller leg.L.panel 722
+controller arm.L.panel 743
+controller thumb.L.panel 766
+controller index.L.panel 767
+controller middle.L.panel 768
+controller ring.L.panel 769
+controller pinky.L.panel 770
+controller leg.R.panel 771
+controller arm.R.panel 792
+controller thumb.R.panel 815
+controller index.R.panel 816
+controller middle.R.panel 817
+controller ring.R.panel 818
+controller pinky.R.panel 819
+controller spine.C.panel 820
+controller neck.C.panel 851
+controller head.C.panel 852
+controller base.C.panel 853
+controller eyes.C.panel 854
+controller shoulder.L.panel 855
+controller shoulder.R.panel 856
+controller eyes.C.main 893
+controller eyes.C.target 898
+controller eyes.C.targetBank 899
+controller eyes.C.aimUp 900
+controller head.C.target 906
+controller head.C.targetBank 907
+controller head.C.aimUp 908
+controller shoulder.L.target 916
+controller shoulder.L.targetBank 917
+controller shoulder.L.aimUp 918
+controller shoulder.R.target 926
+controller shoulder.R.targetBank 927
+controller shoulder.R.aimUp 928
+spineRig spine.C.rig 355
+spineRig spine.C.vertebra1Out 356
+spineRig spine.C.vertebra2Out 357
+spineRig spine.C.vertebra3Out 358
+spineRig spine.C.vertebra4Out 359
+spineRig spine.C.vertebra5Out 360
+spineRig spine.C.vertebra6Out 361
+spineRig spine.C.vertebra7Out 362
+spineRig spine.C.vertebra8Out 363
+spineRig spine.C.vertebra9Out 364
+spineRig spine.C.vertebra10Out 365
+spineRig spine.C.vertebra11Out 366
+spineRig spine.C.vertebra12Out 367
+spineRig spine.C.vertebra13Out 368
+spineRig spine.C.vertebra14Out 369
+spineRig spine.C.vertebra15Out 370
+spineRig spine.C.chestOut 371
+spineRig spine.C.vertebra1UpVector 372
+spineRig spine.C.vertebra2UpVector 373
+spineRig spine.C.vertebra2UpVectorLow 374
+spineRig spine.C.vertebra2UpVectorUp 375
+spineRig spine.C.vertebra3UpVector 377
+spineRig spine.C.vertebra3UpVectorLow 378
+spineRig spine.C.vertebra3UpVectorUp 379
+spineRig spine.C.vertebra4UpVector 381
+spineRig spine.C.vertebra4UpVectorLow 382
+spineRig spine.C.vertebra4UpVectorUp 383
+spineRig spine.C.vertebra5UpVector 385
+spineRig spine.C.vertebra5UpVectorLow 386
+spineRig spine.C.vertebra5UpVectorUp 387
+spineRig spine.C.vertebra6UpVector 389
+spineRig spine.C.vertebra6UpVectorLow 390
+spineRig spine.C.vertebra6UpVectorUp 391
+spineRig spine.C.vertebra7UpVector 393
+spineRig spine.C.vertebra7UpVectorLow 394
+spineRig spine.C.vertebra7UpVectorUp 395
+spineRig spine.C.vertebra8UpVector 397
+spineRig spine.C.vertebra8UpVectorLow 398
+spineRig spine.C.vertebra8UpVectorUp 399
+spineRig spine.C.vertebra9UpVector 401
+spineRig spine.C.vertebra9UpVectorLow 402
+spineRig spine.C.vertebra9UpVectorUp 403
+spineRig spine.C.vertebra10UpVector 405
+spineRig spine.C.vertebra10UpVectorLow 406
+spineRig spine.C.vertebra10UpVectorUp 407
+spineRig spine.C.vertebra11UpVector 409
+spineRig spine.C.vertebra11UpVectorLow 410
+spineRig spine.C.vertebra11UpVectorUp 411
+spineRig spine.C.vertebra12UpVector 413
+spineRig spine.C.vertebra12UpVectorLow 414
+spineRig spine.C.vertebra12UpVectorUp 415
+spineRig spine.C.vertebra13UpVector 417
+spineRig spine.C.vertebra13UpVectorLow 418
+spineRig spine.C.vertebra13UpVectorUp 419
+spineRig spine.C.vertebra14UpVector 421
+spineRig spine.C.vertebra14UpVectorLow 422
+spineRig spine.C.vertebra14UpVectorUp 423
+spineRig spine.C.vertebra15UpVector 425
+spineRig spine.C.vertebra15UpVectorLow 426
+spineRig spine.C.vertebra15UpVectorUp 427
+spineRig spine.C.vertebra2Deform 429
+spineRig spine.C.vertebra2DeformLow 430
+spineRig spine.C.vertebra2DeformUp 431
+spineRig spine.C.vertebra3Deform 433
+spineRig spine.C.vertebra3DeformLow 434
+spineRig spine.C.vertebra3DeformUp 435
+spineRig spine.C.vertebra4Deform 437
+spineRig spine.C.vertebra4DeformLow 438
+spineRig spine.C.vertebra4DeformUp 439
+spineRig spine.C.vertebra5Deform 441
+spineRig spine.C.vertebra5DeformLow 442
+spineRig spine.C.vertebra5DeformUp 443
+spineRig spine.C.vertebra6Deform 445
+spineRig spine.C.vertebra6DeformLow 446
+spineRig spine.C.vertebra6DeformUp 447
+spineRig spine.C.vertebra7Deform 449
+spineRig spine.C.vertebra7DeformLow 450
+spineRig spine.C.vertebra7DeformUp 451
+spineRig spine.C.vertebra8Deform 453
+spineRig spine.C.vertebra8DeformLow 454
+spineRig spine.C.vertebra8DeformUp 455
+spineRig spine.C.vertebra9Deform 457
+spineRig spine.C.vertebra9DeformLow 458
+spineRig spine.C.vertebra9DeformUp 459
+spineRig spine.C.vertebra10Deform 461
+spineRig spine.C.vertebra10DeformLow 462
+spineRig spine.C.vertebra10DeformUp 463
+spineRig spine.C.vertebra11Deform 465
+spineRig spine.C.vertebra11DeformLow 466
+spineRig spine.C.vertebra11DeformUp 467
+spineRig spine.C.vertebra12Deform 469
+spineRig spine.C.vertebra12DeformLow 470
+spineRig spine.C.vertebra12DeformUp 471
+spineRig spine.C.vertebra13Deform 473
+spineRig spine.C.vertebra13DeformLow 474
+spineRig spine.C.vertebra13DeformUp 475
+spineRig spine.C.vertebra14Deform 477
+spineRig spine.C.vertebra14DeformLow 478
+spineRig spine.C.vertebra14DeformUp 479
+spineRig spine.C.vertebra15Deform 481
+spineRig spine.C.vertebra15DeformLow 482
+spineRig spine.C.vertebra15DeformUp 483
+options BipedOptions { spine: 15, neck: 4, upper_arm_twist: 2, forearm_twist: 2, thigh_twist: 2, shin_twist: 1 }

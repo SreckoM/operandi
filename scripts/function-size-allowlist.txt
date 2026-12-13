@@ -168,8 +168,6 @@
 230 crates/operandi-core/src/preset/lxp.rs convert_with
 252 crates/operandi-core/src/preset/texture_set.rs material_preset
 217 crates/operandi-core/src/primitives/shapes.rs capsule_geometry
-165 crates/operandi-core/src/rigging/acs3_biped.rs joints
-172 crates/operandi-core/src/rigging/acs3_controllers.rs plan
 204 crates/operandi-core/src/rigging/acs3_ik.rs build
 166 crates/operandi-core/src/rigging/acs3_spline_spine.rs build
 318 crates/operandi-core/src/rigging/character_rig_commands.rs run
