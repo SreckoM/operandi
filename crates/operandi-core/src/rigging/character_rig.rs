@@ -35,6 +35,7 @@ use crate::locator::LocatorKind;
 /// private; new names stay off the crate root).
 pub use crate::rigging::acs3_modules;
 use crate::rigging::acs3_modules::ModuleInstance;
+pub use crate::rigging::acs3_samples;
 use crate::rigging::acs3_templates;
 use crate::scene::{Scene, Transform};
 use crate::{Result, rig::clean};
@@ -261,6 +262,16 @@ pub struct CharacterRig {
     /// version. Native 127.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modules: Option<Vec<ModuleInstance>>,
+    /// Native 129. Missing scheme data keeps the existing names and colours.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alternate_names: Option<super::acs3_naming::AlternateNames>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub colour_scheme: Option<super::acs3_colour_scheme::ColourScheme>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub item_colours: std::collections::BTreeMap<u64, String>,
+    /// Rig Clay regions, keyed by mesh and stable polygon id. Native 130.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clay_regions: Option<crate::rigging::acs3_rig_clay::Regions>,
 }
 
 fn yes() -> bool {
@@ -301,7 +312,10 @@ impl CharacterRig {
     }
     /// The skeleton's root joint (the hips).
     pub fn root_joint(&self) -> Option<u64> {
-        self.joints.first().map(|p| p.item)
+        self.joints
+            .iter()
+            .find(|p| p.role != super::acs3_root_motion::ROLE)
+            .map(|p| p.item)
     }
     /// Whether the rig is made from an ACS3 rig preset (Biped, Retarget
     /// Biped ...; acs3_templates.rs).
@@ -912,6 +926,10 @@ pub fn add_biped(
         resolution: None,
         retarget: None,
         modules: None,
+        alternate_names: None,
+        colour_scheme: None,
+        item_colours: Default::default(),
+        clay_regions: None,
     });
     if super::acs3_preset_quadruped::is_preset(preset) {
         place_template(scene, root)?;
@@ -987,6 +1005,7 @@ pub fn sync(scene: &mut Scene, before: &Scene) {
         c.guides.retain(|p| exists(scene, p.item));
         c.joints.retain(|p| exists(scene, p.item));
         c.controllers.retain(|p| exists(scene, p.item));
+        c.item_colours.retain(|id, _| exists(scene, *id));
         c.bind_meshes.retain(|m| exists(scene, *m));
         crate::rigging::acs3_attach::sync(c, &|id| exists(scene, id));
         if c.controllers_group.is_some_and(|g| !exists(scene, g)) {
@@ -996,7 +1015,15 @@ pub fn sync(scene: &mut Scene, before: &Scene) {
             c.skeleton_group = None;
         }
     }
+    let alternate_roots: Vec<_> = characters
+        .iter()
+        .filter(|c| c.alternate_names.is_some())
+        .map(|c| c.root)
+        .collect();
     scene.animation.rig.characters = characters;
+    for root in alternate_roots {
+        super::acs3_naming::refresh(scene, root);
+    }
     let roots: Vec<u64> = scene
         .animation
         .rig
@@ -1292,13 +1319,14 @@ pub fn build_skeleton(scene: &mut Scene, root: u64) -> Result<(usize, usize, usi
             })?;
         Ok(world_pos(scene, id))
     };
-    let plan = if rig.is_acs3() {
+    let mut plan = if rig.is_acs3() {
         let template: Vec<String> = rig.template().into_iter().map(|g| g.0).collect();
         let guided = |role: &str| template.iter().any(|r| r == role);
         acs3_modules::joints(&rig.module_instances(), &rig.options, &at, &guided)?
     } else {
         biped_joints(&rig.options, &at)?
     };
+    super::acs3_root_motion::plan(scene, &rig, &mut plan)?;
     // Joints no longer planned, and whether a skin uses them.
     let stale: Vec<u64> = rig
         .joints
@@ -1398,7 +1426,9 @@ pub fn build_skeleton(scene: &mut Scene, root: u64) -> Result<(usize, usize, usi
     if c.is_acs3() {
         crate::rigging::acs3_car::align(scene, root)?;
         crate::acs3_controllers::build(scene, root)?;
+        super::acs3_root_motion::build(scene, root, rig.joint(super::acs3_root_motion::ROLE))?;
     }
+    super::acs3_naming::refresh(scene, root);
     Ok((made, moved, removed))
 }
 

@@ -10,6 +10,8 @@ use crate::Tool;
 
 #[derive(Clone, Default, PartialEq)]
 pub struct ToolSession {
+    /// Whether Animate viewport clicks can select controllers through mesh regions.
+    pub rig_clay: bool,
     /// The open tool: its base scene, parameters and preview (editor.rs).
     pub live: Option<crate::Live>,
     pub(crate) relax_preview: Option<crate::uv_relax::RelaxDisplay>,

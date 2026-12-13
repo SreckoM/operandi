@@ -151,7 +151,7 @@ pub(super) fn read(
 ) -> Result<Candidate> {
     let (layers, mut items, mut extras, mut report) = gather(chunks, c)?;
     // ACS3 rigs are rebuilt as Auto Rigs, not copied (spec lxo-acs3-rigs).
-    let acs3 = super::acs3_import::plan(bytes, &mut items, &mut report);
+    let acs3 = super::acs3_import::plan(bytes, &mut items, &mut report, false);
     let shaders = if preset {
         None
     } else {
@@ -993,7 +993,7 @@ fn rotation_order(word: &str) -> Option<crate::scene::RotationOrder> {
 
 /// A plain mesh item `id` named `name`, as a layer without an item
 /// imports (the converted items start from it too).
-fn layer_item(id: u64, name: String, mesh: Mesh) -> Item {
+pub(super) fn layer_item(id: u64, name: String, mesh: Mesh) -> Item {
     Item {
         id,
         name,

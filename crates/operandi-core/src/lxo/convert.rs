@@ -164,6 +164,20 @@ fn layer(
     validate_layer_topology(mesh, name, legacy, &keyholes, report)?;
     validate_layer_maps(mesh, &mut maps, name, legacy, &mut layer.bad, report, c)?;
     apply_layer_uvs(mesh, &maps, c)?;
+    if legacy {
+        for map in maps
+            .iter()
+            .filter(|m| m.kind == *b"WGHT" && m.domain == *b"VMAP")
+        {
+            mesh.attributes.point_weights.insert(
+                map.name.clone(),
+                map.entries
+                    .iter()
+                    .map(|(point, _, values)| (*point, values[0]))
+                    .collect(),
+            );
+        }
+    }
     apply_layer_tags(mesh, polygon_tags, tags, name, legacy, report)?;
     if !keyholes.is_empty() {
         let (split, done) = crate::split_keyholes(mesh)
@@ -225,6 +239,9 @@ fn read_legacy_layer_tail(
         // They don't change the polygon cage Operandi imports, so they
         // aren't checked; the transform matrix still is (below).
         report.omit("layer subdivision/display settings not read (older format)");
+    } else if acs3_layer_settings(tail) {
+        // LEG-Q08: these ACS3 variants leave the polygon cage alone.
+        report.omit("ACS3 layer subdivision/display settings not imported");
     } else if !legacy_rest_allowed(settings)
         || !matches!(&tail[2..6], [0x40, 0, 0, 0] | [0x40, 0xa0, 0, 0])
     {
@@ -237,6 +254,20 @@ fn read_legacy_layer_tail(
         bad.push(format!("{name}: unsupported layer settings profile"));
     }
     Ok(id)
+}
+
+/// The additional 4.1 layer profiles observed in ACS3 samples.
+fn acs3_layer_settings(tail: &[u8]) -> bool {
+    match (&tail[2..6], &tail[50..]) {
+        (level, settings) if level == hex("3f800000") => {
+            settings == hex("00100000000000000001000200010002000100010000")
+        }
+        (level, settings) if level == hex("40000000") => {
+            settings == hex("00100000000000000001000200020002000100010000")
+                || settings == hex("00100000000000000001000200020002000100010002")
+        }
+        _ => false,
+    }
 }
 
 fn read_modern_layer_tail(
@@ -510,13 +541,12 @@ impl LayerGeometry<'_> {
         let kind = r.id()?;
         let dimension = r.u16()?;
         let map_name = r.name(c)?;
-        // Format 4.x: only UV maps are imported; any other map, an
-        // odd UV map or a repeat is left out with a note, never the
-        // mesh (weights, morphs, colors, selection sets, ...).
+        // Formats 2–4 import UVs and populated point weight maps.
+        // Other maps, odd layouts and repeats are left out with a note.
+        let uv = kind == *b"TXUV" && dimension == 2 && domain != *b"VMED";
+        let weight = kind == *b"WGHT" && dimension == 1 && domain == *b"VMAP" && !r.done();
         if self.legacy
-            && (kind != *b"TXUV"
-                || dimension != 2
-                || domain == *b"VMED"
+            && (!(uv || weight)
                 || (domain == *b"VMAD" && self.poly_base.is_none())
                 || !self.identities.insert((domain, kind, map_name.clone())))
         {
@@ -760,8 +790,12 @@ fn validate_layer_maps(
         .iter()
         .map(|m| (m.kind, m.name.as_str()))
         .collect::<BTreeSet<_>>();
-    if map_names.len() > 64 {
-        return Err(err("resource_limit", "64 maps per mesh"));
+    // A fitted character can have a weight map for every bind joint.
+    // Entries already count toward the work and allocation budgets.
+    const LEGACY_MAP_LIMIT: usize = 256;
+    let limit = if legacy { LEGACY_MAP_LIMIT } else { 64 };
+    if map_names.len() > limit {
+        return Err(err("resource_limit", &format!("{limit} maps per mesh")));
     }
     if legacy {
         // A map that refers to missing points or polygons is left out.
@@ -801,6 +835,9 @@ fn validate_layer_maps(
                     return Err(err("invalid_map_reference", &map.name));
                 }
             }
+        }
+        if legacy && map.kind == *b"WGHT" && map.domain == *b"VMAP" {
+            continue;
         }
         if map.kind != *b"TXUV" {
             if map.kind == *b"BSPL" && map.name == "B-Spline" && map.entries.is_empty() {
@@ -1004,6 +1041,25 @@ fn read_layers(
     Ok((layers, loose))
 }
 
+/// A skipped instance's own transform items can link back to source
+/// transforms. Those links must never reject the source mesh.
+fn skipped_instance_items(raw: &Raw<'_>) -> BTreeSet<u32> {
+    let instance = |id: &u32| raw.items[id].kind == "meshInst";
+    raw.items
+        .values()
+        .filter_map(|item| {
+            let mut owners = item
+                .links
+                .iter()
+                .filter(|(graph, _, _)| graph == "xfrmCore")
+                .map(|(_, id, _)| id)
+                .peekable();
+            (item.kind == "meshInst" || owners.peek().is_some() && owners.all(instance))
+                .then_some(item.id)
+        })
+        .collect()
+}
+
 /// Classifies every item and its links into `g`.
 fn inventory(
     raw: &Raw<'_>,
@@ -1015,12 +1071,20 @@ fn inventory(
     c: &mut Control<'_>,
 ) -> Result<()> {
     let nonmodel = NONMODEL;
+    let skipped = if legacy {
+        skipped_instance_items(raw)
+    } else {
+        BTreeSet::new()
+    };
     for item in raw.items.values() {
         c.check("dependency inventory")?;
-        let modeled = matches!(
-            item.kind.as_str(),
-            "mesh" | "translation" | "rotation" | "scale" | "meshInst" | "transform"
-        );
+        if skipped.contains(&item.id) {
+            if item.kind == "meshInst" {
+                report.omit("legacy mesh instances (source meshes imported where possible)");
+            }
+            continue;
+        }
+        let modeled = MODELED.contains(&item.kind.as_str()) || legacy && legacy_locator(&item.kind);
         // LEG-12: in format 4.x, rigs, schematic nodes, procedural and
         // channel-modifier items are omitted; a mesh that depends on one is
         // refused through its links below.
@@ -1055,10 +1119,18 @@ fn inventory(
                 item.name
             ));
         }
-        item_links(raw, item, legacy, modeled, g, report)?;
+        item_links(raw, item, legacy, modeled, &skipped, g, report)?;
         mesh_item_check(item, layers, legacy, preset, &mut g.bad, report)?;
     }
     Ok(())
+}
+
+fn acs3_modifier(kind: &str) -> bool {
+    matches!(kind, "cmDynamicParent" | "cmMatrixCompose")
+}
+
+pub(super) fn legacy_locator(kind: &str) -> bool {
+    matches!(kind, "locator" | "groupLocator")
 }
 
 /// One item's links: which it depends on, its parent and its transform stack.
@@ -1067,6 +1139,7 @@ fn item_links(
     item: &super::decode::Item,
     legacy: bool,
     modeled: bool,
+    skipped: &BTreeSet<u32>,
     g: &mut Graph,
     report: &mut Report,
 ) -> Result<()> {
@@ -1082,10 +1155,34 @@ fn item_links(
     for (graph, target, ordinal) in &item.links {
         let target_item = &raw.items[target];
         if legacy {
-            let target_modeled = matches!(
-                target_item.kind.as_str(),
-                "mesh" | "translation" | "rotation" | "scale" | "meshInst" | "transform"
-            );
+            let target_modeled =
+                MODELED.contains(&target_item.kind.as_str()) || legacy_locator(&target_item.kind);
+            // LEG-Q09: these links carry rig or instance bookkeeping.
+            // A skipped instance may never reject its source.
+            if skipped.contains(target)
+                || matches!(
+                    graph.as_str(),
+                    "cmdRegion.mesh.graph"
+                        | "schmItem"
+                        | "rs.boundMeshes"
+                        | "rs.itemLink"
+                        | "rs.xfrmLink"
+                )
+                || graph == "chanMods"
+                    && (acs3_modifier(&item.kind) || acs3_modifier(&target_item.kind))
+            {
+                report.omit(format!("legacy {graph} links not imported"));
+                continue;
+            }
+            if (legacy_locator(&item.kind) || legacy_locator(&target_item.kind))
+                && !matches!(graph.as_str(), "parent" | "xfrmCore")
+                && item.kind != "mesh"
+                && target_item.kind != "mesh"
+            {
+                // Locator wiring is omitted. Only its static placement is used.
+                report.omit(format!("legacy locator {graph} links not imported"));
+                continue;
+            }
             // Item-group membership never changes geometry or placement.
             if graph == "itemGroups" {
                 report.omit("item group memberships (groups not imported)");
@@ -1152,7 +1249,8 @@ fn item_links(
                 if parents.insert(item.id, *target).is_some() {
                     return Err(err("ambiguous_parent", "Multiple parent links"));
                 }
-                if item.kind != "mesh" || target_item.kind != "mesh" {
+                let parentable = |kind: &str| kind == "mesh" || legacy && legacy_locator(kind);
+                if !parentable(&item.kind) || !parentable(&target_item.kind) {
                     bad.entry(item.id)
                         .or_default()
                         .push("unsupported non-mesh parent".into());
@@ -1178,6 +1276,14 @@ fn item_links(
         }
     }
     Ok(())
+}
+
+fn legacy_visibility(item: &super::decode::Item) -> (bool, bool) {
+    match item.channels.get("visible").and_then(Value::text) {
+        Some("off") => (false, false),
+        Some("allOff") => (false, true),
+        _ => (true, false),
+    }
 }
 
 /// A mesh item needs its one layer; format 4.x also checks its visibility.
@@ -1210,7 +1316,7 @@ fn mesh_item_check(
         if item
             .channels
             .get("visible")
-            .is_some_and(|v| !matches!(v.text(), Some("default" | "off")))
+            .is_some_and(|v| !matches!(v.text(), Some("default" | "off" | "on" | "allOff")))
         {
             bad.entry(item.id)
                 .or_default()
@@ -1341,7 +1447,11 @@ fn local_transforms(
     // the mesh points (LXO-LEG-Q02).
     let mut baked: BTreeMap<u32, glam::DMat4> = BTreeMap::new();
     let no_stack = BTreeMap::new();
-    for item in raw.items.values().filter(|i| i.kind == "mesh") {
+    for item in raw
+        .items
+        .values()
+        .filter(|i| i.kind == "mesh" || legacy && legacy_locator(&i.kind))
+    {
         // LEG-09/10: in format 4.x any of the three core items may be
         // absent (identity for that part), but at most one of each.
         let stack = match transforms.get(&item.id) {
@@ -1370,6 +1480,11 @@ fn local_transforms(
                         report.omit(omission);
                     }
                     if let Some(rest) = placed.baked {
+                        if legacy_locator(&item.kind) {
+                            bad.entry(item.id)
+                                .or_default()
+                                .push("singular locator transform".into());
+                        }
                         baked.insert(item.id, rest);
                     }
                     legacy_tr = Some(placed.transform);
@@ -1394,7 +1509,8 @@ fn local_transforms(
             }
         }
         let tr = core_transform(raw, item, parts, bad)?;
-        if let Some(parent) = parents.get(&item.id)
+        if !legacy
+            && let Some(parent) = parents.get(&item.id)
             && (item.channels.get("visible").and_then(Value::text) == Some("off")
                 || raw.items[parent]
                     .channels
@@ -1568,7 +1684,7 @@ fn layer_items(
     c: &mut Control<'_>,
 ) -> Result<Vec<Item>> {
     let Placement { mut local, baked } = placement;
-    let mut items = Vec::new();
+    let mut items = legacy_parent_items(raw, &layers, rejected, &local, parents, c)?;
     for (id, l) in layers {
         c.check("scene conversion")?;
         if rejected.contains(&id) {
@@ -1591,50 +1707,95 @@ fn layer_items(
         // points and polygons were charged when they were read, so they
         // aren't charged a second time here (that doubled an old file's
         // cost against the 16/17 reader's).
-        items.push(crate::ItemData {
-            id: u64::from(id) + 1,
-            name: source.name.clone(),
-            source_id: Some(id),
-            source_display_name: source.visible_name.clone(),
-            subdivision: None,
-            backdrop: None,
-            camera: None,
-            light: None,
-            texture: None,
-            locator: None,
-            environment: None,
-            // Editor Color: the COLR item tag (IC-Q1); missing, "none" or
-            // an unknown name is none.
-            common: crate::item_common::ItemCommon {
-                editor_color: source
-                    .tags
-                    .iter()
-                    .find(|t| &t.id == b"COLR")
-                    .and_then(|t| crate::EditorColor::from_name(&t.value)),
-                ..Default::default()
-            },
-            elements: Default::default(),
-            hides_children: false,
-            mesh_stack: None,
-            kit: None,
-            volume: None,
-            splats: None,
-            instance_of: None,
-            replicator: None,
-            falloff: None,
-            multires: None,
-            usd_origin: None,
-            reference: None,
-            generator: None,
-            push_apart: None,
-            visible: source.channels.get("visible").and_then(Value::text) != Some("off"),
-            parent: parents.get(&id).map(|p| u64::from(*p) + 1),
-            transform: tr,
-            transform_stack: None,
-            mesh: l.mesh.into(),
-        });
+        let (visible, hides_children) = legacy_visibility(source);
+        items.push(
+            crate::ItemData {
+                id: u64::from(id) + 1,
+                name: source.name.clone(),
+                source_id: Some(id),
+                source_display_name: source.visible_name.clone(),
+                subdivision: None,
+                backdrop: None,
+                camera: None,
+                light: None,
+                texture: None,
+                locator: None,
+                environment: None,
+                // Editor Color: the COLR item tag (IC-Q1); missing, "none" or
+                // an unknown name is none.
+                common: crate::item_common::ItemCommon {
+                    editor_color: source
+                        .tags
+                        .iter()
+                        .find(|t| &t.id == b"COLR")
+                        .and_then(|t| crate::EditorColor::from_name(&t.value)),
+                    ..Default::default()
+                },
+                elements: Default::default(),
+                hides_children,
+                mesh_stack: None,
+                kit: None,
+                volume: None,
+                splats: None,
+                instance_of: None,
+                replicator: None,
+                falloff: None,
+                multires: None,
+                usd_origin: None,
+                reference: None,
+                generator: None,
+                push_apart: None,
+                visible,
+                parent: parents.get(&id).map(|p| u64::from(*p) + 1),
+                transform: tr,
+                transform_stack: None,
+                mesh: l.mesh.into(),
+            }
+            .into(),
+        );
     }
-    Ok(items.into_iter().map(Into::into).collect())
+    Ok(items)
+}
+
+/// Keep only locators that place imported meshes. Their local matrices
+/// and visibility remain in the scene hierarchy (LEG-Q10).
+fn legacy_parent_items(
+    raw: &Raw<'_>,
+    layers: &BTreeMap<u32, Layer>,
+    rejected: &BTreeSet<u32>,
+    local: &BTreeMap<u32, Transform>,
+    parents: &BTreeMap<u32, u32>,
+    c: &mut Control<'_>,
+) -> Result<Vec<Item>> {
+    let mut included = BTreeSet::new();
+    let mut items = Vec::new();
+    for &mesh in layers.keys().filter(|id| !rejected.contains(id)) {
+        let mut next = parents.get(&mesh);
+        while let Some(&id) = next {
+            let source = &raw.items[&id];
+            if !legacy_locator(&source.kind) || !included.insert(id) {
+                break;
+            }
+            c.check("legacy parent conversion")?;
+            let transform = local.get(&id).ok_or_else(|| {
+                err(
+                    "unsupported_transform_stack",
+                    "No complete parent transform",
+                )
+            })?;
+            let mut item =
+                super::phase1::layer_item(u64::from(id) + 1, source.name.clone(), Mesh::default());
+            item.source_id = Some(id);
+            item.source_display_name = source.visible_name.clone();
+            item.locator = Some(crate::locator::LocatorKind::Group);
+            item.parent = parents.get(&id).map(|&p| u64::from(p) + 1);
+            (item.visible, item.hides_children) = legacy_visibility(source);
+            item.transform = transform.clone();
+            items.push(item.into());
+            next = parents.get(&id);
+        }
+    }
+    Ok(items)
 }
 
 fn loose_items(
@@ -1737,11 +1898,11 @@ fn count_imported(scene: &Scene, report: &mut Report) {
     let mut uv = Vec::new();
     let mut materials = BTreeSet::new();
     let mut parts = BTreeSet::new();
-    for item in &scene.items {
+    for item in scene.items.iter().filter(|i| i.is_mesh()) {
         report.meshes += 1;
         report.points += item.mesh.vertices.len();
         report.polygons += item.mesh.faces.len();
-        if !item.visible {
+        if !scene.shows(item) {
             report.hidden += 1;
         }
         for name in item.mesh.uv_maps.keys() {
@@ -1813,8 +1974,8 @@ pub fn convert(mut raw: Raw<'_>, c: &mut Control<'_>, preset: bool) -> Result<Ca
     let first = scene
         .items
         .iter()
-        .find(|i| i.visible)
-        .or(scene.items.first())
+        .find(|i| i.is_mesh() && scene.shows(i))
+        .or_else(|| scene.items.iter().find(|i| i.is_mesh()))
         .map(|i| i.id);
     scene.select_item(first);
     c.check("candidate validation")?;
@@ -2559,8 +2720,12 @@ mod legacy_relax_tests {
             set_stack(raw, mesh, stack);
         })
         .unwrap_err();
-        // Refused by the dependency check before the stack is read.
-        assert!(e.detail.contains("locator 'Odd'"), "{e}");
+        // Locators can parent a mesh, but cannot be transform stack entries.
+        assert!(
+            e.detail
+                .contains("locator item 'Odd' in the transform stack"),
+            "{e}"
+        );
     }
 
     #[test]
@@ -2775,7 +2940,7 @@ mod legacy_relax_tests {
         assert_eq!(e.category, "unsupported_procedural_modelling");
         assert_eq!(
             e.to_string(),
-            "This file uses procedural modelling (Curve Fill, Matrix Compose, Push, pmodel.someNewOp), which Operandi can't import yet."
+            "This file uses procedural modelling (Curve Fill, Push, pmodel.someNewOp), which Operandi can't import yet."
         );
     }
 }

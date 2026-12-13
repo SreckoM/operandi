@@ -38,6 +38,7 @@ crates/operandi-core/src/rigging/acs3_biped.rs,
 crates/operandi-core/src/rigging/acs3_controllers.rs,
 crates/operandi-core/src/rigging/acs3_ik.rs,
 crates/operandi-core/src/rigging/acs3_ikfk.rs,
+crates/operandi-core/src/rigging/acs3_rig_clay.rs,
 crates/operandi-core/src/rigging/acs3_spline_spine.rs,
 crates/operandi-app/src/rigging/character_rig_ui.rs) is ported from it:
 its code and its Biped preset's data are carried over to Rust (from

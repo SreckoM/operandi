@@ -63,23 +63,32 @@ impl ActionContext {
 }
 
 /// A-ELEM's axes from an element's `normal` and, for an edge, its own
-/// direction `along` (zero otherwise): Z along the normal; X the edge's
-/// direction made square to Z, otherwise world X made square to Z (world Z
-/// when Z runs along X); Y = Z × X. No normal (a wire) gives World.
+/// direction `along` (zero otherwise). A usable edge direction fixes X and
+/// Z follows the normal made square to X. Otherwise Z follows the normal
+/// and X follows world X made square to Z (world Z when Z runs along X).
+/// Y = Z × X. No normal (a wire) gives World.
 pub fn element_axes(normal: DVec3, along: DVec3) -> DMat3 {
+    // Inputs this close to parallel cannot reliably fix both axes.
+    const MIN_AXIS_SEPARATION: f64 = 1e-6;
     let Some(z) = normal.try_normalize().filter(|z| z.is_finite()) else {
         return DMat3::IDENTITY;
     };
+    // A warped polygon's normal can lean along the edge. Keep X on the
+    // picked edge (A-ELEM, UIC-320) and square the normal to it.
+    let x = along.normalize_or_zero();
+    let y = z.cross(x);
+    if y.length() > MIN_AXIS_SEPARATION {
+        let y = y.normalize();
+        return DMat3::from_cols(x, y, x.cross(y));
+    }
+
     // `v` laid square to Z, unless it runs along Z.
     let across = |v: DVec3| {
         let v = v.normalize_or_zero();
         let flat = v - z * v.dot(z);
-        (flat.is_finite() && flat.length() > 1e-6).then(|| flat.normalize())
+        (flat.is_finite() && flat.length() > MIN_AXIS_SEPARATION).then(|| flat.normalize())
     };
-    match across(along)
-        .or_else(|| across(DVec3::X))
-        .or_else(|| across(DVec3::Z))
-    {
+    match across(DVec3::X).or_else(|| across(DVec3::Z)) {
         Some(x) => DMat3::from_cols(x, z.cross(x), z),
         None => DMat3::IDENTITY,
     }

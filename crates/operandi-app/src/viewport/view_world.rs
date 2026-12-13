@@ -1036,10 +1036,10 @@ impl<'a> WorldFrame<'a> {
                 &mut draw.overlay,
             );
         }
-        // MeshBlend strips, hovered and selected (#114).
-        if self.strips.item == Some(item.id) && !self.strips.marks.is_empty() {
+        // MeshBlend strips (#114) and the hovered Rig Clay region.
+        if let Some(faces) = self.strips.faces(item.id) {
             draw.overlay_look = group;
-            let mut marks: Vec<_> = self.strips.marks.iter().collect();
+            let mut marks: Vec<_> = faces.iter().collect();
             marks.sort_unstable_by_key(|(f, _)| **f);
             for (&f, &color) in marks {
                 crate::gpu_scene::highlight(
@@ -1140,7 +1140,7 @@ impl<'a> WorldFrame<'a> {
         let mirror_vertices = self.mirror_vertices;
         let radii = self.radii;
         let topology = draw.topology;
-        let shows_selections = self.selections_drawn;
+        let shows_vertex_selection = selection.mode == Mode::Vertex && self.selections_drawn;
         for &index in &self.plan.active_indices {
             let item = &display_scene.items[index];
             if item.is_static_mesh() {
@@ -1150,7 +1150,14 @@ impl<'a> WorldFrame<'a> {
                 continue;
             };
             let (item, matrix) = self.placed(item, matrix);
-            let mirror = if selection.item == Some(item.id) {
+            // Stored point selections belong to Vertex mode (SEL-017/018),
+            // including the Vertex mode chosen by an inferring tool.
+            let selected = if shows_vertex_selection {
+                selection.vertices_of(item.id)
+            } else {
+                &[]
+            };
+            let mirror = if !selected.is_empty() && selection.item == Some(item.id) {
                 mirror_vertices.iter().copied().collect()
             } else {
                 Default::default()
@@ -1162,12 +1169,7 @@ impl<'a> WorldFrame<'a> {
                 self.display.draws_points(selection.mode),
                 // LCK-23: locked points show in Vertex and Edge mode.
                 matches!(selection.mode, Mode::Vertex | Mode::Edge),
-                // Show Selections off: no point shows as selected.
-                if shows_selections {
-                    selection.vertices_of(item.id)
-                } else {
-                    &[]
-                },
+                selected,
                 &mirror,
                 radii,
                 live,
@@ -1190,17 +1192,16 @@ impl<'a> WorldFrame<'a> {
             // Selected points come last (six corners each); only
             // Vertex mode draws every selected one.
             let mut xray_from = u32::MAX;
-            if selection.mode == Mode::Vertex && shows_selections {
+            if !selected.is_empty() {
                 let n = item.mesh.vertices.len();
                 let mut seen = vec![false; n];
-                let selected = selection
-                    .vertices_of(item.id)
+                let selected_count = selected
                     .iter()
                     .filter(|&&v| {
                         (v as usize) < n && !std::mem::replace(&mut seen[v as usize], true)
                     })
                     .count();
-                xray_from = (dots.len().saturating_sub(selected * CORNERS_PER_DOT)) as u32;
+                xray_from = (dots.len().saturating_sub(selected_count * CORNERS_PER_DOT)) as u32;
             }
             draw.dots
                 .push((item.id, generation, dots, placement, xray_from));

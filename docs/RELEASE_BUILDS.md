@@ -43,6 +43,24 @@ It builds in a Rocky Linux 8 container (`scripts/linux-build-container/`),
 the same base Blender's own Linux builds use, and writes the same AppImage
 name. Use this one for builds you hand to other people.
 
+### Linux in WSL
+
+The Windows build machine's WSL Debian can build the Linux test build
+too, in the same container, instead of GitHub's machine
+(`OPERANDI_LINUX_WSL=<user>@<windows machine> scripts/test-build.sh`).
+Once, in that Debian:
+
+```bash
+sudo apt-get update && sudo apt-get install -y git git-lfs podman uidmap slirp4netns fuse-overlayfs
+git clone https://github.com/operandi3d/operandi.git ~/Development/Operandi
+```
+
+`/etc/wsl.conf` should have `systemd=true` under `[boot]`. The checkout
+lives on WSL's own disk (not `/mnt/c`), and keeps the container image, the
+Cycles build and the Rust build between runs, so a test build only
+rebuilds what changed. It shares the machine with the Windows build, which
+runs at the same time.
+
 ## Windows VM (Windows 11 or Server 2022, x86_64)
 
 Install once:

@@ -70,6 +70,7 @@ pub struct EnvelopeReference {
 }
 pub struct Raw<'a> {
     pub profile: String,
+    character_preset: bool,
     pub names: Vec<String>,
     pub tags: Vec<String>,
     pub items: BTreeMap<u32, Item>,
@@ -252,6 +253,7 @@ fn header<'a>(chunks: &[Chunk<'a>], c: &mut Control<'_>) -> Result<(Raw<'a>, boo
     }
     let mut raw = Raw {
         profile,
+        character_preset: false,
         names,
         tags,
         items: BTreeMap::new(),
@@ -352,6 +354,7 @@ fn foreign_item(
     let id = item.id;
     for sub in r.chunks_uncounted(c)? {
         if sub.id != *b"LINK" {
+            legacy_foreign_metadata(raw, &mut item, &sub, c)?;
             continue;
         }
         let mut s = Reader::new(sub.data, sub.offset);
@@ -382,6 +385,55 @@ fn foreign_item(
         None => {
             raw.items.insert(id, item);
         }
+    }
+    Ok(())
+}
+
+/// Keep the handful of foreign records needed for locator placement,
+/// matching influences and identifying leftover rig assemblies.
+fn legacy_foreign_metadata(
+    raw: &Raw<'_>,
+    item: &mut Item,
+    sub: &Chunk<'_>,
+    c: &mut Control<'_>,
+) -> Result<()> {
+    let mut r = Reader::new(sub.data, sub.offset);
+    if sub.id == *b"ITAG" && sub.data.starts_with(b"RSST") {
+        let id = r.id()?;
+        let value = r.string(c)?;
+        r.end()?;
+        c.charge(192)?;
+        item.tags.push(super::metadata::Tag {
+            id,
+            value,
+            offset: sub.offset,
+        });
+        return Ok(());
+    }
+    let key = if super::convert::legacy_locator(&item.kind) {
+        "visible"
+    } else if item.kind == "genInfluence" {
+        "name"
+    } else {
+        return Ok(());
+    };
+    let name = match &sub.id {
+        b"CHNS" | b"CHNL" => r.string(c)?,
+        b"CHAN" => match raw.names.get(r.vx()? as usize) {
+            Some(name) if name == key => key.to_owned(),
+            _ => return Ok(()),
+        },
+        _ => return Ok(()),
+    };
+    if name == key {
+        let value = if sub.id == *b"CHNS" {
+            Value::Text(r.string(c)?)
+        } else {
+            let kind = r.u16()?;
+            value(&mut r, kind, c)?
+        };
+        r.end()?;
+        insert_legacy(item, name, value);
     }
     Ok(())
 }
@@ -448,10 +500,20 @@ fn item_record(
             let name = s.string(c)?;
             let value = Value::Text(s.string(c)?);
             s.end()?;
-            if matches!(
-                item.kind.as_str(),
-                "mesh" | "translation" | "rotation" | "scale" | "transform" | "meshInst"
-            ) {
+            let legacy_metadata = legacy
+                && matches!(
+                    (name.as_str(), value.text()),
+                    ("ecCmdString", Some("")) | ("rsName", Some("PathMesh"))
+                );
+            if legacy_metadata {
+                raw.report.omit("ACS3 path mesh metadata not imported");
+            }
+            if !(legacy_metadata || legacy && name == "visible")
+                && matches!(
+                    item.kind.as_str(),
+                    "mesh" | "translation" | "rotation" | "scale" | "transform" | "meshInst"
+                )
+            {
                 item.unsupported
                     .push(format!("unsupported modeling ITEM.CHNS {name}"));
             }
@@ -623,7 +685,20 @@ fn item_tag(
         raw.report.omit("preset item tags not imported");
         return Ok(());
     }
-    if !s.done() || !super::metadata::tag_allowed(&item.kind, id, &value) {
+    // LEG-Q08: ACS3 scene and item metadata has no cage semantics.
+    if legacy
+        && s.done()
+        && (matches!(
+            &id,
+            b"IDSD" | b"IDSS" | b"PSTL" | b"RPBM" | b"RSIF" | b"RSIS" | b"RSIT" | b"RSXL"
+        ) || id == *b"RSID" && value == "pathMesh")
+    {
+        raw.report.omit("ACS3 item metadata tags not imported");
+        return Ok(());
+    }
+    if !s.done()
+        || !(legacy && id == *b"RSST" || super::metadata::tag_allowed(&item.kind, id, &value))
+    {
         // Format 4.x: an unknown tag only matters on
         // an item Operandi imports.
         if legacy {
@@ -692,7 +767,13 @@ fn decode_action(
                 }
                 s.end()?;
             }
-            b"CHAN" => action_channel(raw, &mut action, &sub, &mut s, c, legacy, owner)?,
+            b"CHAN" | b"CHNN" | b"CHNL" if sub.id == *b"CHAN" || raw.character_preset => {
+                action_channel(raw, &mut action, &sub, &mut s, c, legacy, owner)?;
+            }
+            b"GRAD" if raw.character_preset && raw.names.is_empty() => {
+                raw.report
+                    .omit("preset action gradients without a channel table");
+            }
             b"GRAD" => {
                 let owner = owner
                     .ok_or_else(|| s.error("missing_action_owner", "ACTN.GRAD before ITEM"))?;
@@ -716,9 +797,15 @@ fn decode_action(
                 let owner = owner
                     .ok_or_else(|| s.error("missing_action_owner", "ACTN.CHNS before ITEM"))?;
                 let legacy_name = s.string(c)?;
-                let name = named(&raw.names, s.vx()?, sub.offset, c)?;
+                let index = s.vx()?;
+                let name =
+                    if raw.character_preset && raw.names.is_empty() && !legacy_name.is_empty() {
+                        legacy_name.clone()
+                    } else {
+                        named(&raw.names, index, sub.offset, c)?
+                    };
                 let value = s.string(c)?;
-                let profile = legacy_name.is_empty() && s.done();
+                let profile = (legacy_name.is_empty() || raw.character_preset) && s.done();
                 s.take(s.data.len() - s.pos)?;
                 c.charge(256)?;
                 if !string_keys.insert((owner, name.clone())) {
@@ -761,7 +848,11 @@ fn action_channel(
     owner: Option<u32>,
 ) -> Result<()> {
     let id = action.id;
-    let key = named(&raw.names, s.vx()?, sub.offset, c)?;
+    let key = if sub.id == *b"CHAN" {
+        named(&raw.names, s.vx()?, sub.offset, c)?
+    } else {
+        s.string(c)?
+    };
     let kind = s.u16()?;
     // LEG-08: flagged and unflagged types are the same.
     let kind = if legacy && matches!(kind, 0x21..=0x23 | 0x31..=0x33) {
@@ -769,7 +860,7 @@ fn action_channel(
     } else {
         kind
     };
-    let env = s.vx()?;
+    let env = if sub.id == *b"CHNL" { 0 } else { s.vx()? };
     if legacy && (!matches!(kind, 1..=3 | 17..=19) || matches!(kind, 1..=3) && env != 0) {
         let owner =
             owner.ok_or_else(|| s.error("missing_action_owner", "ACTN.CHAN before ITEM"))?;
@@ -905,7 +996,16 @@ fn check_references(raw: &Raw<'_>) -> Result<()> {
 }
 
 pub fn decode<'a>(chunks: &[Chunk<'a>], c: &mut Control<'_>) -> Result<Raw<'a>> {
+    decode_form(chunks, c, false)
+}
+
+pub(super) fn decode_form<'a>(
+    chunks: &[Chunk<'a>],
+    c: &mut Control<'_>,
+    character_preset: bool,
+) -> Result<Raw<'a>> {
     let (mut raw, legacy) = header(chunks, c)?;
+    raw.character_preset = character_preset;
     for ch in chunks {
         c.check("inventory")?;
         c.at = Some((ch.id, ch.offset));

@@ -101,7 +101,8 @@ pub(crate) enum Choose {
         title: &'static str,
         name: Option<String>,
         filter: &'static str,
-        extension: &'static str,
+        /// The extensions the panel lists; a save takes the first.
+        extensions: &'static [&'static str],
     },
     /// A key map file (input_map_files.rs, G9): where to export one,
     /// `name` suggested, or with no name one to import (Operandi's `.json`
@@ -288,7 +289,7 @@ impl Pending {
 fn readable(scene: bool) -> Vec<String> {
     let mut list: Vec<String> = vec!["lxo".into()];
     if scene {
-        list.push("opscene".into());
+        list.extend(["opscene".into(), "lxp".into()]);
     }
     // Built-in types, then those of kits that are on (KIT-1).
     list.extend(
@@ -509,12 +510,12 @@ fn asset_panel(request: Choose) -> Answer {
             title,
             name,
             filter,
-            extension,
+            extensions,
         } => {
             let d = D::new()
                 .set_title(title)
                 .set_directory(folder)
-                .add_filter(filter, &[extension]);
+                .add_filter(filter, extensions);
             save_or_pick(d, name)
         }
         Choose::KeyMapFile { folder, name } => {
@@ -1046,8 +1047,11 @@ mod tests {
         let imports = readable(false);
         let open = readable(true);
         assert_eq!(&imports[..2], ["lxo", "LXO"]);
-        assert_eq!(&open[..4], ["lxo", "LXO", "opscene", "OPSCENE"]);
-        assert_eq!(&open[4..], &imports[2..]);
+        assert_eq!(
+            &open[..6],
+            ["lxo", "LXO", "opscene", "OPSCENE", "lxp", "LXP"]
+        );
+        assert_eq!(&open[6..], &imports[2..]);
         // Built-in types first; a kit's (kit_commands_tests) may follow.
         assert!(imports.len() >= 2 + 2 * operandi_core::interchange::IMPORT_EXTENSIONS.len());
         for (pair, extension) in imports[2..]

@@ -364,6 +364,7 @@ pub const KINDS: &[&str] = &[
     // The Auto Rig's retarget skeleton drive (acs3_retarget_skeleton.rs); not in the menus.
     "retargetDrive",
     super::acs3_eyelids::CONSTRAINT,
+    super::acs3_root_motion::KIND,
     super::acs3_muscle_joint::CONSTRAINT,
     crate::rigging::acs3_car::KIND,
     crate::rigging::acs3_car::BODY_PIVOT,
@@ -744,6 +745,10 @@ pub fn clean(v: f64) -> f64 {
 /// Channel reads and writes for piece and pivot channels (animation.rs
 /// routes `ChannelKey`s here first). `None`: not a rig channel.
 pub fn read(scene: &crate::Scene, item: u64, name: &str) -> Option<Option<f64>> {
+    // Mesh Stack op values (`op<id>.<name>`, meshop_channels.rs).
+    if let Some(v) = crate::meshops::meshop_channels::read(scene, item, name) {
+        return Some(v);
+    }
     if let Some(piece) = scene.animation.rig.piece(item) {
         return Some(piece.get(name));
     }
@@ -776,6 +781,9 @@ pub fn write(
     name: &str,
     value: f64,
 ) -> Option<Result<(), String>> {
+    if let Some(r) = crate::meshops::meshop_channels::write(scene, item, name, value) {
+        return Some(r);
+    }
     if let Some(piece) = scene.animation.rig.piece_mut(item) {
         return Some(piece.set(name, value));
     }
@@ -798,6 +806,12 @@ pub fn write(
         pivots.remove(&item);
     }
     Some(Ok(()))
+}
+
+/// The Mesh Stack op channels of item `id` (meshop_channels.rs), so they
+/// list, key and link like the item's own.
+pub fn op_channel_names(scene: &crate::Scene, id: u64) -> Vec<String> {
+    crate::meshops::meshop_channels::names(scene, id)
 }
 
 /// `pivot.pos.X` → ("pos", 0).

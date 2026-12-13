@@ -26,7 +26,9 @@ Export writes the minimal "LXE" profile Operandi reads back.
 - `acs3_rig_read.rs` reads ACS3 rigs (modules, guide places, panels);
   `acs3_import.rs` maps them module by module onto Auto Rig and drops
   the rig's own items before the scene conversion (spec lxo-acs3-rigs).
-  Both readers call it: `phase1::read` and the legacy branch in `mod.rs`.
+  Both scene readers call it. The legacy branch in `mod.rs` also takes
+  format 4.1 character presets (`LXPR`) and uses their saved mesh-to-rig
+  associations to rebuild skins and rigid attachments.
 - `rig_import.rs`, `user_channels.rs`, `cameras_lights.rs`,
   `schematic_import.rs`: the rest of the scene.
 - `export.rs` (+ `export/tests.rs`) and `lxe.rs`: export and its read-back

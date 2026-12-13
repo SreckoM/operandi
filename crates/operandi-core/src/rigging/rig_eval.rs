@@ -566,6 +566,7 @@ fn constrain(scene: &Scene, p: &Piece, w: DMat4, look: &dyn Fn(u64) -> DMat4) ->
         crate::rigging::acs3_car::KIND | crate::rigging::acs3_car::BODY_PIVOT => {
             crate::rigging::acs3_car::constrain(scene, p, w, look)
         }
+        super::acs3_root_motion::KIND => super::acs3_root_motion::counter(p, w, look),
         "twist" => crate::rigging::acs3_twist::constrain(p, w, look),
         "aimStretch" => crate::rigging::acs3_aim::stretch(p, w, look),
         super::acs3_eyelids::CONSTRAINT => super::acs3_eyelids::constrain(p, w, look),

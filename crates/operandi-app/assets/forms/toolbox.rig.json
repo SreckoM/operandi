@@ -905,6 +905,14 @@
       "label": "Mirror Muscle",
       "icon": "mirror-muscle",
       "tooltip": "Make the selected muscle's twin on the other side, or bring the twin up to date (MU-82) · operandi.muscle.mirror"
+    },
+    {
+      "command": "operandi.acs.clayMode",
+      "label": "Rig Clay",
+      "tooltip": "Hover a mesh region to highlight it. Click to select its controller or Shift-click to add it."
+    },
+    {
+      "widget": "acs.clayControls"
     }
   ]
 }

@@ -1178,6 +1178,10 @@ controller, the legs-IK / arms-FK defaults).
 Phase 2 step 4, `acs3_ikfk.rs` (also with the notice): the IK/FK
 switcher and its matching (`rs/ikfk.py`).
 
+Rig Clay (`acs3_rig_clay.rs`) follows Auto Setup, assignment, clearing,
+and symmetry in ACS3's `rig_clay_op.py` and `rs_cmd_rig_clay.py`.
+Operandi supplies its own polygon identity, viewport selection and highlights.
+
 ## qk screws (2026-11-30, Screw op; GitHub #185)
 
 The Screw Mesh Stack op (`operandi-core/src/meshops/meshop_screw.rs`,

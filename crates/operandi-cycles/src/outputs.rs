@@ -422,208 +422,28 @@ pub fn output_pictures_in(
     context: &OutputContext,
 ) -> Vec<(String, Vec<f32>)> {
     let n = image.width as usize * image.height as usize;
-    let light_group = |name: &str| {
-        image
-            .light_groups
-            .iter()
-            .find(|(g, _)| g == name)
-            .map(|(_, v)| v)
-    };
     let recipes = recipes(outputs);
-    // Shaded AA Samples (RO-Q29): the pass holds each pixel's samples as a
-    // share of the samples rendered; the heat map runs from the adaptive
-    // minimum (blue) to Maximum Quality (red).
-    let rendered = image.samples.max(1) as f32;
-    let most = context.max_samples.max(image.samples).max(1);
-    let least = adaptive_min_samples(context.adaptive_threshold, most).unwrap_or(most) as f32;
-    let most = most as f32;
-    let pass = |p: Pass| image.passes.iter().find(|(q, _)| *q == p).map(|(_, v)| v);
-    let px =
-        |p: Pass, i: usize| pass(p).map_or([0.; 3], |v| [v[i * 4], v[i * 4 + 1], v[i * 4 + 2]]);
-    let value = |v: MaterialValue| image.values.iter().find(|(w, _)| *w == v).map(|(_, p)| p);
+    let samples = SampleRange::of(image, context);
     let groups = group_passes(outputs);
     outputs
         .iter()
         .zip(groups)
         .zip(&recipes)
         .map(|((o, group), recipe)| {
-            let group_pictures: Vec<&Vec<f32>> = recipe
-                .iter()
-                .flat_map(|r| &r.terms)
-                .filter_map(|t| match t {
-                    Term::Group(g) => Some(context.groups(g)),
-                    _ => None,
-                })
-                .flatten()
-                .filter_map(|name| light_group(&name))
-                .collect();
-            let px_group = |i: usize| {
-                let mut c = [0f32; 3];
-                for p in &group_pictures {
-                    for k in 0..3 {
-                        c[k] += p[i * 4 + k];
-                    }
-                }
-                c
+            let source = PixelSource {
+                image,
+                recipe: recipe.as_ref(),
+                group_pictures: recipe_group_pictures(recipe.as_ref(), image, context),
+                samples,
             };
-            use OutputEffect as O;
             let mut rgba = vec![0f32; n * 4];
             for i in 0..n {
-                let alpha = image.rgba[i * 4 + 3];
-                let c: [f32; 3] = match o.effect {
-                    O::FinalColor => [0, 1, 2].map(|k| image.rgba[i * 4 + k]),
-                    O::Alpha => [alpha; 3],
-                    O::Depth => {
-                        // Nothing hit: Cycles' far value; remapped it is black.
-                        let d = f64::from(px(Pass::Depth, i)[0]);
-                        let d = if alpha <= 0. { f64::from(f32::MAX) } else { d };
-                        [depth_value(d, &o.settings) as f32; 3]
-                    }
-                    O::ShadingNormal | O::GeometricNormal => {
-                        let v = px(Pass::Normal, i);
-                        if o.settings.normalize {
-                            let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-                            if l > 0. { v.map(|x| x / l) } else { v }
-                        } else {
-                            v
-                        }
-                    }
-                    O::DiffuseShadingTotal
-                    | O::DiffuseShadingDirect
-                    | O::DiffuseShadingIndirect => {
-                        let (d, ind) = (px(Pass::DiffuseDirect, i), px(Pass::DiffuseIndirect, i));
-                        let col = px(Pass::DiffuseColor, i);
-                        [0, 1, 2].map(|k| {
-                            let light = match o.effect {
-                                O::DiffuseShadingDirect => d[k],
-                                O::DiffuseShadingIndirect => ind[k],
-                                _ => d[k] + ind[k],
-                            };
-                            light * col[k]
-                        })
-                    }
-                    O::SpecularShading | O::ReflectionShading => {
-                        let (d, ind, col) = (
-                            px(Pass::GlossyDirect, i),
-                            px(Pass::GlossyIndirect, i),
-                            px(Pass::GlossyColor, i),
-                        );
-                        [0, 1, 2].map(|k| (d[k] + ind[k]) * col[k])
-                    }
-                    O::TransparentShading => {
-                        let (d, ind, col) = (
-                            px(Pass::TransmissionDirect, i),
-                            px(Pass::TransmissionIndirect, i),
-                            px(Pass::TransmissionColor, i),
-                        );
-                        [0, 1, 2].map(|k| (d[k] + ind[k]) * col[k])
-                    }
-                    O::LuminousShading => px(Pass::Emission, i),
-                    O::DiffuseColor => px(Pass::DiffuseColor, i),
-                    O::AmbientOcclusion => [px(Pass::Ao, i)[0]; 3],
-                    O::ObjectCoordinates => px(Pass::ObjectCoordinates, i),
-                    O::ShadingIncidence => [px(Pass::Incidence, i)[0]; 3],
-                    // Material values: grey ones carry their number in the
-                    // first float (MV-Q05; nothing hit stays 0).
-                    O::DiffuseAmount
-                    | O::DiffuseCoefficient
-                    | O::DiffuseEnergyConservation
-                    | O::DiffuseRoughness
-                    | O::SpecularCoefficient
-                    | O::ReflectionCoefficient
-                    | O::Roughness
-                    | O::SubsurfaceAmount
-                    | O::SubsurfaceColor
-                    | O::TransparentAmount
-                    | O::TransparentColor
-                    | O::Dpdu
-                    | O::Dpdv => {
-                        let v = o.effect.material_value().expect("a material value");
-                        value(v).map_or([0.; 3], |p| {
-                            if v.is_color() {
-                                [p[i * 4], p[i * 4 + 1], p[i * 4 + 2]]
-                            } else {
-                                [p[i * 4]; 3]
-                            }
-                        })
-                    }
-                    O::IlluminationDirect => px(Pass::DiffuseDirect, i),
-                    O::IlluminationIndirect => px(Pass::DiffuseIndirect, i),
-                    O::IlluminationTotal => {
-                        let (d, ind) = (px(Pass::DiffuseDirect, i), px(Pass::DiffuseIndirect, i));
-                        [0, 1, 2].map(|k| d[k] + ind[k])
-                    }
-                    O::UvCoordinates => px(Pass::Uv, i),
-                    O::SegmentId => px(Pass::Segment, i),
-                    // The preview: each pixel in its highest-coverage id's
-                    // colour (Cycles sorts the ranks, so that's the first).
-                    O::Cryptomatte => {
-                        match Pass::crypto(o.settings.cryptomatte_type, 0).and_then(pass) {
-                            Some(v) if v[i * 4 + 1] > 0. => id_color(v[i * 4]),
-                            _ => [0.; 3],
-                        }
-                    }
-                    // No Cycles pass yet: empty (RO-Q02).
-                    O::SubsurfaceShading | O::MotionVector => [0.; 3],
-                    // RO-Q18: the lamps' direct light with no shadows,
-                    // nothing else; Diffuse Shading adds the colour.
-                    O::IlluminationUnshadowed => px(Pass::UnshadowedDirect, i),
-                    O::DiffuseShadingUnshadowed => {
-                        let (d, col) = (px(Pass::UnshadowedDirect, i), px(Pass::DiffuseColor, i));
-                        [0, 1, 2].map(|k| d[k] * col[k])
-                    }
-                    O::LightPathExpressions => {
-                        let mut c = [0f32; 3];
-                        for t in recipe.iter().flat_map(|r| &r.terms) {
-                            let add = match t {
-                                Term::Combined => [0, 1, 2].map(|k| image.rgba[i * 4 + k]),
-                                Term::Group(_) => [0.; 3],
-                                Term::Shading(family, part) => {
-                                    let (d, ind, col) = family_passes(*family);
-                                    let (d, ind, col) = (px(d, i), px(ind, i), px(col, i));
-                                    [0, 1, 2].map(|k| {
-                                        let light = match part {
-                                            Part::Direct => d[k],
-                                            Part::Indirect => ind[k],
-                                            Part::Both => d[k] + ind[k],
-                                        };
-                                        light * col[k]
-                                    })
-                                }
-                                other => {
-                                    let mut sum = [0f32; 3];
-                                    for p in term_passes(other) {
-                                        let v = px(p, i);
-                                        for k in 0..3 {
-                                            sum[k] += v[k];
-                                        }
-                                    }
-                                    sum
-                                }
-                            };
-                            for k in 0..3 {
-                                c[k] += add[k];
-                            }
-                        }
-                        let g = px_group(i);
-                        [0, 1, 2].map(|k| c[k] + g[k])
-                    }
-                    // RO-Q29: every pixel red without adaptive sampling.
-                    O::ShadedAaSamples => {
-                        let t = match pass(Pass::SampleCount) {
-                            Some(v) if least < most => {
-                                (v[i * 4] * rendered - least) / (most - least)
-                            }
-                            _ => 1.,
-                        };
-                        heat_color(t)
-                    }
-                };
+                let c = source.pixel(o, i);
                 // RO-Q03 v2: only the group's surfaces fill it.
-                let cover = group.map_or(1., |g| px(g, i)[0].clamp(0., 1.));
+                let cover = group.map_or(1., |g| source.px(g, i)[0].clamp(0., 1.));
                 rgba[i * 4..i * 4 + 3].copy_from_slice(&c.map(|v| v * cover));
-                rgba[i * 4 + 3] = if o.effect == O::FinalColor {
-                    alpha * cover
+                rgba[i * 4 + 3] = if o.effect == OutputEffect::FinalColor {
+                    image.rgba[i * 4 + 3] * cover
                 } else {
                     1.
                 };
@@ -634,6 +454,252 @@ pub fn output_pictures_in(
             (o.name.clone(), rgba)
         })
         .collect()
+}
+
+/// Shaded AA Samples (RO-Q29): the pass holds each pixel's samples as a
+/// share of the samples rendered; the heat map runs from the adaptive
+/// minimum (blue) to Maximum Quality (red).
+#[derive(Clone, Copy, Debug)]
+struct SampleRange {
+    rendered: f32,
+    least: f32,
+    most: f32,
+}
+
+impl SampleRange {
+    fn of(image: &Image, context: &OutputContext) -> Self {
+        let most = context.max_samples.max(image.samples).max(1);
+        let least = adaptive_min_samples(context.adaptive_threshold, most).unwrap_or(most);
+        Self {
+            rendered: image.samples.max(1) as f32,
+            least: least as f32,
+            most: most as f32,
+        }
+    }
+}
+
+/// The light group pictures a Light Path Expressions recipe's groups read.
+fn recipe_group_pictures<'a>(
+    recipe: Option<&lpe::Recipe>,
+    image: &'a Image,
+    context: &OutputContext,
+) -> Vec<&'a Vec<f32>> {
+    recipe
+        .iter()
+        .flat_map(|r| &r.terms)
+        .filter_map(|t| match t {
+            Term::Group(g) => Some(context.groups(g)),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|name| {
+            image
+                .light_groups
+                .iter()
+                .find(|(g, _)| *g == name)
+                .map(|(_, v)| v)
+        })
+        .collect()
+}
+
+/// What one output's pixels are made from.
+struct PixelSource<'a> {
+    image: &'a Image,
+    /// The output's Light Path Expressions recipe, if it is one.
+    recipe: Option<&'a lpe::Recipe>,
+    /// The light group pictures the recipe's groups read.
+    group_pictures: Vec<&'a Vec<f32>>,
+    samples: SampleRange,
+}
+
+impl PixelSource<'_> {
+    fn pass(&self, p: Pass) -> Option<&Vec<f32>> {
+        self.image
+            .passes
+            .iter()
+            .find(|(q, _)| *q == p)
+            .map(|(_, v)| v)
+    }
+    /// Pass `p`'s colour at pixel `i` (black without the pass).
+    fn px(&self, p: Pass, i: usize) -> [f32; 3] {
+        self.pass(p)
+            .map_or([0.; 3], |v| [v[i * 4], v[i * 4 + 1], v[i * 4 + 2]])
+    }
+    /// Pixel `i` of output `o`, before group coverage and processing.
+    fn pixel(&self, o: &RenderOutput, i: usize) -> [f32; 3] {
+        use OutputEffect as O;
+        let image = self.image;
+        let px = |p: Pass| self.px(p, i);
+        match o.effect {
+            O::FinalColor => [0, 1, 2].map(|k| image.rgba[i * 4 + k]),
+            O::Alpha => [image.rgba[i * 4 + 3]; 3],
+            O::Depth => {
+                // Nothing hit: Cycles' far value; remapped it is black.
+                let d = f64::from(px(Pass::Depth)[0]);
+                let d = if image.rgba[i * 4 + 3] <= 0. {
+                    f64::from(f32::MAX)
+                } else {
+                    d
+                };
+                [depth_value(d, &o.settings) as f32; 3]
+            }
+            O::ShadingNormal | O::GeometricNormal => {
+                let v = px(Pass::Normal);
+                if o.settings.normalize {
+                    let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+                    if l > 0. { v.map(|x| x / l) } else { v }
+                } else {
+                    v
+                }
+            }
+            O::DiffuseShadingTotal | O::DiffuseShadingDirect | O::DiffuseShadingIndirect => {
+                let (d, ind) = (px(Pass::DiffuseDirect), px(Pass::DiffuseIndirect));
+                let col = px(Pass::DiffuseColor);
+                [0, 1, 2].map(|k| {
+                    let light = match o.effect {
+                        O::DiffuseShadingDirect => d[k],
+                        O::DiffuseShadingIndirect => ind[k],
+                        _ => d[k] + ind[k],
+                    };
+                    light * col[k]
+                })
+            }
+            O::SpecularShading | O::ReflectionShading => {
+                let (d, ind, col) = (
+                    px(Pass::GlossyDirect),
+                    px(Pass::GlossyIndirect),
+                    px(Pass::GlossyColor),
+                );
+                [0, 1, 2].map(|k| (d[k] + ind[k]) * col[k])
+            }
+            O::TransparentShading => {
+                let (d, ind, col) = (
+                    px(Pass::TransmissionDirect),
+                    px(Pass::TransmissionIndirect),
+                    px(Pass::TransmissionColor),
+                );
+                [0, 1, 2].map(|k| (d[k] + ind[k]) * col[k])
+            }
+            O::LuminousShading => px(Pass::Emission),
+            O::DiffuseColor => px(Pass::DiffuseColor),
+            O::AmbientOcclusion => [px(Pass::Ao)[0]; 3],
+            O::ObjectCoordinates => px(Pass::ObjectCoordinates),
+            O::ShadingIncidence => [px(Pass::Incidence)[0]; 3],
+            O::DiffuseAmount
+            | O::DiffuseCoefficient
+            | O::DiffuseEnergyConservation
+            | O::DiffuseRoughness
+            | O::SpecularCoefficient
+            | O::ReflectionCoefficient
+            | O::Roughness
+            | O::SubsurfaceAmount
+            | O::SubsurfaceColor
+            | O::TransparentAmount
+            | O::TransparentColor
+            | O::Dpdu
+            | O::Dpdv => self.material_value_pixel(o.effect, i),
+            O::IlluminationDirect => px(Pass::DiffuseDirect),
+            O::IlluminationIndirect => px(Pass::DiffuseIndirect),
+            O::IlluminationTotal => {
+                let (d, ind) = (px(Pass::DiffuseDirect), px(Pass::DiffuseIndirect));
+                [0, 1, 2].map(|k| d[k] + ind[k])
+            }
+            O::UvCoordinates => px(Pass::Uv),
+            O::SegmentId => px(Pass::Segment),
+            // The preview: each pixel in its highest-coverage id's
+            // colour (Cycles sorts the ranks, so that's the first).
+            O::Cryptomatte => {
+                match Pass::crypto(o.settings.cryptomatte_type, 0).and_then(|p| self.pass(p)) {
+                    Some(v) if v[i * 4 + 1] > 0. => id_color(v[i * 4]),
+                    _ => [0.; 3],
+                }
+            }
+            // No Cycles pass yet: empty (RO-Q02).
+            O::SubsurfaceShading | O::MotionVector => [0.; 3],
+            // RO-Q18: the lamps' direct light with no shadows,
+            // nothing else; Diffuse Shading adds the colour.
+            O::IlluminationUnshadowed => px(Pass::UnshadowedDirect),
+            O::DiffuseShadingUnshadowed => {
+                let (d, col) = (px(Pass::UnshadowedDirect), px(Pass::DiffuseColor));
+                [0, 1, 2].map(|k| d[k] * col[k])
+            }
+            O::LightPathExpressions => self.expression_pixel(i),
+            // RO-Q29: every pixel red without adaptive sampling.
+            O::ShadedAaSamples => {
+                let SampleRange {
+                    rendered,
+                    least,
+                    most,
+                } = self.samples;
+                let t = match self.pass(Pass::SampleCount) {
+                    Some(v) if least < most => (v[i * 4] * rendered - least) / (most - least),
+                    _ => 1.,
+                };
+                heat_color(t)
+            }
+        }
+    }
+    /// Material values: grey ones carry their number in the first float
+    /// (MV-Q05; nothing hit stays 0).
+    fn material_value_pixel(&self, effect: OutputEffect, i: usize) -> [f32; 3] {
+        let v = effect.material_value().expect("a material value");
+        let picture = self
+            .image
+            .values
+            .iter()
+            .find(|(w, _)| *w == v)
+            .map(|(_, p)| p);
+        picture.map_or([0.; 3], |p| {
+            if v.is_color() {
+                [p[i * 4], p[i * 4 + 1], p[i * 4 + 2]]
+            } else {
+                [p[i * 4]; 3]
+            }
+        })
+    }
+    /// A Light Path Expressions output's pixel: its recipe's terms summed,
+    /// plus the light groups it reads.
+    fn expression_pixel(&self, i: usize) -> [f32; 3] {
+        let image = self.image;
+        let mut c = [0f32; 3];
+        for t in self.recipe.iter().flat_map(|r| &r.terms) {
+            let add = match t {
+                Term::Combined => [0, 1, 2].map(|k| image.rgba[i * 4 + k]),
+                Term::Group(_) => [0.; 3],
+                Term::Shading(family, part) => {
+                    let (d, ind, col) = family_passes(*family);
+                    let (d, ind, col) = (self.px(d, i), self.px(ind, i), self.px(col, i));
+                    [0, 1, 2].map(|k| {
+                        let light = match part {
+                            Part::Direct => d[k],
+                            Part::Indirect => ind[k],
+                            Part::Both => d[k] + ind[k],
+                        };
+                        light * col[k]
+                    })
+                }
+                other => {
+                    let mut sum = [0f32; 3];
+                    for p in term_passes(other) {
+                        let v = self.px(p, i);
+                        for k in 0..3 {
+                            sum[k] += v[k];
+                        }
+                    }
+                    sum
+                }
+            };
+            for k in 0..3 {
+                c[k] += add[k];
+            }
+        }
+        for p in &self.group_pictures {
+            for k in 0..3 {
+                c[k] += p[i * 4 + k];
+            }
+        }
+        c
+    }
 }
 
 /// One cryptomatte type's raw layers for a file: `levels / 2` pictures of

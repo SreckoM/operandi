@@ -55,7 +55,7 @@ pub use crate::meshops::reference_files::{
 /// a window (the bridge, scripts): `Some(Some(command))` to dispatch,
 /// `Some(None)` when it ran here (Reload), `None` for another command.
 pub fn script_command(
-    e: &crate::Editor,
+    e: &mut crate::Editor,
     name: &str,
     a: &serde_json::Map<String, serde_json::Value>,
 ) -> Result<Option<Option<crate::Command>>> {
@@ -96,6 +96,9 @@ pub fn script_command(
             for file in reload_files(e, named(e)?, opt_str(a, "filename")?)? {
                 reload(&file);
             }
+            // The shown scene changed: a caller polling `revision` (an
+            // agent over the headless bridge) sees it. Not an undo step.
+            e.revision = e.revision.wrapping_add(1);
             None
         }
         _ => return Ok(None),

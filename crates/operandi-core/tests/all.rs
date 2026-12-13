@@ -73,6 +73,8 @@ mod acs3_ik;
 mod acs3_ikfk;
 #[path = "acs3_leftovers.rs"]
 mod acs3_leftovers;
+#[path = "acs3_lxp_presets.rs"]
+mod acs3_lxp_presets;
 #[path = "acs3_module_commands.rs"]
 mod acs3_module_commands;
 #[path = "acs3_modules.rs"]
@@ -85,6 +87,12 @@ mod acs3_retarget;
 mod acs3_retarget_biped;
 #[path = "acs3_retarget_skeleton.rs"]
 mod acs3_retarget_skeleton;
+#[path = "acs3_rig_clay.rs"]
+mod acs3_rig_clay;
+#[path = "acs3_root_motion.rs"]
+mod acs3_root_motion;
+#[path = "acs3_schemes.rs"]
+mod acs3_schemes;
 #[path = "acs3_skeleton_bake.rs"]
 mod acs3_skeleton_bake;
 #[path = "acs3_spaces.rs"]
@@ -560,6 +568,8 @@ mod lxo_budget_preflight;
 mod lxo_kept;
 #[path = "lxo_legacy.rs"]
 mod lxo_legacy;
+#[path = "lxo_legacy_acs3.rs"]
+mod lxo_legacy_acs3;
 #[path = "lxo_local_corpus.rs"]
 mod lxo_local_corpus;
 #[path = "lxo_mesh_preset.rs"]

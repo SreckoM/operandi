@@ -148,7 +148,9 @@ pub fn plan(rig: &CharacterRig) -> Vec<ControllerPlan> {
 /// The look of the controller with `role` (None if the template has no
 /// such controller).
 pub fn look(rig: &CharacterRig, role: &str) -> Option<Look> {
-    if let Some(look) = crate::rigging::acs3_car::panel_look(rig, role) {
+    if let Some(look) = super::acs3_root_motion::look(role)
+        .or_else(|| crate::rigging::acs3_car::panel_look(rig, role))
+    {
         return Some(look);
     }
     if super::acs3_muscle_joint::is_control(role)
@@ -332,6 +334,10 @@ pub fn built_elsewhere(role: &str) -> bool {
         || crate::rigging::acs3_panels::is_role(role)
         || crate::rigging::acs3_aim::is_role(role)
         || crate::rigging::acs3_base::is_role(role)
+        || matches!(
+            role,
+            super::acs3_root_motion::ROLE | super::acs3_root_motion::COUNTER
+        )
         || crate::rigging::acs3_retarget_skeleton::is_role(role)
         || super::acs3_muscle_joint::is_control(role)
 }
@@ -354,7 +360,7 @@ pub(crate) fn set_world(scene: &mut Scene, id: u64, world: DMat4) -> Result<()> 
 /// Makes joint `joint` follow controller `ctrl` with rest offset `offset`
 /// (the joint's matrix in the controller's space): its Transform
 /// constraint is made, or retargeted and given the new offset.
-fn follow(scene: &mut Scene, joint: u64, ctrl: u64, offset: DMat4) -> Result<()> {
+pub(super) fn follow(scene: &mut Scene, joint: u64, ctrl: u64, offset: DMat4) -> Result<()> {
     let pieces = &mut scene.animation.rig.pieces;
     if let Some(p) = pieces
         .iter_mut()

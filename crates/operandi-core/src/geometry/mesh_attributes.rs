@@ -26,6 +26,9 @@ pub struct TypedMap {
     pub points: BTreeMap<u32, Vec<f64>>,
     pub corners: Vec<Vec<Option<Vec<f64>>>>,
 }
+/// Internal corner record backing a durable polygon id for Rig Clay.
+pub(crate) const CLAY_POLYGON_ID: &str = "operandi.clayPolygonId";
+
 impl TypedMap {
     pub fn effective(&self, mesh: &Mesh, f: usize, c: usize) -> Option<Vec<f64>> {
         self.corners
@@ -162,7 +165,9 @@ impl MeshAttributes {
 
     /// Typed maps, and how many maps and sets a mesh may hold.
     fn validate_typed_maps(&self, mesh: &(impl MeshRead + ?Sized)) -> Result<()> {
-        if self.typed_maps.len() > 64
+        let user_maps =
+            self.typed_maps.len() - usize::from(self.typed_maps.contains_key(CLAY_POLYGON_ID));
+        if user_maps > 64
             || self.vertex_sets.len() > 1024
             || self.polygon_sets.len() > 1024
             || self.edge_sets.len() > 1024
@@ -174,7 +179,7 @@ impl MeshAttributes {
             let dimension = match m.kind.as_str() {
                 "uv2" => 2,
                 "weight1" => 1,
-                "rgba4" => 4,
+                "rgba4" | CLAY_POLYGON_ID => 4,
                 "normal3" | "relative_morph3" | "rgb3" | "vector3" | "absolute_position3"
                 | "pose_shape3" => 3,
                 "tangent_basis6" | "position_derivative6" => 6,
@@ -183,6 +188,8 @@ impl MeshAttributes {
             let valid = |v: &Vec<f64>| v.len() == dimension && v.iter().all(|x| x.is_finite());
             if name.len() > 1_048_576
                 || m.dimension as usize != dimension
+                || ((name == CLAY_POLYGON_ID || m.kind == CLAY_POLYGON_ID)
+                    && (name != &m.kind || !m.points.is_empty() || m.zero_default))
                 || m.points
                     .iter()
                     .any(|(&v, x)| v as usize >= mesh.point_count() || !valid(x))
