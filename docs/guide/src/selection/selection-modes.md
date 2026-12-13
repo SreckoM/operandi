@@ -19,6 +19,11 @@ Most tools work on what is selected. The selection mode says what a click picks:
 
 The buttons are at the left of the **Mode bar**. **Alt+Shift+Space** (**Select Next Mode**) steps through **Vertices**, **Edges** and **Polygons**. **Shift+Space** (**Toggle Item Mode**) switches to **Items**, and from **Items** (or **Center** or **Pivot**) back to the last of **Vertices**, **Edges** or **Polygons** you used (**Polygons** if you haven't used any yet).
 
+**Vertices**, **Edges** and **Polygons** each remember their selection. The
+view highlights the current mode's selection. For example, select two vertices
+and switch to **Edges** to work on edges. Switch back to **Vertices** to see
+the two selected vertices again.
+
 ### Space for the selection modes
 
 To switch modes with the space bar, put **Select Next Mode** on **Space** in **Edit > Input Map…** and give **Mini Properties** another key. Then **Space** steps through the component modes and **Shift+Space** goes to **Items** and back.

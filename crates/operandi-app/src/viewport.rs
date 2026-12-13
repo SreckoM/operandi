@@ -76,6 +76,8 @@ pub(crate) mod press_placement;
 pub(crate) mod right_press_center;
 pub(crate) mod ring_depth;
 #[cfg(test)]
+mod selection_highlight_tests;
+#[cfg(test)]
 pub(crate) mod transform_switch_handles_tests;
 pub(crate) mod tweak_view;
 pub(crate) mod twist_bevel_handles;
