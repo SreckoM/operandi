@@ -368,28 +368,6 @@ pub const GUIDES: [GuideDef; 49] = [
 
 const FINGERS: [&str; 5] = ["thumb", "index", "middle", "ring", "pinky"];
 
-/// The Biped's modules (ACS `rs.module` items): kind, side and options.
-pub fn modules() -> Vec<(&'static str, Side, &'static [&'static str])> {
-    let mut out: Vec<(&'static str, Side, &'static [&'static str])> = vec![
-        ("root", Side::Centre, &[]),
-        ("spine", Side::Centre, &["spine"]),
-        ("neck", Side::Centre, &["neck"]),
-        ("head", Side::Centre, &[]),
-        ("jaw", Side::Centre, &[]),
-        ("eyes", Side::Centre, &[]),
-    ];
-    for side in [Side::Left, Side::Right] {
-        out.push(("eyeball", side, &[]));
-        out.push(("shoulder", side, &[]));
-        out.push(("arm", side, &["upperArmTwist", "forearmTwist"]));
-        for finger in FINGERS {
-            out.push((finger, side, &[]));
-        }
-        out.push(("leg", side, &["thighTwist", "shinTwist"]));
-    }
-    out
-}
-
 /// ACS3's defaults: Vertebrae 4 (three between the spine root and the
 /// chest), Arm and Forearm Joints 3, Thigh Joints 3, Shin Joints 2 (the
 /// preset's counts; ACS counts the limb joint itself, we count the twist
@@ -671,13 +649,17 @@ pub fn look(module: &str, piece: &str) -> Look {
 }
 
 /// The bind skeleton for these options from guide positions (`at` gives a
-/// guide role's world position), built from the Biped's module list
+/// guide role's world position), built from the rig's module list
 /// (`acs3_modules::joints`). Parents first; under each joint its bone
 /// (the next joint of its chain) comes first.
-pub fn joints(o: &BipedOptions, at: &dyn Fn(&str) -> Result<DVec3>) -> Result<Vec<JointPlan>> {
+pub fn joints(
+    modules: &[ModuleInstance],
+    o: &BipedOptions,
+    at: &dyn Fn(&str) -> Result<DVec3>,
+) -> Result<Vec<JointPlan>> {
     let template: Vec<String> = guides(o.spine).into_iter().map(|g| g.0).collect();
     let guided = |role: &str| template.iter().any(|r| r == role);
-    acs3_modules::joints(&module_list(), o, at, &guided)
+    acs3_modules::joints(modules, o, at, &guided)
 }
 
 /// How Fit to Mesh embeds one of this template's guides. PROVISIONAL
