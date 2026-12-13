@@ -199,7 +199,6 @@
 204 crates/operandi-core/src/uv/uv_relax.rs relax_mesh
 379 crates/operandi-cycles/src/lib.rs emit
 198 crates/operandi-cycles/src/lib.rs scene_lights
-206 crates/operandi-cycles/src/outputs.rs output_pictures_in
 177 crates/operandi-icon-studio/src/studio.rs dup_layout
 6624 crates/operandi-icon-studio/src/studio.rs sample_mesh
 528 crates/operandi-icon-studio/src/studio.rs slug

@@ -21,6 +21,12 @@
 # is private; without it the pull request's own "What's new:" line or title
 # is used).
 #
+# Optional secret DISCORD_TESTBUILD_WEBHOOKS: webhook URLs on OTHER servers
+# (e.g. Pixel Fondue's #operandi) that get ONLY the yellow "New test build"
+# post, never the "Just landed on main" ones. Several are allowed, separated
+# by spaces, commas or new lines. Unset = skipped. A refusal there is a
+# warning, not a failed run.
+#
 # Runs on GitHub's Linux machine: well under a minute, Python's standard
 # library only.
 name: Discord updates
@@ -74,5 +80,6 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           WEBSITE_DEPLOY_TOKEN: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
+          DISCORD_TESTBUILD_WEBHOOKS: ${{ secrets.DISCORD_TESTBUILD_WEBHOOKS }}
           RELEASE_URL: ${{ github.event.release.html_url }}
         run: python3 scripts/discord-updates.py test-build-event

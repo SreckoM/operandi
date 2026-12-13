@@ -149,6 +149,62 @@ fn the_element_frame_follows_a_turned_stretched_item() {
     }
 }
 
+fn assert_element_edge_aligns_move(edge: (u32, u32), faces: &[usize]) {
+    // A warped quad's polygon normal need not be square to each of its edges.
+    let mut mesh = roof();
+    mesh.vertices[3] += DVec3::Y;
+    let turn = DQuat::from_euler(glam::EulerRot::XYZ, 0.3, -0.7, 0.2);
+    for point in mesh.vertices.iter_mut() {
+        *point = turn * *point;
+    }
+    let (a, b) = (
+        mesh.vertices[edge.0 as usize],
+        mesh.vertices[edge.1 as usize],
+    );
+    let along = (b - a).normalize();
+    let normal: DVec3 = faces.iter().map(|&face| mesh.normal(face)).sum();
+    let expected_normal = (normal - along * normal.dot(along)).normalize();
+
+    let mut e = editor(mesh);
+    e.dispatch(Command::Mode(Mode::Edge)).unwrap();
+    e.scene.selection.edges = vec![edge].into();
+    let pick = element_frame(&e.scene, id(&e), TweakElement::Edge(edge.0, edge.1)).unwrap();
+    e.dispatch(Command::ActionContext(
+        ActionContext::ELEMENT_UNPICKED.picked(pick),
+    ))
+    .unwrap();
+    e.dispatch(Command::Activate(Tool::Move)).unwrap();
+    let frame = e.session.live.as_ref().unwrap().action_frame.unwrap();
+
+    // Compare full directions at the issue's required accuracy.
+    const AXIS_TOLERANCE: f64 = 1e-6;
+    assert!(
+        frame.basis.x_axis.distance(along) < AXIS_TOLERANCE,
+        "Move X: {} vs edge {}",
+        frame.basis.x_axis,
+        along
+    );
+    close(frame.center, (a + b) * 0.5, "edge midpoint");
+    assert!(
+        frame.basis.z_axis.distance(expected_normal) < AXIS_TOLERANCE,
+        "Move Z should follow the adjacent normals squared to the edge"
+    );
+    assert!(
+        frame.basis.y_axis.distance(expected_normal.cross(along)) < AXIS_TOLERANCE,
+        "Move Y should complete the right-handed frame"
+    );
+}
+
+#[test]
+fn element_edge_aligns_move_on_a_rotated_shared_edge() {
+    assert_element_edge_aligns_move((1, 4), &[0, 1]);
+}
+
+#[test]
+fn element_edge_aligns_move_on_a_rotated_border_edge() {
+    assert_element_edge_aligns_move((0, 3), &[0]);
+}
+
 /// Through the tools: a pick moves the Element centre and axes, the tool
 /// turns about them, and the next pick moves them again (GitHub #32).
 #[test]

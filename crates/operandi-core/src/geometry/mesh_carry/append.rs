@@ -171,7 +171,13 @@ fn join_typed_maps(
     incoming_faces: &[Face],
     at: Offsets,
 ) -> Result<()> {
-    for (name, map) in from {
+    use crate::geometry::mesh_attributes::CLAY_POLYGON_ID;
+    // Incoming polygons are new to this owner. A paste or an appended
+    // duplicate must not alias an existing Rig Clay polygon identity.
+    for (name, map) in from
+        .iter()
+        .filter(|(name, _)| name.as_str() != CLAY_POLYGON_ID)
+    {
         if let Some(old) = out.get(name)
             && (old.kind != map.kind
                 || old.dimension != map.dimension
@@ -188,7 +194,7 @@ fn join_typed_maps(
         });
     }
     for (name, map) in out.iter_mut() {
-        let new = from.get(name);
+        let new = from.get(name).filter(|_| name != CLAY_POLYGON_ID);
         let needs_corners = !map.corners.is_empty() || new.is_some_and(|m| !m.corners.is_empty());
         if map.corners.is_empty() && needs_corners {
             map.corners = absent_rows(target_faces);

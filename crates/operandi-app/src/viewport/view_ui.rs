@@ -507,7 +507,12 @@ impl Operandi {
     ) -> ProjectedView {
         let r = items.r;
         let faces = self.projected_faces(items);
-        let hover = self.view_hover(hover_pos, items);
+        let clay = self.view_clay_marks(items.display_scene, hover_pos, r);
+        let hover = if clay.is_some() {
+            None
+        } else {
+            self.view_hover(hover_pos, items)
+        };
         let drop_flags = self.material_drop_flags(items.display_scene);
         // Polygons pre-highlight in Polygon and Item modes, and in every
         // component mode with Closest rollovers.
@@ -533,7 +538,8 @@ impl Operandi {
         let item_style = self.selection_preferences.item_highlight.style();
         let item_outline = self.selection_preferences.item_highlight.outline();
         let polygon_rollovers = polygon_rollovers && self.editor.scene.selection.mode != Mode::Item;
-        let strips = self.view_strip_marks(items.display_scene, hover_pos, r);
+        let strips =
+            clay.unwrap_or_else(|| self.view_strip_marks(items.display_scene, hover_pos, r));
         let (triangles, outlines) = self.projected_geometry(
             items,
             &faces,

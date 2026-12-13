@@ -125,7 +125,7 @@ claude mcp add operandi-live -- /path/to/target/debug/operandi-mcp --attach
 
 | MCP tool | What it does | Core mapping |
 |---|---|---|
-| `scene_info` | items (id, name, parent, visible, transform, counts), selection, live tool, symmetry, undo/redo labels, `document` {path, name, modified}, and `references`: each Reference item's id, name, parent, `file`, `state` (ok or missing, with `error`), `changed_on_disk` (a worker saved a newer version: run `command_run reference.reload` with its `item`) and the file's `items` (name, kind, parent index, faces). `reference.add` / `reload` / `makeLocal` run through `command_run` without the app | reads `Editor` (app: its document) |
+| `scene_info` | items (id, name, parent, `visible` (the eye), `shown` (after parents' eyes), `display_visible` (Display tab, 3D view only), transform, counts, `bounds`: world-space {min, max, size} of the shown geometry, a Reference item's whole file included; exact unless rotated), selection, live tool, symmetry, undo/redo labels, `document` {path, name, modified}, and `references`: each Reference item's id, name, parent, `file`, `state` (ok or missing, with `error`), `changed_on_disk` (a worker saved a newer version: run `command_run reference.reload` with its `item`) and the file's `items` (name, kind, parent index, faces). `reference.add` / `reload` / `makeLocal` run through `command_run` without the app | reads `Editor` (app: its document) |
 | `mesh_get` | vertices, polygons (vertex loop, material, part), edges, the smoothing rule; item or world space. Faces no longer carry `smooth` (it never changed shading); shading comes from `smoothing`, set with `command_run smoothing.set` | reads `Scene` |
 | `scene_new` | fresh scene with one empty mesh, no history; `discard: true` to throw away unsaved changes in the running app (headless it always replaces the scene); answers `discarded_unsaved_changes` | `Editor::default` + `NewMesh` |
 | `scene_load` / `scene_save` | `.opscene` files (`scene_save {path, copy?}`) | `persistence::load`, `Editor::save_committed` (app: File > Save As) |
@@ -149,6 +149,8 @@ claude mcp add operandi-live -- /path/to/target/debug/operandi-mcp --attach
 | `app_command` | app only: one of the app's own command lines, as typed on its command line (`{"line": "operandi.paint.airbrush"}`): paint tools, `operandi.paint.set`, `operandi.paint.addTexture …`, `operandi.image.*` and every other app command `command_run` can't reach; recorded in the History tab as a bridge line; answers the state echo, `line` and `status` | the app's command line (`execute_reporting`, source bridge) |
 | `pointer_stroke` | app only: press, drag and release in a viewport, one point per frame (below); answered after the release | scripted pointer events in `raw_input_hook` (`commands/mcp_pointer.rs`) |
 | `viewport_capture` | app only: PNG of the active view (current, a named view, or through a camera), saved and returned as an image | eframe screenshot, cropped to the view |
+| `layout_check` | checks one part of a multi-agent build against its layout, in millimetres, changing nothing: the layout (inline `layout`, a JSON `layout_file`, or neither: the session's blocking items tagged `layout.part`, see `layout_get`) gives each part `proxies` (boxes `min`/`max` and upright cylinders `centre`/`radius`/`height`, world space, Y up), `contacts` (`floor` with `y` default 0, `wall` with `z`, `top` with `y`, `on` with `y`, `point` [x, z] and `radius`), `allowed_overlaps` and `tolerance_hull` / `tolerance_contact` (default 0.005 m); the part's geometry is the given `items` (a Reference item covers its file, an item its children), else the items named like the part (an item called the part, or a Reference item whose file is `<part>.opscene`), else, with a `layout` or `layout_file` (a worker's own scene), every shown mesh but tagged proxies; reading the layout from the scene's tags needs `items` or a named item; answers `pass`, `bounds`, `hull` (worst point outside the part's proxies), each contact's `off_mm` and `collisions` (other parts' proxies its vertices or polygon centres reach into, deepest first, with `allowed`; `depth_mm` is the deepest point's distance to that proxy's nearest face). A moved part fails both its contact and its hull. Storm pictures have no shadows on the Mac, so a floating or sunk part can look right in a preview; this measures it. Before handing a part over, a low-sample Cycles render of the merged scene shows shadows and contact | reads the evaluated `Scene` |
+| `layout_get` | the layout the session's blocking describes, as the JSON `layout_check` takes; with `path`, also written there for headless workers. Mesh items tagged `layout.part` (`item.channel name:"tag:layout.part" value:<part>`) are proxies of that part: their world bounds as a box, or with `layout.shape` `cylinder` an upright cylinder. `layout.contacts` holds the part's contacts, `;`-separated (`floor`, `floor y=0.1`, `wall z=-1.35`, `top y=0.55`, `on y=0.55 x=0.85 z=0.12 r=0.03`); `layout.allow` names parts it may reach into, comma-separated. The tags are Item tags, saved with the scene; `layout_check` leaves tagged items out of the part's geometry | reads the evaluated `Scene` |
 | `render_outputs_get` / `render_output_set` | Render Output layers (Add Layer > Special > Render Output): list each output's layer id, name, effect, enable and settings; add one by `effect` (`depth`, `shading_normal`, `geometric_normal`, `segment_id`, `cryptomatte`, `ambient_occlusion` ...; it goes to the top of the tree) or change one by `output` id; `settings` changes only the keys it names (`filename`, `format`, `max_depth`, `remap`, `normalize`, `cryptomatte_type`, `cryptomatte_levels`, `lpe` ...); normals are world space; one undo step | `ShaderTreeEdit::Add`, `Replace`, `SetOutput` |
 | `render_settings_get` / `render_settings_set` | render settings: samples, denoise, adaptive threshold (scene, saved, native version 27), render camera resolution, and the Final Color output's exposure, white level, ISO and gamma; one undo step | `SetRenderSettings`, `EditCamera`, `ShaderTreeEdit::SetOutput` |
 | `render` / `render_status` | app only: Cycles render to a file at a chosen size and sample count; the answer returns the picture as an image (`include_image`, default true; `max_size`, default 1024 px longest side), as `viewport_capture` does; `render_status` gives progress and the last result, and its picture with `include_image: true` | Render > Render Viewport |
@@ -1629,9 +1631,9 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `rig` (integer): The rig's root (default the selected rig, else the newest).
   - `kind` (string, required): guide, pose or action.
   - `filename` (string, required): The .rigpreset file to write.
-- **`operandi.acs.presetLoad`** — Load a .rigpreset file onto the rig, one undo step. A guide preset places the guides (Setup mode) and sets the reference size; a pose preset sets and keys the controllers at the current time, mirrored when mirror is true (auto: when a one-sided pose loads onto a selected controller of the other side); an action preset replaces its channels' curves.
+- **`operandi.acs.presetLoad`** — Load a .rigpreset file (or an ACS3 pose or action .lxp, matched to the controllers by name) onto the rig, one undo step. A guide preset places the guides (Setup mode) and sets the reference size; a pose preset sets and keys the controllers at the current time, mirrored when mirror is true (auto: when a one-sided pose loads onto a selected controller of the other side); an action preset replaces its channels' curves.
   - `rig` (integer): The rig's root (default the selected rig, else the newest).
-  - `filename` (string, required): The .rigpreset file to read.
+  - `filename` (string, required): The .rigpreset (or ACS3 .lxp pose or action) file to read.
   - `mirror` (string): Pose presets: auto (default), true or false.
 - **`operandi.muscle.add`** — Add a muscle: a mesh item with a Muscle step running from start to end (any two items; default the first two selected, or two new locators 30 cm apart when nothing is selected). Its Rest Length is their distance now. One undo step; the muscle is selected.
   - `start` (integer): The item the muscle starts at (default the first selected item).
@@ -1800,6 +1802,38 @@ used in the app; `primitive_add` always starts from the Reset values.
 - **`operandi.acs.carFrontAxle`** — Add or remove the Car's front axle. A built skeleton updates in the same undo step. Removing joints in use by a skin is refused.
   - `rig` (integer): The Car rig's root (default the selected Car, else the newest Car).
   - `enabled` (boolean or string, required): True, false, or toggle.
+- **`operandi.acs.rootMotion`** — Add or remove the Base root-motion controller and bind joint in one undo step. Rebuilds a built rig.
+  - `rig` (integer): Rig root item id (default: selected or newest rig).
+  - `on` (boolean, required): True adds root motion, false removes it.
+- **`operandi.acs.namingScheme`** — Rename the Auto Rig's items in one undo step.
+  - `rig` (integer): Rig root id (defaults to selected or newest rig).
+  - `scheme` (string, required): standard or alternate.
+- **`operandi.acs.colorScheme`** — Set the palette used by the Auto Rig's guides and controllers.
+  - `rig` (integer): Rig root id (defaults to selected or newest rig).
+  - `scheme` (string, required): rbstd, rbdrk, rbvvd, rgstd, rgdrk, ymono or default.
+- **`operandi.acs.itemColor`** — Set an item colour by its palette identifier, or clear the override.
+  - `item` (integer): Guide or controller id (defaults to first selected item).
+  - `color` (string, required): Palette colour id, such as ctrl1Wire or guide1, or none.
+- **`operandi.acs.clayAutoSetup`** — Build Rig Clay polygon regions in one undo step.
+  - `rig` (integer): Rig root id (defaults to the selected rig).
+  - `mesh` (integer): One rig mesh (defaults to the selected meshes or the current resolution).
+  - `source` (string): Default (weights and attachments), weights, attachments, or selectionSets.
+  - `symmetry` (string): None (default), axis (local X), or topological.
+- **`operandi.acs.clayAssign`** — Assign polygons to a Rig Clay region in one undo step.
+  - `rig` (integer): Rig root id (defaults to the selected rig).
+  - `mesh` (integer): Rig mesh (defaults to the selected meshes).
+  - `polygons` (array of integers): Zero-based polygon indices (defaults to the polygon selection).
+  - `module` (string): Module id, such as arm.L.
+  - `controller` (string): Controller role, such as arm.L.hand, in place of a module.
+  - `symmetry` (string): None (default), axis (local X), or topological.
+- **`operandi.acs.clayClear`** — Clear a Rig Clay polygon region in one undo step.
+  - `rig` (integer): Rig root id (defaults to the selected rig).
+  - `mesh` (integer): Limit clearing to this rig mesh (defaults to every rig mesh).
+  - `module` (string): Module id, such as arm.L.
+  - `controller` (string): Controller role, such as arm.L.hand, in place of a module.
+  - `symmetry` (string): None (default), axis, or topological. Axis and topological also clear the twin region.
+- **`operandi.acs.clayMode`** — Turn Rig Clay viewport picking on or off for the open scene.
+  - `enabled` (boolean): True enables Rig Clay, false disables it. Omit to toggle.
 - **`operandi.key.offset`** — Move the selected keys by frames in time and by value, one undo step (GE-40/45).
   - `frames` (number): Frames to move by (default 0).
   - `value` (number): Value to add (default 0).

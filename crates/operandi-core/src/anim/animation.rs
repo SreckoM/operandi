@@ -829,6 +829,8 @@ pub fn keyable_channels(scene: &Scene, id: u64) -> Vec<String> {
         out.extend(u.channel_names());
     }
     out.extend(crate::rig::PIVOT_CHANNELS.iter().map(|s| s.to_string()));
+    // Mesh Stack op values (rig.rs reads and writes them).
+    out.extend(crate::rig::op_channel_names(scene, id));
     out.retain(|n| transform_part(n).is_some() || stack_part(n).is_some() || keyable(scene, id, n));
     out.dedup();
     out

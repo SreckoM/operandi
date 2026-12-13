@@ -138,6 +138,22 @@ shown as a percentage), `xyz` and `rgb`.
 You can also add one with **New Channel**, **Type** and **Add Channel**,
 and take one away with **Remove Channel**.
 
+### Driving channels from another item
+
+Every number channel is also a channel of the operation's mesh item,
+named `op<id>.<name>`, where `<id>` is the operation's number in the
+stack (`op3.count`). Vector and colour channels have `.X`, `.Y` and `.Z`
+parts. A link can drive it like any other channel, so one control can
+set many operations at once, for example a locator whose position sets
+the detail of every generator:
+
+```
+operandi.rig.linkAdd driven:12:op1.count driver:30:pos.X
+```
+
+While the link is there, the driven value wins; the operation keeps its
+own value underneath. A whole-number channel rounds what drives it.
+
 ## Examples
 
 **Load Preset** has these: **Color Gradient**, **Curve Deform**,

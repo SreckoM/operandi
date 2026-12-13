@@ -3,6 +3,8 @@
 //! 4.x, lxo-legacy-import-2026-11-03) are read by `decode`/`convert`.
 //! Original Rust implementation; no runtime, SDK, third-party parser or GPU API.
 pub mod acs3_import;
+pub mod acs3_lxp_presets;
+pub mod acs3_preset_read;
 pub mod acs3_rig_read;
 mod actions;
 mod anim_import;
@@ -294,7 +296,7 @@ pub struct Report {
 impl Report {
     pub fn summary(&self) -> String {
         format!(
-            "{} · FORM/LXOB 16.0, UTF-8, Phase 1 ordinary FACE profile\n{} meshes, {} vertices, {} polygons, {} corners; {} hidden\nUV maps ({}): {}\nMaterials ({}): {}\nParts ({}): {}\nOmissions: {}\n{}{}\nPolygon material tags retained. Saved editing/display state omitted; neutral editing context. Save separately as .opscene; use File > Export for LXO.",
+            "{}\n{} meshes, {} vertices, {} polygons, {} corners; {} hidden\nUV maps ({}): {}\nMaterials ({}): {}\nParts ({}): {}\nOmissions: {}\n{}{}\nPolygon material tags retained. Saved editing/display state omitted; neutral editing context. Save separately as .opscene; use File > Export for LXO.",
             self.producer,
             self.meshes,
             self.points,
@@ -430,7 +432,7 @@ pub fn parse(bytes: &[u8], control: &mut Control<'_>) -> Result<Candidate> {
     parse_reserved(bytes, control, SCENE_FORMS)
 }
 /// `FORM` types a scene file may have.
-const SCENE_FORMS: &[[u8; 4]] = &[*b"LXOB"];
+const SCENE_FORMS: &[[u8; 4]] = &[*b"LXOB", *b"LXPR"];
 /// `FORM` types a Modo mesh preset (`.lxl`) may have (MC-11). The SDK docs
 /// name `LXPM` for mesh presets without describing its body, so the body
 /// is read exactly like a scene's; `LXOB` is accepted too, since the docs
@@ -462,7 +464,7 @@ fn parse_reserved(bytes: &[u8], control: &mut Control<'_>, forms: &[[u8; 4]]) ->
         return Err(r.error(
             "wrong_form_type",
             &if forms == SCENE_FORMS {
-                "Expected LXOB, not LWO/preset".to_owned()
+                "Expected an LXOB scene or LXPR character preset".to_owned()
             } else {
                 format!(
                     "Expected a mesh preset (LXPM), not {}",
@@ -477,8 +479,7 @@ fn parse_reserved(bytes: &[u8], control: &mut Control<'_>, forms: &[[u8; 4]]) ->
     if let Some(candidate) = center_pivot::read(&chunks, control)? {
         return Ok(candidate);
     }
-    // Format 4.x (Modo 8–10) and older go to the legacy reader, which also
-    // refuses 2.x and 3.x; everything else is read to the phase-1 spec.
+    // Formats 2–4 use the legacy reader. Newer files use the phase-1 spec.
     let vrsn = chunks
         .iter()
         .find(|c| &c.id == b"VRSN")
@@ -500,13 +501,36 @@ fn parse_reserved(bytes: &[u8], control: &mut Control<'_>, forms: &[[u8; 4]]) ->
         e.format = Some((major, minor));
         return Err(e);
     }
+    let character_preset = form == *b"LXPR";
+    if character_preset
+        && (!matches!(vrsn, Some((4, 1))) || !chunks.iter().any(|c| c.id == *b"LAYR"))
+    {
+        return Err(r.error(
+            "wrong_form_type",
+            "Expected a format 4.1 character preset with mesh layers",
+        ));
+    }
     let result = if matches!(vrsn, Some((2..=4, _))) {
-        decode::decode(&chunks, control).and_then(|mut raw| {
+        let raw = if character_preset {
+            decode::decode_form(&chunks, control, true)
+        } else {
+            decode::decode(&chunks, control)
+        };
+        raw.and_then(|mut raw| {
             // ACS3 rigs are rebuilt as Auto Rigs (spec lxo-acs3-rigs).
-            let acs3 = acs3_import::plan(bytes, &mut raw.items, &mut raw.report);
+            let acs3 = acs3_import::plan(bytes, &mut raw.items, &mut raw.report, true);
             acs3_import::prune_legacy(&mut raw);
-            let mut candidate = convert::convert(raw, control, form == *b"LXPM")?;
+            let mut candidate =
+                convert::convert(raw, control, form == *b"LXPM" || character_preset)?;
+            if character_preset && candidate.report.meshes == 0 {
+                return Err(r.error(
+                    "no_modeling_geometry",
+                    "The character preset holds no readable mesh",
+                ));
+            }
+            control.check("rebuilding character rigs")?;
             acs3_import::rebuild(&mut candidate, acs3);
+            control.check("ready to commit")?;
             Ok(candidate)
         })
     } else {

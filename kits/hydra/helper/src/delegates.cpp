@@ -98,14 +98,16 @@ bool operandi_drives(const TfToken& key) {
     return false;
 }
 
-// The ORS outputs a delegate's AOVs feed (storm.cpp reads them).
-std::vector<std::string> outputs_from(const TfTokenVector& aovs) {
+// The ORS outputs a delegate's AOVs feed (storm.cpp reads them). Storm
+// also makes `albedo`, from a second, unlit drawing (storm.cpp).
+std::vector<std::string> outputs_from(const TfTokenVector& aovs, bool storm) {
     auto has = [&](const TfToken& t) { return std::find(aovs.begin(), aovs.end(), t) != aovs.end(); };
     std::vector<std::string> out = {"combined"};
     if (has(HdAovTokens->depth)) out.push_back("depth");
     if (has(HdAovTokens->Neye)) out.push_back("normal");
     if (has(HdAovTokensMakePrimvar(TfToken("st")))) out.push_back("uv");
     if (has(HdAovTokens->primId)) out.push_back("segment");
+    if (storm) out.push_back("albedo");
     return out;
 }
 
@@ -170,7 +172,7 @@ int list_delegates() {
                     setting["default"] = def;
                     settings.push_back(JsValue(setting));
                 }
-                for (const std::string& o : outputs_from(engine.GetRendererAovs())) {
+                for (const std::string& o : outputs_from(engine.GetRendererAovs(), d.plugin == storm_plugin())) {
                     outputs.push_back(JsValue(o));
                 }
             }

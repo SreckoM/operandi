@@ -140,6 +140,10 @@ pub(crate) const WIDGETS: &[(&str, &str)] = &[
          would retire it)",
     ),
     (
+        "acs.clayControls",
+        "Rig Clay setup and region menus: choices use the current rig's module and controller lists.",
+    ),
+    (
         "acs.resolutionField",
         "Rig tab's Resolution drop-down: the selected Auto Rig's \
          resolutions plus All; forms have no drop-down control yet (a \

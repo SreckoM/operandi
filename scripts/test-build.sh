@@ -20,7 +20,12 @@
 # nothing of yours needs to be on. To build on a Linux machine of your own
 # instead, set OPERANDI_LINUX_SSH=user@host: it builds there in its
 # checkout (OPERANDI_LINUX_SSH_REPO, default Development/Operandi) with
-# scripts/build-release-container.sh, which needs podman.
+# scripts/build-release-container.sh, which needs podman. Or set
+# OPERANDI_LINUX_WSL=user@host to build in WSL on a Windows machine (the
+# Windows build machine's Debian, say): ssh lands in Windows and the build
+# runs in its WSL distro (OPERANDI_LINUX_WSL_DISTRO, default Debian), in
+# the same checkout path and container. Unlike GitHub's machine, both keep
+# the Cycles and Rust builds between runs, so only what changed rebuilds.
 #
 # It builds what is on GitHub, never a local-only commit, so each file's
 # source is public (the GPL). The Mac app is a QA build
@@ -91,17 +96,36 @@ WIN_SSH="${OPERANDI_WINDOWS_SSH:-}"
 WIN_REPO="${OPERANDI_WINDOWS_SSH_REPO:-Developer/Operandi}"
 LINUX_SSH="${OPERANDI_LINUX_SSH:-}"
 LINUX_REPO="${OPERANDI_LINUX_SSH_REPO:-Development/Operandi}"
+# Linux in WSL on a Windows machine: ssh to Windows, then into the distro.
+LINUX_WSL=""
+if [ -n "${OPERANDI_LINUX_WSL:-}" ]; then
+    LINUX_SSH="$OPERANDI_LINUX_WSL"
+    LINUX_WSL="${OPERANDI_LINUX_WSL_DISTRO:-Debian}"
+fi
 LINUX_WORKFLOW=linux-build.yml
 # Linux on GitHub's machine unless a Linux machine of your own is named.
 LINUX_ON_GITHUB=0
 [ "$WANT_LINUX" = 1 ] && [ -z "$LINUX_SSH" ] && LINUX_ON_GITHUB=1
+
+# remote_sh <login> <WSL distro or empty> <command>: runs a one-line shell
+# command (no double quotes in it) on that machine, inside the WSL distro
+# when one is given. Windows' cmd sits in between for WSL, so the command
+# goes over in double quotes, which cmd leaves alone; wsl starts in the
+# Windows home folder, so the command starts with a cd to the distro's.
+remote_sh() {
+    if [ -n "$2" ]; then
+        ssh -o ConnectTimeout=10 -o BatchMode=yes "$1" "wsl -d $2 -- sh -c \"cd && $3\""
+    else
+        ssh -o ConnectTimeout=10 -o BatchMode=yes "$1" "$3"
+    fi
+}
 
 # ---- Checks
 say "== Checks"
 # A Linux machine that is named but can't be reached (switched off, say)
 # falls back to GitHub's machine rather than stopping the whole build.
 if [ "$WANT_LINUX" = 1 ] && [ "$LINUX_ON_GITHUB" = 0 ]; then
-    if ssh -o ConnectTimeout=10 -o BatchMode=yes "$LINUX_SSH" "cd $LINUX_REPO && git rev-parse --git-dir && command -v podman" >/dev/null 2>&1; then
+    if remote_sh "$LINUX_SSH" "$LINUX_WSL" "cd $LINUX_REPO && git rev-parse --git-dir && command -v podman" >/dev/null 2>&1; then
         :
     else
         say "   Linux: can't reach $LINUX_SSH (or it has no checkout at $LINUX_REPO, or no podman); building on GitHub's machine instead"
@@ -126,7 +150,7 @@ if [ "$LINUX_ON_GITHUB" = 1 ]; then
         stop "The $LINUX_WORKFLOW workflow isn't on GitHub's main yet, so Linux can't build there. Set OPERANDI_LINUX_SSH=user@host to build on a Linux machine of your own, or leave linux out of --platforms."
     say "   Linux: builds on GitHub's machine ($LINUX_WORKFLOW)"
 elif [ "$WANT_LINUX" = 1 ]; then
-    say "   Linux: $LINUX_SSH is reachable"
+    say "   Linux: $LINUX_SSH${LINUX_WSL:+ (WSL $LINUX_WSL)} is reachable"
 fi
 
 git -C "$REPO" fetch --quiet origin "$BRANCH" ||
@@ -217,14 +241,17 @@ mkdir -p "$OUT/upload"
 
 # ---- Windows and Linux over ssh, in the background while the Mac builds
 # start_remote <key> <ssh login> <checkout> <how to run bash there> <build
-# command> <file to copy back>: sends the commit with a git bundle, builds in
-# that machine's checkout, and copies the result to $OUT/<key>/<file>, with
-# a list of the files inside it for the check below. Sets REMOTE_PID.
+# command> <file to copy back> [WSL distro]: sends the commit with a git
+# bundle, builds in that machine's checkout, and copies the result to
+# $OUT/<key>/<file>, with a list of the files inside it for the check
+# below. With a WSL distro, the files land in the Windows home folder and a
+# small hop script moves them into the distro's home and back. Sets
+# REMOTE_PID.
 start_remote() {
-    key=$1; login=$2; checkout=$3; runner=$4; build=$5; file=$6
+    key=$1; login=$2; checkout=$3; runner=$4; build=$5; file=$6; wsl=${7:-}
     mkdir -p "$OUT/$key"
     # Send only what that checkout doesn't have yet when we can.
-    there="$(ssh -o BatchMode=yes "$login" "cd $checkout && git rev-parse HEAD" 2>/dev/null | tr -d '\r' || true)"
+    there="$(remote_sh "$login" "$wsl" "cd $checkout && git rev-parse HEAD" 2>/dev/null | tr -d '\r' || true)"
     if [ -n "$there" ] && [ "$there" != "$COMMIT" ] && git -C "$TREE" merge-base --is-ancestor "$there" HEAD 2>/dev/null; then
         git -C "$TREE" bundle create "$OUT/$key/build.bundle" HEAD "^$there" 2>/dev/null
     else
@@ -254,10 +281,25 @@ esac
 mv "\$F" ~/operandi-test-build.out
 rm -rf "\$OUT"
 EOF
+    if [ -n "$wsl" ]; then
+        # wsl starts in the Windows home folder (/mnt/c/Users/<you>), where
+        # scp put the files; the build runs from the distro's own home, on
+        # its own disk, which is far faster than /mnt/c.
+        cat > "$OUT/$key/operandi-wsl-hop.sh" <<'EOF'
+#!/bin/bash
+set -eu
+WIN="$PWD"
+mv "$WIN/operandi-test-build.bundle" ~/
+bash -l "$WIN/$1"
+cp ~/operandi-test-build.out ~/operandi-test-build.list "$WIN/"
+EOF
+        runner="wsl -d $wsl -- bash -l operandi-wsl-hop.sh"
+    fi
     (
         set -e
         scp -q "$OUT/$key/build.bundle" "$login:operandi-test-build.bundle"
         scp -q "$OUT/$key/operandi-test-build.sh" "$login:operandi-test-build.sh"
+        [ -z "$wsl" ] || scp -q "$OUT/$key/operandi-wsl-hop.sh" "$login:operandi-wsl-hop.sh"
         ssh "$login" "$runner operandi-test-build.sh"
         scp -q "$login:operandi-test-build.list" "$OUT/$key/contents.list"
         scp -q "$login:operandi-test-build.out" "$OUT/$key/$file"
@@ -326,9 +368,9 @@ if [ "$LINUX_ON_GITHUB" = 1 ]; then
     LINUX_PID=$REMOTE_PID
 elif [ "$WANT_LINUX" = 1 ]; then
     say
-    say "== Starting the Linux build on $LINUX_SSH (log: $OUT/linux.log)"
+    say "== Starting the Linux build on $LINUX_SSH${LINUX_WSL:+ (WSL $LINUX_WSL)} (log: $OUT/linux.log)"
     # In an older-Linux container, so the AppImage runs on most distros.
-    start_remote linux "$LINUX_SSH" "$LINUX_REPO" 'bash -l' scripts/build-release-container.sh "$LINUX_FILE"
+    start_remote linux "$LINUX_SSH" "$LINUX_REPO" 'bash -l' scripts/build-release-container.sh "$LINUX_FILE" "$LINUX_WSL"
     LINUX_PID=$REMOTE_PID
 fi
 

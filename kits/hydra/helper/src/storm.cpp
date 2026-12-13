@@ -11,7 +11,9 @@
 // outputs where the delegate makes them: depth (made into distance along
 // the camera's view axis), Neye (made into a world-space normal),
 // primvars:st (the UV) and primId / instanceId (decoded into each mesh's
-// Segment colour).
+// Segment colour). Storm has no albedo AOV: the Albedo output is the
+// stage drawn once more, unlit, with each surface's base colour as its
+// emission (`render_albedo`).
 #include "helper.h"
 
 #include <chrono>
@@ -37,6 +39,9 @@
 #include <pxr/usd/usdGeom/metrics.h>
 #include <pxr/usd/usdGeom/tokens.h>
 #include <pxr/usd/usdLux/lightAPI.h>
+#include <pxr/usd/usdShade/connectableAPI.h>
+#include <pxr/usd/usdShade/material.h>
+#include <pxr/usd/usdShade/shader.h>
 #include <pxr/usdImaging/usdImagingGL/engine.h>
 
 #include <algorithm>
@@ -225,9 +230,58 @@ void stage_bounds(const RenderRequest& r, GfVec3d* centre, double* radius) {
     *radius = std::max(box.GetSize().GetLength() * 0.5, 1e-3);
 }
 
+// The stage made into its surfaces' base colours: every UsdPreviewSurface
+// glows with its diffuse colour (or the image feeding it) and reflects
+// nothing, every material draws through that surface, and every light
+// (the world's dome included) is turned off. Drawn, that is the albedo.
+// Changes `stage` in place: call it after everything else is drawn.
+void make_unlit(const UsdStageRefPtr& stage) {
+    // UsdPreviewSurface's own diffuseColor when none is authored.
+    const GfVec3f preview_default(0.18f);
+    std::vector<UsdPrim> lights;
+    for (const UsdPrim& prim : stage->Traverse()) {
+        if (prim.HasAPI<UsdLuxLightAPI>()) {
+            lights.push_back(prim);
+            continue;
+        }
+        if (UsdShadeMaterial(prim)) {
+            // Storm prefers the MaterialX network; this leaves it the
+            // preview surface edited below.
+            prim.RemoveProperty(TfToken("outputs:mtlx:surface"));
+            continue;
+        }
+        UsdShadeShader shader(prim);
+        TfToken id;
+        if (!shader || !shader.GetShaderId(&id) || id != TfToken("UsdPreviewSurface")) continue;
+        UsdShadeInput emissive = shader.CreateInput(TfToken("emissiveColor"), SdfValueTypeNames->Color3f);
+        emissive.ClearSources();
+        UsdShadeInput diffuse = shader.GetInput(TfToken("diffuseColor"));
+        GfVec3f base = preview_default;
+        if (diffuse && diffuse.HasConnectedSource()) {
+            for (const UsdShadeConnectionSourceInfo& source : diffuse.GetConnectedSources()) {
+                emissive.ConnectToSource(source);
+            }
+            diffuse.ClearSources();
+        } else {
+            if (diffuse) diffuse.Get(&base);
+            emissive.Set(base);
+        }
+        shader.CreateInput(TfToken("diffuseColor"), SdfValueTypeNames->Color3f).Set(GfVec3f(0.0f));
+        // No reflection of any kind.
+        shader.CreateInput(TfToken("useSpecularWorkflow"), SdfValueTypeNames->Int).Set(1);
+        shader.CreateInput(TfToken("specularColor"), SdfValueTypeNames->Color3f).Set(GfVec3f(0.0f));
+        shader.CreateInput(TfToken("metallic"), SdfValueTypeNames->Float).Set(0.0f);
+        shader.CreateInput(TfToken("clearcoat"), SdfValueTypeNames->Float).Set(0.0f);
+    }
+    for (UsdPrim& light : lights) light.SetActive(false);
+}
+
 }  // namespace
 
-bool render_with_hydra(const RenderRequest& r, RenderResult* out, std::string* error) {
+namespace {
+
+// render_with_hydra without the Albedo output.
+bool draw_with_hydra(const RenderRequest& r, RenderResult* out, std::string* error) {
     const TfToken plugin = r.plugin.IsEmpty() ? TfToken("HdStormRendererPlugin") : r.plugin;
     std::string who = UsdImagingGLEngine::GetRendererDisplayName(plugin);
     if (who.empty() || who == "GL") who = "Storm";
@@ -510,6 +564,39 @@ bool render_with_hydra(const RenderRequest& r, RenderResult* out, std::string* e
             }
         }
     }
+    return true;
+}
+
+}  // namespace
+
+bool render_with_hydra(const RenderRequest& r, RenderResult* out, std::string* error) {
+    const bool storm = r.plugin.IsEmpty() || r.plugin == TfToken("HdStormRendererPlugin");
+    auto albedo = std::find(r.outputs.begin(), r.outputs.end(), "albedo");
+    if (!storm || albedo == r.outputs.end()) return draw_with_hydra(r, out, error);
+    // Storm: the picture and the other outputs first, then the albedo from
+    // the same stage made unlit (make_unlit).
+    RenderRequest lit = r;
+    lit.outputs.erase(lit.outputs.begin() + (albedo - r.outputs.begin()));
+    if (!draw_with_hydra(lit, out, error)) return false;
+    if (r.cancelled && r.cancelled()) return true;
+    make_unlit(r.stage);
+    RenderRequest unlit = r;
+    unlit.outputs.clear();
+    unlit.shadows = false;
+    unlit.shadows_beyond_distant = false;
+    unlit.camera_light_if_unlit = false;
+    unlit.clear = GfVec4f(0.0f);
+    unlit.progress = nullptr;
+    unlit.partial = nullptr;
+    RenderResult drawn;
+    std::string why;
+    if (!draw_with_hydra(unlit, &drawn, &why)) {
+        out->notes.push_back("Storm drew no albedo picture: " + why);
+        return true;
+    }
+    Picture& pic = drawn.combined;
+    for (size_t p = 0; p * 4 + 3 < pic.rgba.size(); ++p) pic.rgba[p * 4 + 3] = 1.0f;
+    out->outputs["albedo"] = std::move(pic);
     return true;
 }
 

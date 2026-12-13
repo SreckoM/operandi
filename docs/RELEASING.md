@@ -67,6 +67,14 @@ every push to `main` ("Just landed on main") and after every new test build
 request that changes no shipped file (docs, CI, scripts, agent files such as
 `AGENTS.md` and `.claude/skills`, tests, dependency locks) is left off.
 
+Other Discord servers can get the "New test build" post, and only that one,
+through the optional `DISCORD_TESTBUILD_WEBHOOKS` secret (one or more webhook
+URLs, separated by spaces, commas or new lines). To add one, ask that
+server's admin for a webhook URL (channel settings > Integrations >
+Webhooks > New Webhook > Copy Webhook URL), then add it to the secret under
+Settings > Secrets and variables > Actions. Never paste a webhook URL into
+chat, an issue or a commit: anyone who has it can post to that channel.
+
 **While the repo is private, only its collaborators can see the release.**
 Everyone else gets "page not found" until the repo goes public.
 
@@ -131,7 +139,12 @@ it; the script waits for it and fetches the AppImage. To build Linux on a
 machine of your own instead, add `OPERANDI_LINUX_SSH=<user>@<linux
 machine>`: it builds in its checkout at `~/Development/Operandi`, or
 `OPERANDI_LINUX_SSH_REPO`, inside the older-Linux container, so it needs
-podman there.)
+podman there. Or add `OPERANDI_LINUX_WSL=<user>@<windows machine>` to
+build in the Debian WSL on a Windows machine, the same way; see
+"Linux in WSL" in `docs/RELEASE_BUILDS.md`. Both keep their builds
+between runs, so they are much faster than GitHub's machine, which starts
+from nothing each time. If the machine can't be reached, Linux builds on
+GitHub's machine instead.)
 
 It builds GitHub's `main` (give a branch name at the end to build a pushed
 branch instead): the Mac app here, the Windows zip on its machine and the Linux

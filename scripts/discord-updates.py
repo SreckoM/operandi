@@ -36,6 +36,13 @@ If nothing is left, nothing is posted. Closed issues are read from
 
 Reads DISCORD_WEBHOOK_URL, GITHUB_TOKEN, and optionally WEBSITE_DEPLOY_TOKEN
 and RELEASE_URL. Standard library only.
+
+Other servers (for example a partner community's channel) can get the
+"New test build" post, and only that post, through
+DISCORD_TESTBUILD_WEBHOOKS: one or more webhook URLs separated by spaces,
+commas or new lines. "push" mode never reads it. When it's unset nothing
+extra happens; when one of those servers refuses the post, the run warns
+and carries on, so our own channel is never held up by theirs.
 """
 import importlib.util
 import json
@@ -260,10 +267,30 @@ def main(argv):
     webhook = os.environ.get("DISCORD_WEBHOOK_URL", "")
     if not webhook:
         sys.exit("DISCORD_WEBHOOK_URL isn't set. Nothing was posted.")
+    send(webhook, msgs)
+    print(f"Posted {len(items)} change(s) to Discord in {len(msgs)} message(s).")
+    if mode == "test-build":
+        extras = extra_webhooks()
+        for n, extra in enumerate(extras, 1):
+            try:
+                send(extra, msgs)
+            except SystemExit as e:  # changelog.post exits on a refusal
+                # Never print the URL: it is a secret.
+                print(f"::warning::Extra test-build webhook {n} of {len(extras)} failed: {e}")
+            else:
+                print(f"Posted the test build to extra webhook {n} of {len(extras)}.")
+
+
+def send(webhook, msgs):
     for msg in msgs:
         changelog.post(webhook, msg)
         time.sleep(1)
-    print(f"Posted {len(items)} change(s) to Discord in {len(msgs)} message(s).")
+
+
+def extra_webhooks():
+    """Webhooks that get only the "New test build" post (other servers)."""
+    raw = os.environ.get("DISCORD_TESTBUILD_WEBHOOKS", "")
+    return [w for w in re.split(r"[\s,]+", raw) if w]
 
 
 if __name__ == "__main__":

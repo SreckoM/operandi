@@ -21,9 +21,15 @@ use super::phase1::RawItem;
 use super::{Candidate, Report};
 use crate::Scene;
 use crate::character_rig::{self as cr, BipedOptions, RigContext, Side};
-use crate::rigging::acs3_biped;
+use crate::rigging::acs3_colour_scheme::ColourScheme;
 use crate::rigging::acs3_modules::{
     AIM_AT_JOINT, ARM, BIPED_LEG, FK_CHAIN, JOINT, ModuleInstance, SPINE,
+};
+use crate::rigging::acs3_naming;
+use crate::rigging::{
+    acs3_attach::{self, AttachKind},
+    acs3_bind, acs3_biped, acs3_preset_car, acs3_preset_quadruped, acs3_preset_retarget_biped,
+    acs3_preset_rex, acs3_templates,
 };
 use glam::DVec3;
 use std::collections::{BTreeMap, BTreeSet};
@@ -58,11 +64,101 @@ const TARGETS: &[Target] = &[Target {
     required: &["spine", "arm", "leg"],
 }];
 
+/// LEG-Q11: the kit's stock module kinds distinguish the other templates.
+fn legacy_template(rig: &AcsRig) -> Option<&'static acs3_templates::Template> {
+    let has = |kind: &str| rig.modules.iter().any(|m| m.kind == kind);
+    if rig.preset_id == RETARGET_PRESET {
+        Some(&acs3_preset_retarget_biped::TEMPLATE)
+    } else if has("std.pathCarBody") && has("std.pathCarWheels") {
+        Some(&acs3_preset_car::TEMPLATE)
+    } else if has("std.quadLeg") && has(ARM) {
+        Some(&acs3_preset_rex::TEMPLATE)
+    } else if has("std.quadLeg") {
+        Some(&acs3_preset_quadruped::TEMPLATE)
+    } else {
+        None
+    }
+}
+
+fn map_legacy(rig: &AcsRig, bind: &BTreeSet<String>) -> Result<Mapped, String> {
+    let Some(template) = legacy_template(rig) else {
+        return map(rig, bind);
+    };
+    let options = (template.options)();
+    let mut modules = (template.modules)();
+    let roles: BTreeMap<_, _> = (template.guides)(&options)
+        .into_iter()
+        .map(|(role, _, _)| (acs3_biped::base_name(&role), role))
+        .collect();
+    let mut notes = rig.skipped.clone();
+    let mut guides = Vec::new();
+    for module in &rig.modules {
+        let (local, side) = split_side(&module.name);
+        let name = lower_first(local);
+        let Some(ours) = modules
+            .iter_mut()
+            .find(|m| m.name == name && m.side == side)
+        else {
+            notes.push(format!(
+                "{} ({}): no Auto Rig module for it",
+                module.name, module.kind
+            ));
+            continue;
+        };
+        if ours.kind == FK_CHAIN
+            && ours.options.is_empty()
+            && let Some(count) = bind_count(bind, &module.name, "Seg")
+        {
+            // The imported Dog has a third ear joint. The template
+            // interpolates segments that have no guide of their own.
+            const MAX_IMPORTED_CHAIN_SEGMENTS: u32 = 16;
+            ours.count = count.clamp(1, MAX_IMPORTED_CHAIN_SEGMENTS);
+        }
+        for g in rig.guides.iter().filter(|g| g.module == module.item) {
+            let piece = if module.kind == "std.quadLeg" {
+                match g.piece.as_str() {
+                    "FootToeBase" => "toeBase".into(),
+                    "FootToe" => "toe".into(),
+                    "FootToeTip" => "toeTip".into(),
+                    "FootTipPivot" => "tipPivot".into(),
+                    other => lower_first(other),
+                }
+            } else if local == "Head" && g.piece == "Seg1" && module.kind == FK_CHAIN {
+                "base".into()
+            } else {
+                lower_first(&g.piece)
+            };
+            let direct = ours.role(&piece);
+            let role = roles
+                .get(&format!("{}_{}", module.name, g.piece))
+                .or_else(|| roles.values().find(|role| **role == direct));
+            if let Some(role) = role {
+                guides.push((role.clone(), g.world.w_axis.truncate()));
+            } else if g.tied_to.is_none() {
+                notes.push(format!("{}_{}: guide not used", module.name, g.piece));
+            }
+        }
+    }
+    Ok(Mapped {
+        name: rig.name.clone(),
+        alternate_names: rig.alternate_names,
+        colour_scheme: rig.colour_scheme,
+        preset: template.preset,
+        modules,
+        options,
+        guides,
+        dropped_guides: Vec::new(),
+        notes,
+    })
+}
+
 /// One ACS3 rig mapped onto an Auto Rig template.
 #[derive(Clone, Debug)]
 pub struct Mapped {
     /// The rig's name (the part of its items' names before `__`).
     pub name: String,
+    pub alternate_names: bool,
+    pub colour_scheme: Option<ColourScheme>,
     /// Our template (`acs3_biped::PRESET`).
     pub preset: &'static str,
     /// The modules to build, in our list's order.
@@ -157,6 +253,7 @@ fn guide_role(
         ("Chest", JOINT, "Main") => Some(ours.role("chest")),
         ("Chest", JOINT, "Tip") => Some(ours.role("chestTip")),
         ("Root", RETARGET_ROOT, "BaseEdit") => Some(ours.role("main")),
+        ("Head", FK_CHAIN, "Seg1") => Some(ours.role("base")),
         (_, JOINT, "Main") if ours.kind == AIM_AT_JOINT => Some(ours.role("base")),
         _ => roles.get(&format!("{}_{piece}", m.name)).cloned(),
     }
@@ -246,7 +343,13 @@ fn match_module<'a>(
     };
     let ours = list.iter().find(|o| o.name == name && o.side == side);
     match ours {
-        Some(o) if compatible(&o.kind, &m.kind) => {
+        Some(o)
+            if compatible(&o.kind, &m.kind)
+                || matches!(
+                    (name.as_str(), m.kind.as_str()),
+                    ("root", "std.rigidCtrl" | "std.rigidJoint") | ("head", FK_CHAIN)
+                ) =>
+        {
             if let Some(gap) = gap {
                 notes.push(format!("{}: {gap}", m.name));
             }
@@ -305,7 +408,8 @@ pub fn map(rig: &AcsRig, bind: &BTreeSet<String>) -> Result<Mapped, String> {
         }
         finger_segments(rig, m, ours, &mut notes);
     }
-    let (modules, dropped) = keep_modules(&list, &kept, &mut notes);
+    let (mut modules, dropped) = keep_modules(&list, &kept, &mut notes);
+    crate::rigging::acs3_root_motion::import_option(&mut modules, bind);
     let dropped_guides = roles
         .values()
         .filter(|r| dropped.iter().any(|d| module_of(r) == *d))
@@ -313,6 +417,8 @@ pub fn map(rig: &AcsRig, bind: &BTreeSet<String>) -> Result<Mapped, String> {
         .collect();
     Ok(Mapped {
         name: rig.name.clone(),
+        alternate_names: rig.alternate_names,
+        colour_scheme: rig.colour_scheme,
         preset: target.preset,
         modules,
         options,
@@ -421,7 +527,8 @@ const SYMMETRY_TOLERANCE: f64 = 1e-4;
 /// The reference size that best fits the template to the file's guides
 /// (least squares of the template's fractions onto the world places).
 fn reference_size(mapped: &Mapped) -> f64 {
-    let template: BTreeMap<String, DVec3> = acs3_biped::guides(mapped.options.spine)
+    let template = acs3_templates::of(mapped.preset).expect("mapped preset");
+    let template: BTreeMap<String, DVec3> = (template.guides)(&mapped.options)
         .into_iter()
         .map(|(role, _, at)| (role, at))
         .collect();
@@ -433,12 +540,16 @@ fn reference_size(mapped: &Mapped) -> f64 {
         }
     }
     /// Our template's own height, for a file with no usable guide.
-    const FALLBACK_HEIGHT: f64 = 1.8;
+    const BIPED_FALLBACK_HEIGHT: f64 = 1.8;
     let s = tf / tt;
     if s.is_finite() && s > 0. {
-        s
-    } else {
-        FALLBACK_HEIGHT
+        return s;
+    }
+    match mapped.preset {
+        acs3_preset_car::PRESET => acs3_preset_car::REFERENCE_SIZE,
+        acs3_preset_quadruped::PRESET => acs3_preset_quadruped::HEIGHT,
+        acs3_preset_rex::PRESET => acs3_preset_rex::HEIGHT,
+        _ => BIPED_FALLBACK_HEIGHT,
     }
 }
 
@@ -464,10 +575,7 @@ fn symmetric(mapped: &Mapped) -> bool {
 pub fn build(scene: &mut Scene, mapped: &Mapped) -> crate::Result<u64> {
     let size = reference_size(mapped);
     let root = cr::add_biped(scene, mapped.preset, &mapped.name, DVec3::ZERO, size)?;
-    let preset_list = TARGETS
-        .iter()
-        .find(|t| t.preset == mapped.preset)
-        .map(|t| (t.modules)());
+    let preset_list = acs3_templates::of(mapped.preset).map(|t| (t.modules)());
     {
         let rig = scene.character_rig_mut(root).expect("just made");
         rig.options = mapped.options;
@@ -486,6 +594,7 @@ pub fn build(scene: &mut Scene, mapped: &Mapped) -> crate::Result<u64> {
         }
     }
     cr::build_skeleton(scene, root)?;
+    acs3_naming::apply_imported_schemes(scene, root, mapped.alternate_names, mapped.colour_scheme);
     if let Some(rig) = scene.character_rig_mut(root) {
         rig.context = RigContext::Animate;
     }
@@ -515,6 +624,13 @@ fn drop_guides(scene: &mut Scene, root: u64, roles: &[String]) -> crate::Result<
 #[derive(Default)]
 pub(super) struct Plan {
     rigs: Vec<Mapped>,
+    bindings: BTreeMap<String, LegacyBindings>,
+}
+
+#[derive(Default)]
+struct LegacyBindings {
+    maps: BTreeMap<u32, BTreeMap<String, String>>,
+    rigid: Vec<(u32, String)>,
 }
 
 /// The rig name an item belongs to (`Bolo__Left.Arm (Module)` → `Bolo`).
@@ -528,6 +644,8 @@ pub(super) trait FileItem {
     fn kind(&self) -> &str;
     /// The items its links point at.
     fn targets(&self) -> Vec<u32>;
+    fn link_targets<'a>(&'a self, graph: &'a str) -> impl Iterator<Item = u32> + 'a;
+    fn channel_text(&self, key: &str) -> Option<&str>;
     /// Whether its ITAG `RSST` is `rig` (an ACS3 rig assembly).
     fn tagged_rig(&self) -> bool;
     /// Forgets its links to `gone`.
@@ -543,6 +661,15 @@ impl FileItem for RawItem {
     }
     fn targets(&self) -> Vec<u32> {
         self.links.iter().map(|(_, t, _)| *t).collect()
+    }
+    fn link_targets<'a>(&'a self, graph: &'a str) -> impl Iterator<Item = u32> + 'a {
+        self.links
+            .iter()
+            .filter(move |(g, _, _)| g == graph)
+            .map(|(_, id, _)| *id)
+    }
+    fn channel_text(&self, key: &str) -> Option<&str> {
+        super::phase1::text(self, key)
     }
     fn tagged_rig(&self) -> bool {
         self.tags.get("RSST").is_some_and(|t| t == "rig")
@@ -561,6 +688,15 @@ impl FileItem for super::decode::Item {
     }
     fn targets(&self) -> Vec<u32> {
         self.links.iter().map(|(_, t, _)| *t).collect()
+    }
+    fn link_targets<'a>(&'a self, graph: &'a str) -> impl Iterator<Item = u32> + 'a {
+        self.links
+            .iter()
+            .filter(move |(g, _, _)| g == graph)
+            .map(|(_, id, _)| *id)
+    }
+    fn channel_text(&self, key: &str) -> Option<&str> {
+        self.channels.get(key).and_then(|v| v.text())
     }
     fn tagged_rig(&self) -> bool {
         self.tags
@@ -581,6 +717,7 @@ pub(super) fn plan<I: FileItem>(
     bytes: &[u8],
     items: &mut BTreeMap<u32, I>,
     report: &mut Report,
+    legacy: bool,
 ) -> Plan {
     if !items
         .values()
@@ -599,11 +736,24 @@ pub(super) fn plan<I: FileItem>(
     };
     let mut plan = Plan::default();
     let mut drop_names: BTreeSet<String> = BTreeSet::new();
+    let mut alternate = BTreeSet::new();
     for rig in &rigs {
-        let bind = bind_joints(items, &rig.name);
-        match map(rig, &bind) {
+        let bind = bind_joints(items, &rig.name, rig.alternate_names);
+        let mapped = if legacy {
+            map_legacy(rig, &bind)
+        } else {
+            map(rig, &bind)
+        };
+        match mapped {
             Ok(mapped) => {
+                if legacy {
+                    plan.bindings
+                        .insert(rig.name.clone(), legacy_bindings(rig, items));
+                }
                 drop_names.insert(rig.name.clone());
+                if rig.alternate_names {
+                    alternate.insert(rig.name.clone());
+                }
                 plan.rigs.push(mapped);
             }
             Err(why) => report.notes.push(why),
@@ -624,7 +774,7 @@ pub(super) fn plan<I: FileItem>(
         ));
     }
     drop_names.extend(leftovers);
-    let dropped = strip(items, &drop_names);
+    let dropped = strip(items, &drop_names, &alternate, legacy);
     if dropped > 0 {
         report.notes.push(format!(
             "{dropped} ACS3 rig items (internal wiring) replaced by the rebuilt Auto Rig"
@@ -633,13 +783,165 @@ pub(super) fn plan<I: FileItem>(
     plan
 }
 
+/// Read the source mesh and map associations before dropping rig wiring.
+fn legacy_bindings<I: FileItem>(rig: &AcsRig, items: &BTreeMap<u32, I>) -> LegacyBindings {
+    let prefix = format!("{}__", rig.name);
+    let bound: BTreeSet<_> = rig
+        .bind_meshes
+        .iter()
+        .copied()
+        .chain(items.iter().filter_map(|(id, mesh)| {
+            (mesh.kind() == "mesh"
+                && mesh.link_targets("rs.boundMeshes").any(|root| {
+                    items.get(&root).is_some_and(|item| {
+                        item.kind() == "rs.root" && item.name().starts_with(&prefix)
+                    })
+                }))
+            .then_some(*id)
+        }))
+        .collect();
+    let mut bindings = LegacyBindings::default();
+    for (id, item) in items {
+        if item.kind() == "genInfluence"
+            && let Some(map) = item.channel_text("name")
+        {
+            let base = item
+                .name()
+                .strip_prefix(&prefix)
+                .and_then(|s| s.strip_suffix(" (Influence)"));
+            let base = match base {
+                Some("Spine_Vert1") => "Spine_Vertebra1",
+                Some(name) => name,
+                None if item.name().is_empty() && map == "bkp__Root" => "Root_Main",
+                None => continue,
+            };
+            for mesh in item
+                .link_targets("deformers")
+                .filter(|id| bound.contains(id))
+            {
+                bindings
+                    .maps
+                    .entry(mesh)
+                    .or_default()
+                    .insert(base.into(), map.into());
+            }
+        }
+        if item.kind() == "mesh" {
+            for joint in item
+                .link_targets("rs.itemLink")
+                .filter_map(|id| items.get(&id))
+            {
+                if let Some(base) = joint
+                    .name()
+                    .strip_prefix(&prefix)
+                    .and_then(|s| s.strip_suffix(" (Bind)"))
+                {
+                    bindings.rigid.push((*id, base.into()));
+                }
+            }
+        }
+    }
+    bindings
+}
+
+fn legacy_joint_part(name: &str) -> &str {
+    match name {
+        "Spine_Vertebra_1" => "Spine_Vertebra1",
+        "Head_Main" | "Head_Seg1" => "Head_Base",
+        "Left.Shoulder_Main" => "Left.Shoulder_Base",
+        "Right.Shoulder_Main" => "Right.Shoulder_Base",
+        _ => name,
+    }
+}
+
+fn build_legacy_bindings(scene: &mut Scene, root: u64, bindings: &LegacyBindings) -> Vec<String> {
+    let rig = scene.character_rig(root).expect("just built").clone();
+    let joints: BTreeMap<_, _> = rig
+        .joints
+        .iter()
+        .flat_map(|p| {
+            [
+                Some(acs3_biped::base_name(&p.role)),
+                scene.item(p.item).map(|item| item.name.clone()),
+            ]
+            .into_iter()
+            .flatten()
+            .map(move |name| (name, p))
+        })
+        .collect();
+    let mut notes = Vec::new();
+    for (&source, maps) in &bindings.maps {
+        let mesh = u64::from(source) + 1;
+        if scene.item(mesh).is_none() {
+            continue;
+        }
+        let given: BTreeMap<_, _> = maps
+            .iter()
+            .filter_map(|(part, map)| {
+                let joint = joints
+                    .get(part)
+                    .or_else(|| joints.get(legacy_joint_part(part)))?;
+                Some((joint.role.clone(), map.clone()))
+            })
+            .collect();
+        let missing = maps.len() - given.len();
+        if missing > 0 {
+            notes.push(format!(
+                "{missing} skin map associations have no matching joint"
+            ));
+        }
+        match acs3_bind::bind_from_maps(scene, &rig, mesh, &given) {
+            Ok(n) => {
+                if let Err(e) = acs3_bind::assign(scene, root, &[mesh]) {
+                    notes.push(format!("bind mesh assignment skipped: {e}"));
+                }
+                notes.push(format!("bound mesh from {n} weight maps"));
+            }
+            Err(e) => notes.push(format!("mesh skin skipped: {e}")),
+        }
+    }
+    for (source, part) in &bindings.rigid {
+        let mesh = u64::from(*source) + 1;
+        let Some(item) = scene.item(mesh) else {
+            continue;
+        };
+        let kind = if item.name.starts_with("BoxProxy_") {
+            AttachKind::Proxy
+        } else {
+            AttachKind::Rigid
+        };
+        let result = joints
+            .get(part)
+            .or_else(|| joints.get(legacy_joint_part(part)))
+            .ok_or_else(|| format!("{} has no matching joint {part}", item.name))
+            .and_then(|joint| acs3_attach::attach(scene, root, &[mesh], joint.item, kind));
+        if let Err(e) = result {
+            notes.push(format!("rigid attachment skipped: {e}"));
+        }
+    }
+    notes
+}
+
 /// The local names of rig `rig`'s bind joints.
-fn bind_joints<I: FileItem>(items: &BTreeMap<u32, I>, rig: &str) -> BTreeSet<String> {
+fn bind_joints<I: FileItem>(
+    items: &BTreeMap<u32, I>,
+    rig: &str,
+    alternate: bool,
+) -> BTreeSet<String> {
     let prefix = format!("{rig}__");
     items
         .values()
-        .filter_map(|i| i.name().strip_prefix(&prefix)?.strip_suffix(" (Bind)"))
-        .map(str::to_string)
+        .filter_map(|i| {
+            let normalized = alternate
+                .then(|| acs3_naming::standard_lxo_name(i.name(), rig))
+                .flatten();
+            normalized
+                .as_deref()
+                .unwrap_or(i.name())
+                .strip_prefix(&prefix)?
+                .strip_suffix(" (Bind)")
+                .map(str::to_owned)
+        })
         .collect()
 }
 
@@ -662,7 +964,12 @@ fn transform(kind: &str) -> bool {
 /// scene's own content (influences, channel modifiers, assemblies,
 /// constraints, the rig's groups). A transform item of content stays.
 /// The survivors' links to dropped items go too. Returns how many went.
-fn strip<I: FileItem>(items: &mut BTreeMap<u32, I>, rigs: &BTreeSet<String>) -> usize {
+fn strip<I: FileItem>(
+    items: &mut BTreeMap<u32, I>,
+    rigs: &BTreeSet<String>,
+    alternate: &BTreeSet<String>,
+    legacy: bool,
+) -> usize {
     if rigs.is_empty() {
         return 0;
     }
@@ -673,24 +980,32 @@ fn strip<I: FileItem>(items: &mut BTreeMap<u32, I>, rigs: &BTreeSet<String>) -> 
             next.entry(t).or_default().push(*id);
         }
     }
+    let belongs = |item: &I| {
+        let name = item.name();
+        !(legacy && item.kind() == "mesh")
+            && (rig_name(name).is_some_and(|r| rigs.contains(r))
+                || alternate
+                    .iter()
+                    .any(|r| acs3_naming::standard_lxo_name(name, r).is_some()))
+    };
     let keeps = |id: u32| -> bool {
         let Some(i) = items.get(&id) else {
             return true;
         };
-        if rig_name(i.name()).is_some_and(|r| rigs.contains(r)) {
+        if belongs(i) {
             return false;
         }
         content(i.kind())
             || (transform(i.kind())
                 && i.targets().iter().any(|t| {
-                    items.get(t).is_some_and(|t| {
-                        content(t.kind()) && !rig_name(t.name()).is_some_and(|r| rigs.contains(r))
-                    })
+                    items
+                        .get(t)
+                        .is_some_and(|t| content(t.kind()) && !belongs(t))
                 }))
     };
     let mut gone: BTreeSet<u32> = items
         .iter()
-        .filter(|(_, i)| rig_name(i.name()).is_some_and(|r| rigs.contains(r)))
+        .filter(|(_, i)| belongs(i))
         .map(|(id, _)| *id)
         .collect();
     let mut todo: Vec<u32> = gone.iter().copied().collect();
@@ -731,18 +1046,24 @@ pub(super) fn rebuild(candidate: &mut Candidate, plan: Plan) {
     let selection = candidate.scene.selection.clone();
     for mapped in &plan.rigs {
         let before = candidate.scene.clone();
-        let built = build(&mut candidate.scene, mapped).and_then(|_| {
+        let built = build(&mut candidate.scene, mapped).and_then(|root| {
+            let mut binding_notes = Vec::new();
+            if let Some(bindings) = plan.bindings.get(&mapped.name) {
+                binding_notes = build_legacy_bindings(&mut candidate.scene, root, bindings);
+            }
             candidate.scene.validate_for_import().map_err(|e| match e {
                 crate::scene::SceneValidationError::FiniteTransformRange(d)
                 | crate::scene::SceneValidationError::Other(d) => d,
-            })
+            })?;
+            Ok(binding_notes)
         });
         let notes = &mut candidate.report.notes;
         match built {
-            Ok(()) => notes.extend(
+            Ok(binding_notes) => notes.extend(
                 mapped
                     .notes
                     .iter()
+                    .chain(&binding_notes)
                     .map(|n| format!("ACS3 rig {}: {n}", mapped.name)),
             ),
             Err(e) => {

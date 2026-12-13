@@ -692,13 +692,13 @@ pub(super) const COMMANDS: &[Entry] = &[
         .example("operandi.acs.presetSave kind:pose filename:/tmp/wave.rigpreset"),
     script("operandi.acs.presetLoad", Items, "Load Rig Preset (ACS3 apply preset): puts a guide, pose or action preset on the rig.")
         .on_editor(
-            "Load a .rigpreset file onto the rig, one undo step. A guide preset places the guides (Setup mode) and sets the reference size; a pose preset sets and keys the controllers at the current time, mirrored when mirror is true (auto: when a one-sided pose loads onto a selected controller of the other side); an action preset replaces its channels' curves.",
+            "Load a .rigpreset file (or an ACS3 pose or action .lxp, matched to the controllers by name) onto the rig, one undo step. A guide preset places the guides (Setup mode) and sets the reference size; a pose preset sets and keys the controllers at the current time, mirrored when mirror is true (auto: when a one-sided pose loads onto a selected controller of the other side); an action preset replaces its channels' curves.",
             &[
             jopt("rig", "integer", "The rig's root (default the selected rig, else the newest)."),
-            jreq("filename", "string", "The .rigpreset file to read."),
+            jreq("filename", "string", "The .rigpreset (or ACS3 .lxp pose or action) file to read."),
             jopt("mirror", "string", "Pose presets: auto (default), true or false."),
         ],
-            crate::rigging::acs3_preset_commands::run,
+            crate::lxo::acs3_lxp_presets::run,
         )
         .undo()
         .operandi()
@@ -1183,4 +1183,106 @@ pub(super) const COMMANDS: &[Entry] = &[
         .undo()
         .operandi()
         .example("operandi.acs.carFrontAxle enabled:false"),
+    script("operandi.acs.rootMotion", Items, "Set the Base module's Root Motion option.")
+        .on_editor(
+            "Add or remove the Base root-motion controller and bind joint in one undo step. Rebuilds a built rig.",
+            &[
+                jopt("rig", "integer", "Rig root item id (default: selected or newest rig)."),
+                jreq("on", "boolean", "True adds root motion, false removes it."),
+            ],
+            crate::rigging::acs3_root_motion::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.acs.rootMotion on:true"),
+    script("operandi.acs.namingScheme", Items, "Change the naming scheme for an Auto Rig.")
+        .on_editor(
+            "Rename the Auto Rig's items in one undo step.",
+            &[
+                jopt("rig", "integer", "Rig root id (defaults to selected or newest rig)."),
+                jreq("scheme", "string", "standard or alternate."),
+            ],
+            crate::rigging::acs3_naming::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.acs.namingScheme scheme:alternate"),
+    script("operandi.acs.colorScheme", Items, "Change the viewport colour scheme for an Auto Rig.")
+        .on_editor(
+            "Set the palette used by the Auto Rig's guides and controllers.",
+            &[
+                jopt("rig", "integer", "Rig root id (defaults to selected or newest rig)."),
+                jreq("scheme", "string", "rbstd, rbdrk, rbvvd, rgstd, rgdrk, ymono or default."),
+            ],
+            crate::rigging::acs3_colour_scheme::set_scheme,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.acs.colorScheme scheme:rbstd"),
+    script("operandi.acs.itemColor", Items, "Choose a palette colour for one Auto Rig guide or controller.")
+        .on_editor(
+            "Set an item colour by its palette identifier, or clear the override.",
+            &[
+                jopt("item", "integer", "Guide or controller id (defaults to first selected item)."),
+                jreq("color", "string", "Palette colour id, such as ctrl1Wire or guide1, or none."),
+            ],
+            crate::rigging::acs3_colour_scheme::set_item,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.acs.itemColor color:guide1"),
+    script("operandi.acs.clayAutoSetup", Items, "Build Rig Clay polygon regions from bind weights, attached meshes or polygon selection sets.")
+        .on_editor(
+            "Build Rig Clay polygon regions in one undo step.",
+            &[
+                jopt("rig", "integer", "Rig root id (defaults to the selected rig)."),
+                jopt("mesh", "integer", "One rig mesh (defaults to the selected meshes or the current resolution)."),
+                jopt("source", "string", "Default (weights and attachments), weights, attachments, or selectionSets."),
+                jopt("symmetry", "string", "None (default), axis (local X), or topological."),
+            ],
+            crate::rigging::acs3_rig_clay::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.acs.clayAutoSetup"),
+    script("operandi.acs.clayAssign", Items, "Assign polygons to a Rig Clay module or controller.")
+        .on_editor(
+            "Assign polygons to a Rig Clay region in one undo step.",
+            &[
+                jopt("rig", "integer", "Rig root id (defaults to the selected rig)."),
+                jopt("mesh", "integer", "Rig mesh (defaults to the selected meshes)."),
+                jopt("polygons", "array of integers", "Zero-based polygon indices (defaults to the polygon selection)."),
+                jopt("module", "string", "Module id, such as arm.L."),
+                jopt("controller", "string", "Controller role, such as arm.L.hand, in place of a module."),
+                jopt("symmetry", "string", "None (default), axis (local X), or topological."),
+            ],
+            crate::rigging::acs3_rig_clay::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.acs.clayAssign module:arm.L"),
+    script("operandi.acs.clayClear", Items, "Clear a Rig Clay module or controller's polygon region.")
+        .on_editor(
+            "Clear a Rig Clay polygon region in one undo step.",
+            &[
+                jopt("rig", "integer", "Rig root id (defaults to the selected rig)."),
+                jopt("mesh", "integer", "Limit clearing to this rig mesh (defaults to every rig mesh)."),
+                jopt("module", "string", "Module id, such as arm.L."),
+                jopt("controller", "string", "Controller role, such as arm.L.hand, in place of a module."),
+                jopt("symmetry", "string", "None (default), axis, or topological. Axis and topological also clear the twin region."),
+            ],
+            crate::rigging::acs3_rig_clay::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.acs.clayClear module:arm.L"),
+    script("operandi.acs.clayMode", Items, "Toggle Rig Clay picking in Animate Context.")
+        .on_editor(
+            "Turn Rig Clay viewport picking on or off for the open scene.",
+            &[jopt("enabled", "boolean", "True enables Rig Clay, false disables it. Omit to toggle.")],
+            crate::rigging::acs3_rig_clay::run,
+        )
+        .ui()
+        .operandi()
+        .example("operandi.acs.clayMode enabled:true"),
 ];

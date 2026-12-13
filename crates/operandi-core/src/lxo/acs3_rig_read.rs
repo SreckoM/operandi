@@ -6,6 +6,8 @@ use glam::{DMat4, DVec3};
 use super::phase1::{RawItem, Value, text, value};
 use super::wire::{Chunk, Reader};
 use super::{Control, Error, Result};
+use crate::rigging::acs3_colour_scheme::ColourScheme;
+use crate::rigging::acs3_naming::standard_lxo_name;
 use crate::rigging::character_rig::Side;
 use crate::scene::RotationOrder;
 
@@ -13,6 +15,8 @@ use crate::scene::RotationOrder;
 pub struct AcsRig {
     pub name: String,
     pub preset_id: String,
+    pub alternate_names: bool,
+    pub colour_scheme: Option<ColourScheme>,
     pub modules: Vec<AcsModule>,
     pub guides: Vec<AcsGuide>,
     pub panels: Vec<AcsPanel>,
@@ -86,6 +90,7 @@ pub fn read(bytes: &[u8]) -> Result<Vec<AcsRig>> {
     for chunk in chunks.iter().filter(|chunk| chunk.id == *b"ACTN") {
         read_setup(chunk, &names, form == *b"LXPR", &mut items, &mut control)?;
     }
+    normalize_alternate_names(&mut items);
     Ok(assemble(&items, &ties))
 }
 
@@ -194,7 +199,10 @@ fn read_item_record(
 }
 
 fn has_values(item: &RawItem) -> bool {
-    transform_kind(item).is_some() || item.name.ends_with(PANEL_SUFFIX)
+    item.kind == "rs.root"
+        || transform_kind(item).is_some()
+        || item.name.ends_with(PANEL_SUFFIX)
+        || item.name.ends_with("_Panel")
 }
 
 fn read_item_channel(
@@ -317,6 +325,32 @@ fn is_root(item: &RawItem) -> bool {
     item.kind == "rs.root" && tag(item, "RSIT") == "rootitem"
 }
 
+fn channel_text<'a>(item: &'a RawItem, name: &str) -> Option<&'a str> {
+    match item.channels.get(name)? {
+        Value::Text(value) => Some(value),
+        Value::Number(_) => None,
+    }
+}
+
+/// Use the existing Standard-name ownership and piece matching for both
+/// schemes. A root's channel is retained so the rebuilt rig uses Alternate.
+fn normalize_alternate_names(items: &mut Items) {
+    let mut roots: Vec<_> = items
+        .values()
+        .filter(|item| is_root(item) && channel_text(item, "rsNamingScheme") == Some("alternate"))
+        .filter_map(|item| item.name.strip_suffix("_FOLDER_Rig").map(str::to_owned))
+        .collect();
+    roots.sort_by_key(|name| std::cmp::Reverse(name.len()));
+    for item in items.values_mut() {
+        if let Some(name) = roots
+            .iter()
+            .find_map(|root| standard_lxo_name(&item.name, root))
+        {
+            item.name = name;
+        }
+    }
+}
+
 fn transform_kind(item: &RawItem) -> Option<usize> {
     match item.kind.as_str() {
         "translation" => Some(0),
@@ -352,6 +386,9 @@ impl<'a> Ownership<'a> {
                     AcsRig {
                         name: rig_name(&item.name).to_owned(),
                         preset_id: tag(item, "RSID").to_owned(),
+                        alternate_names: channel_text(item, "rsNamingScheme") == Some("alternate"),
+                        colour_scheme: channel_text(item, "rsColorScheme")
+                            .and_then(ColourScheme::parse),
                         modules: Vec::new(),
                         guides: Vec::new(),
                         panels: Vec::new(),
