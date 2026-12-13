@@ -69,6 +69,8 @@ mod acs3_ik;
 mod acs3_ikfk;
 #[path = "acs3_leftovers.rs"]
 mod acs3_leftovers;
+#[path = "acs3_modules.rs"]
+mod acs3_modules;
 #[path = "acs3_retarget.rs"]
 mod acs3_retarget;
 #[path = "acs3_skeleton_bake.rs"]

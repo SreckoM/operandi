@@ -126,7 +126,7 @@ pub const UPPER: &str = "spine.C.upper";
 /// the rig has get one.
 pub fn plan(rig: &CharacterRig) -> Vec<ControllerPlan> {
     let mut out = crate::rigging::acs3_modules::controllers(
-        &acs3_biped::module_list(),
+        &rig.module_instances(),
         &rig.options,
         &acs3_biped::look,
     );
