@@ -3348,6 +3348,9 @@ impl Operandi {
                         location,
                     };
                     let event_commands = self.key_event_commands(&scope, press);
+                    input_devices::key_trace::log(|| {
+                        format!("input map: {key:?} {modifiers:?} digit {digit:?} location {location:?} -> {event_commands:?}")
+                    });
                     conflict |= event_commands.len() > 1;
                     if event_commands.len() == 1 {
                         command_keys.push((event_commands[0].clone(), *key));
@@ -3832,6 +3835,7 @@ impl eframe::App for Operandi {
         // Puck buttons press their shortcuts as keys (space_mouse/buttons.rs).
         self.space_mouse_take_events(&mut input.events);
         self.native_numbers = native::take_numbers();
+        self.trace_raw_keys(ctx, input);
         // Input > Pen Tablet: the curve is applied where samples arrive.
         tablet::set_curve(self.input_preferences.pen_pressure_curve);
         self.space_mouse_take_numbers();

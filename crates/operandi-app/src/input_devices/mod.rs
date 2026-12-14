@@ -23,6 +23,7 @@ pub(crate) mod key_map_files_tests;
 pub(crate) mod key_toggles;
 #[cfg(test)]
 pub(crate) mod key_toggles_tests;
+pub(crate) mod key_trace;
 pub(crate) mod keymap;
 pub(crate) mod keymap_file;
 #[cfg(test)]
