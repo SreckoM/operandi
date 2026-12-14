@@ -14,11 +14,16 @@ Material Group drawn as boxes and wires that can be edited.
   Group's layers as boxes and wires.
 - `node_view_commands.rs`: every node-view gesture as a command line.
 - `node_view_settings.rs`: which texture-layer settings a wire can drive.
+- `graph_model.rs` (with `graph_keys.rs`, `graph_types.rs`): the shared
+  node graph model every domain builds its graph from
+  (docs/design/node-graph, page 02): keys, node roles, port maps, typed
+  ports and the refusal checks. Plain data, no UI.
 - `graph_view.rs`: a node graph's surface as viewport channels.
 
 ## Testing
 
-Unit tests in this folder (`*_tests.rs`): `cargo test --locked --workspace -- nodes::`.
+Unit tests in this folder (`*_tests.rs`): `cargo test --locked --workspace -- nodes::`
+(the graph model alone: `-- graph_model::`).
 
 ## See also
 

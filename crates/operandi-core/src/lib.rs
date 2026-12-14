@@ -254,7 +254,7 @@ pub use materials::{
 };
 pub mod subdivision;
 pub use polygon::*;
-mod nodes;
+pub mod nodes;
 #[allow(unused_imports)]
 pub use nodes::{
     graph_view, node_graph, node_graph_reader, node_material, node_view, node_view_board,
