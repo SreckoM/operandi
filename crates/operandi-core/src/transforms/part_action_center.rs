@@ -195,6 +195,7 @@ pub fn part_clusters(
                 axes: None,
                 line: None,
                 voted: false,
+                selection_signs: false,
             });
             out.pieces.len() - 1
         });

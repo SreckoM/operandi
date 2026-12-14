@@ -10687,6 +10687,22 @@ Built: sections 5 and 6 on the pivot service. The side a falloff is read on is o
 - ACR-Q48 **RBQ-1, details (step 7, 2026-12-05, provisional).** Rule: in orthographic views the placement depth is the selection centre's depth along the view direction, not the current centre's. Built (`PressView::depth_from`, `Editor::selection_centre`): the "selection centre" is where C-AUTO puts the centre before any press (the box middle of what the tool moves as it is now, the + half under Symmetry, the primary item's pivot in Item mode), for Automatic, None and Screen, left and right press, the centre drag, and the right press's Linear falloff ends. In Top, Front, Right and their opposites the coordinate square to the work plane is the depth along the view, so the rule is exact. In the free Orthographic view the work plane is not square to the view: the press still lands on the work plane and takes the coordinate square to it from the selection's centre (the sheet's hit rule with the new reference), rather than landing on the view plane through the selection's centre. Perspective views are unchanged.
 - ACR-Q49 **Origin follows a fixed work plane. *Decided (Jason, 2026-12-07): centre and axes follow the work plane; this reverses ACR-Q38's "Origin's axes are the World's always" (in his earlier tests the ground plane was the work plane).*** Report: with the work plane aligned to a small part (a hair tuft on a head), the Origin handle sat at the world origin inside the body instead of at the base of the part. Built (`Scene::workplane_origin`, `Scene::workplane_origin_axes`): once the work plane is fixed (Work Plane > Plane, or aligned to a selection), Origin's centre is the plane's centre and its axes the plane's frame, tilt included (normal on Y), in components and Items mode; the automatic work plane leaves the world origin and World axes. Every user of the A-ORIGIN axis rule follows: Origin, Axis > Origin, Item World, tool presets' `axis = "world"`. Open: Automatic's axes still follow only a plane fixed to YZ or XY (ACR-Q38 (a)), not a tilted, aligned one.
 
+### AFS Action Center frame (2026-12-14)
+
+- **AFS-Q6 (provisional).** Local, Polygons or Edges, several separate
+  open patches selected. AFS-04 part 1 gives "one open patch" the
+  Selection frame; the recorded islands case (AC-move-Local-islands,
+  2026-11-18) moves a 1×2 strip among several islands along its short
+  side, which the Selection frame would not. Operandi gives the Selection
+  frame only when the whole selection is one patch; several clusters keep
+  the normal-vote rule. Is that the rule, or does it depend on something
+  else?
+- **AFS-Q7 (provisional).** Local with nothing selected on an open mesh (a
+  plane). AFS-04 part 2 measured closed pieces only. Operandi gives the
+  fixed item Z / X / Y frame to closed pieces only; an open piece keeps
+  the normal-vote rule.
+
+
 ## Keyable Properties channels (GitHub #41, 2026-11-28, provisional)
 
 - KC-Q1 **Which state shows when several apply.** UIC-112 lists the states but not their order. Built: driven first (a key under a driven channel does nothing), then edited / key / animated, then driver, then none / constant. An animated channel that also feeds a link shows its key state, not the arrow.

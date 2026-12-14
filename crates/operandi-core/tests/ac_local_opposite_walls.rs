@@ -129,8 +129,11 @@ fn a_tall_wall_facing_x_takes_its_level_direction() {
     for out in [DVec3::X, -DVec3::X] {
         e.scene.selection.faces = vec![facing(&e, out)].into();
         let frame = e.pivot_request(&e.scene, Tool::Rotate).resolve().unwrap();
-        close(frame.handle.basis.x_axis, DVec3::Z, "X level");
-        close(frame.handle.basis.z_axis, out, "Z out");
+        // AFS-04 part 1 (one open patch: the Selection frame): X along
+        // its longest side (item Y), Z across it with its largest part
+        // positive, the same on both walls (was X level, Z out).
+        close(frame.handle.basis.x_axis, DVec3::Y, "X along the tall side");
+        close(frame.handle.basis.z_axis, DVec3::X, "Z toward +X");
     }
 }
 
@@ -155,11 +158,10 @@ fn everyday_local_frames() {
     // The front wall: Z toward the viewer, X to the right, Y up.
     let front = axes(&mut e, DVec3::Z);
     assert_eq!(front, DMat3::IDENTITY);
-    // The back wall: X still to +X, so Y points down.
+    // The back wall: the same frame as the front (AFS-04 part 1: Z's
+    // largest part positive; it pointed out of the box, -Z, before).
     let back = axes(&mut e, -DVec3::Z);
-    close(back.x_axis, DVec3::X, "back X");
-    close(back.y_axis, -DVec3::Y, "back Y");
-    close(back.z_axis, -DVec3::Z, "back Z");
+    assert_eq!(back, DMat3::IDENTITY);
 }
 
 /// Two mirror-image roof slopes that only meet at the ridge (two

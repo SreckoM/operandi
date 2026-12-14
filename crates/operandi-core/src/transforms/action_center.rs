@@ -61,8 +61,8 @@ impl PickedPoint {
 }
 impl CenterMode {
     /// Selection and Selection Center Auto Axis centre on the middle of
-    /// the selection's bounding box, in the item's own space (AC-rotate-
-    /// Selection, 2026-11-18; the space is provisional, AC-Q20).
+    /// the selection's bounding box, measured in world space (AFS-03,
+    /// 2026-12-14; was the item's own space, AC-Q20).
     pub fn uses_selection_box(self) -> bool {
         matches!(self, Self::Selection | Self::SelectionAutoAxis)
     }
@@ -383,7 +383,10 @@ pub fn box_centre(points: impl Iterator<Item = DVec3>) -> DVec3 {
 /// equal vote of its polygons' normals (the selected ones in Polygon mode,
 /// those around the selected edges or points otherwise, every polygon with
 /// nothing selected), local X the direction it spreads in across Z that is
-/// nearest the item's X, local Y = Z × X. A piece with neither a spread
+/// nearest the item's X, local Y = Z × X. A selection that is one open
+/// patch of polygons or edges takes the Selection frame instead (AFS-04
+/// part 1), and a whole closed piece the fixed `CLOSED_PIECE_AXES` (part
+/// 2). A piece with neither a spread
 /// nor a normal keeps the tool's axes; a straight line turns the tool axis
 /// nearest it onto itself (AC-73). Item space; `LocalPiece::frame` places
 /// it in the world. Built once per drag base by the pivot service, from
@@ -496,6 +499,7 @@ pub fn local_clusters(
             }
         }
     }
+    let closed = closed_pieces(mesh, &counted);
     let points: Vec<u32> = moved.iter().copied().collect();
     let mut members: BTreeMap<usize, Vec<DVec3>> = BTreeMap::new();
     for (i, &v) in points.iter().enumerate() {
@@ -505,6 +509,14 @@ pub fn local_clusters(
             .or_default()
             .push(mesh.vertices[v as usize]);
     }
+    // AFS-04 part 1: one open patch of polygons or edges (the whole
+    // selection is one cluster) takes the Selection frame. With several
+    // clusters each keeps the vote rule, as the recorded islands case
+    // (AC-move-Local-islands, 2026-11-18) moves a 1×2 strip along its
+    // short side (AFS-Q6, provisional). Points keep the vote (part 3).
+    let patches = !nothing_selected
+        && matches!(selection.mode, Mode::Polygon | Mode::Edge)
+        && members.len() == 1;
     let pieces: BTreeMap<usize, LocalPiece> = members
         .into_iter()
         .map(|(r, cloud)| {
@@ -513,22 +525,12 @@ pub fn local_clusters(
                 |(lo, hi), &p| (lo.min(p), hi.max(p)),
             );
             let up = normals.get_mut(&r).and_then(|list| normal_vote(list));
-            let center = (lo + hi) / 2.;
-            let line = is_line(&cloud).then(|| line_direction(&cloud));
-            let axes = if line.is_some() {
-                None
-            } else {
-                piece_axes(&cloud, up)
+            let kind = match up {
+                None if closed.contains(&r) => PieceKind::Closed,
+                Some(_) if patches => PieceKind::Patch,
+                _ => PieceKind::Voted(up),
             };
-            (
-                r,
-                LocalPiece {
-                    center,
-                    axes,
-                    line,
-                    voted: up.is_some(),
-                },
-            )
+            (r, piece(&cloud, (lo + hi) / 2., kind))
         })
         .collect();
     // Clusters are numbered in the order of their lowest point, so a
@@ -544,6 +546,72 @@ pub fn local_clusters(
         out.of.insert(v, cluster);
     }
     out
+}
+
+/// How a Local cluster's axes are found (`piece`).
+#[derive(Clone, Copy)]
+enum PieceKind {
+    /// AFS-04 part 1: a selection that is one open patch of polygons or
+    /// edges takes the Selection frame (`selection_axes::principal_frame`, with its signs).
+    Patch,
+    /// AFS-04 part 2: a whole closed piece (its polygons' normals cancel
+    /// and every edge of them has two of them): X = item Z, Y = item X,
+    /// Z = item Y.
+    Closed,
+    /// Everything else: `piece_axes` with the polygons' normal vote.
+    Voted(Option<DVec3>),
+}
+
+/// AFS-04 part 2's fixed frame for a whole closed piece, item space
+/// (measured: Move 0.1, 0.2, 0.4 moves a whole cube by 0.2, 0.4, 0.1).
+const CLOSED_PIECE_AXES: DMat3 = DMat3::from_cols(DVec3::Z, DVec3::X, DVec3::Y);
+
+/// A Local cluster's piece from its item-space points `cloud`.
+fn piece(cloud: &[DVec3], center: DVec3, kind: PieceKind) -> LocalPiece {
+    let line = is_line(cloud).then(|| line_direction(cloud));
+    let (axes, voted, selection_signs) = match kind {
+        _ if line.is_some() => (None, false, false),
+        PieceKind::Closed => (Some(CLOSED_PIECE_AXES), false, true),
+        PieceKind::Patch => match crate::selection_axes::principal_frame(cloud) {
+            Some(axes) => (Some(axes), true, true),
+            // No preferred direction (all three spreads equal): the
+            // tool's axes, as before.
+            None => (piece_axes(cloud, None), false, false),
+        },
+        PieceKind::Voted(up) => (piece_axes(cloud, up), up.is_some(), false),
+    };
+    LocalPiece {
+        center,
+        axes,
+        line,
+        voted,
+        selection_signs,
+    }
+}
+
+/// The clusters (by root) whose voting polygons close up: every edge of
+/// them is used by exactly two of them. `counted` holds (root, polygon).
+fn closed_pieces(mesh: &crate::Mesh, counted: &BTreeSet<(usize, u32)>) -> BTreeSet<usize> {
+    use std::collections::BTreeMap;
+    let mut uses: BTreeMap<usize, BTreeMap<(u32, u32), u32>> = BTreeMap::new();
+    for &(r, f) in counted {
+        let Some(face) = mesh.faces.get(f as usize) else {
+            continue;
+        };
+        if mesh.is_polyline(f as usize) {
+            continue;
+        }
+        let edges = uses.entry(r).or_default();
+        let n = face.vertices.len();
+        for i in 0..n {
+            let key = crate::topology::edge_key(face.vertices[i], face.vertices[(i + 1) % n]);
+            *edges.entry(key).or_default() += 1;
+        }
+    }
+    uses.into_iter()
+        .filter(|(_, edges)| !edges.is_empty() && edges.values().all(|&c| c == 2))
+        .map(|(r, _)| r)
+        .collect()
 }
 
 /// The clusters of a Local selection (`local_clusters`): each cluster's
@@ -585,6 +653,10 @@ pub struct LocalPiece {
     /// wire, or normals that cancel as round a tunnel) Z is pointed by the
     /// fixed order of `unvoted_z`.
     pub voted: bool,
+    /// Whether its axes follow the Selection frame's signs (AFS-04 parts
+    /// 1 and 2: each axis's largest part positive), so its mirror image
+    /// does too.
+    pub selection_signs: bool,
 }
 impl LocalPiece {
     /// The piece's world frame for an item with world matrix `world`;
@@ -601,12 +673,7 @@ impl LocalPiece {
         // the item's own matrix, then squared up against it.
         let basis = self
             .axes
-            .and_then(|a| {
-                let z = (linear.inverse().transpose() * a.z_axis).normalize_or_zero();
-                let y = z.cross(linear * a.x_axis).normalize_or_zero();
-                let ok = |v: DVec3| v.is_finite() && v != DVec3::ZERO;
-                (ok(z) && ok(y)).then(|| DMat3::from_cols(y.cross(z), y, z))
-            })
+            .and_then(|a| crate::selection_axes::frame_to_world(a, world))
             .unwrap_or(fallback);
         ActionFrame {
             center: world.transform_point3(self.center),
@@ -624,6 +691,12 @@ impl LocalPiece {
         Self {
             center: symmetry.mirror(self.center),
             axes: self.axes.map(|a| {
+                if self.selection_signs {
+                    let sign = crate::selection_axes::largest_part_positive;
+                    let x = sign(symmetry.mirror_vector(a.x_axis));
+                    let z = sign(symmetry.mirror_vector(a.z_axis));
+                    return DMat3::from_cols(x, z.cross(x), z);
+                }
                 let z = symmetry.mirror_vector(a.z_axis);
                 let z = if self.voted { z } else { unvoted_z(z) };
                 let x = local_x_sign(symmetry.mirror_vector(a.x_axis));
@@ -631,6 +704,7 @@ impl LocalPiece {
             }),
             line: self.line.map(|d| symmetry.mirror_vector(d)),
             voted: self.voted,
+            selection_signs: self.selection_signs,
         }
     }
 }

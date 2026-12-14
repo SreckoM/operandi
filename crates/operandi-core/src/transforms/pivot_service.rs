@@ -293,8 +293,12 @@ impl PivotRequest<'_> {
                 let half = |points: &[u32]| half_points(mesh, points, symmetry);
                 let center = match self.context.center {
                     // Automatic and None take their box in world space (as
-                    // their plain frame does).
-                    CenterMode::Automatic | CenterMode::None => crate::box_centre(
+                    // their plain frame does), and so does the Selection
+                    // family (AFS-03).
+                    CenterMode::Automatic
+                    | CenterMode::None
+                    | CenterMode::Selection
+                    | CenterMode::SelectionAutoAxis => crate::box_centre(
                         half(&moved).iter().map(|v| world.transform_point3(at(v))),
                     ),
                     CenterMode::SelectionBorder => {
@@ -304,17 +308,12 @@ impl PivotRequest<'_> {
                         )
                         .into_iter()
                         .collect();
-                        if border.is_empty() {
-                            // No border edge: as Selection.
-                            world.transform_point3(crate::box_centre(half(&moved).iter().map(at)))
-                        } else {
-                            crate::box_centre(
-                                half(&border).iter().map(|v| world.transform_point3(at(v))),
-                            )
-                        }
+                        // No border edge: as Selection.
+                        let from = if border.is_empty() { &moved } else { &border };
+                        crate::box_centre(half(from).iter().map(|v| world.transform_point3(at(v))))
                     }
-                    // Selection, its Auto Axis twin and Local's handle: the
-                    // box in the item's own space (AC-Q20).
+                    // Local's handle (each cluster has its own centre):
+                    // the box in the item's own space (AC-Q20).
                     _ => world.transform_point3(crate::box_centre(half(&moved).iter().map(at))),
                 };
                 if center.is_finite() {

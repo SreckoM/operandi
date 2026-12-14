@@ -122,6 +122,8 @@ mod active_task;
 mod add_loop_slide_options;
 #[path = "add_loop_split_options.rs"]
 mod add_loop_split_options;
+#[path = "afs_ac_frame.rs"]
+mod afs_ac_frame;
 #[path = "animation_graph.rs"]
 mod animation_graph;
 #[path = "animation_time_keys.rs"]

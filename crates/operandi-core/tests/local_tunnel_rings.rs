@@ -90,9 +90,10 @@ fn a_tunnel_ring_takes_the_tunnel_direction_however_its_segments_are_spaced() {
 
 #[test]
 fn polygons_facing_one_way_keep_their_averaged_normal() {
-    // Half a cylinder (unit normals average 0.64): the normal is the
-    // vote's, pointing into the arc's middle (-Y here, toward the axis
-    // from the arc around +Y).
+    // Half a cylinder (unit normals average 0.64): the normal's line is
+    // an axis. One open patch takes the Selection frame (AFS-04 part 1),
+    // whose signs put each axis's largest part positive, so the axis may
+    // point either way along it (it pointed along the vote before).
     let angles: Vec<f64> = (0..7).map(|i| i as f64 / 6. * TAU / 2.).collect();
     let mesh = tunnel(&angles, true);
     let frame = middle_ring_frame(&mesh, 7, 6);
@@ -104,6 +105,6 @@ fn polygons_facing_one_way_keep_their_averaged_normal() {
     assert!(sum.length() / mesh.faces.len() as f64 > LOCAL_CANCELLED);
     let carried = [frame.x_axis, frame.y_axis, frame.z_axis]
         .into_iter()
-        .any(|c| c.abs_diff_eq(vote, 1e-9));
+        .any(|c| c.abs_diff_eq(vote, 1e-9) || c.abs_diff_eq(-vote, 1e-9));
     assert!(carried, "normal {vote} not an axis of {frame}");
 }
