@@ -736,9 +736,10 @@ fn a_negative_scale_on_the_items_own_axes_flips_that_scale_channel() {
 
 #[test]
 fn between_drags_the_frame_is_the_action_centers_answer_for_the_moved_items() {
-    // A drag ends as its own step and the tool stays on. Origin is still
-    // the origin after a Move (the handle doesn't ride along), so the next
-    // turn goes round the origin from where the items now are.
+    // A drag ends as its own step and the tool stays on. The Action
+    // Center is placed when the tool starts: after a Move the handle rides
+    // along with the items, as in component modes (#697, ACR-Q36a), so the
+    // next turn goes round the moved handle.
     let origin = with(CenterMode::Origin, AxisOrientation::World);
     let mut r = rig(origin);
     r.e.dispatch(Command::Activate(Tool::Transform)).unwrap();
@@ -748,7 +749,8 @@ fn between_drags_the_frame_is_the_action_centers_answer_for_the_moved_items() {
     };
     r.e.dispatch(Command::Preview(moved)).unwrap();
     r.e.dispatch(Command::CommitTransformStep).unwrap();
-    assert_eq!(r.e.handle_frame().unwrap().center, DVec3::ZERO);
+    let carried = r.e.handle_frame().unwrap().center;
+    assert!(near(carried, MOVE.moved), "{carried}");
     let before = [world(&r.e, r.a), world(&r.e, r.b)];
     let turned = Parameters {
         rotation_delta: ROTATE.turned,
@@ -756,7 +758,7 @@ fn between_drags_the_frame_is_the_action_centers_answer_for_the_moved_items() {
     };
     r.e.dispatch(Command::Preview(turned)).unwrap();
     for (i, id) in [r.a, r.b].into_iter().enumerate() {
-        let want = ROTATE.edit(DVec3::ZERO, WORLD) * before[i];
+        let want = ROTATE.edit(carried, WORLD) * before[i];
         assert!(world(&r.e, id).abs_diff_eq(want, 1e-9), "item {i}");
     }
     // An item's own pivot moves with it: the handle follows the primary.
