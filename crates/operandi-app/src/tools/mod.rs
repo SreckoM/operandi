@@ -51,6 +51,9 @@ pub(crate) mod huge_scene_tests;
 pub(crate) mod link_button_tests;
 pub(crate) mod link_mode;
 pub(crate) mod live_fields;
+pub(crate) mod mini_fields;
+#[cfg(test)]
+pub(crate) mod mini_fields_tests;
 pub(crate) mod mini_properties;
 #[cfg(test)]
 pub(crate) mod mini_properties_tests;
