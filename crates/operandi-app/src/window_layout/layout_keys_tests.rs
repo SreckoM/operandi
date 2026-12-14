@@ -9,6 +9,10 @@ use crate::*;
 use operandi_layout::WindowLayout;
 use std::path::Path;
 
+/// Frames drawn before a picture is compared: egui's scroll bar fade
+/// (its animation time at the tests' 1/60 s frames) is over by then.
+const SETTLE_FRAMES: usize = 12;
+
 fn app(root: &Path) -> (Operandi, Context) {
     let ctx = Context::default();
     let mut a = launch(root, &ctx);
@@ -363,7 +367,9 @@ fn model_and_uv_are_identical_with_an_empty_layout_context() {
     }
     let shapes = |a: &mut Operandi, ctx: &Context| {
         let mut out = None;
-        for _ in 0..4 {
+        // Enough frames for a form panel's scroll bar to finish fading in
+        // (it shows without a hover since PF-09).
+        for _ in 0..SETTLE_FRAMES {
             out = Some(draw(a, ctx, SIZE, vec![]));
             a.persist_layout(ctx);
         }
