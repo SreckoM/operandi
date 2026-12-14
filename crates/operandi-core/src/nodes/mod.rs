@@ -2,6 +2,9 @@
 //! from the crate root with `#[path]`; the root re-exports them, so
 //! `crate::<module>` paths still work.
 
+mod graph_keys;
+pub mod graph_model;
+mod graph_types;
 pub mod graph_view;
 pub mod node_graph;
 pub mod node_graph_reader;
