@@ -7,11 +7,17 @@ description = "Model Context Protocol bridge: drive operandi-core headlessly"
 
 [dependencies]
 operandi-core = { path = "../operandi-core" }
+# render: final Cycles renders headless (render.rs); links Cycles with `cycles`.
+operandi-cycles = { path = "../operandi-cycles" }
 # python_run (Python scripting); embeds Python with `python`.
 operandi-python = { path = "../operandi-python" }
 glam.workspace = true
+# Saving and returning rendered pictures; the version core and Cycles use.
+png = "0.18"
 serde_json.workspace = true
 
 [features]
 # python_run runs scripts (embeds CPython, operandi-python's `python`).
 python = ["operandi-python/python"]
+# render runs Cycles (liboperandi_cycles from scripts/build-cycles.sh).
+cycles = ["operandi-cycles/cycles"]

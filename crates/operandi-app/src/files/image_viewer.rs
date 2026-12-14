@@ -9,6 +9,11 @@
 //! - Cache (IV-12, IV-13): every output of a slot is a plain float RGBA
 //!   OpenEXR file, `slot-<id>-<k>.exr`, beside an 8-bit `slot-<id>-thumb.png`
 //!   and one `index.json` holding order, locks, numbers and statistics.
+//! - Several copies of the app can share one cache folder (agents driving
+//!   copies over MCP): a slot id is claimed with a `slot-<id>.claim` file
+//!   before its files are written, so two copies never write the same id,
+//!   and saving the index keeps the other copies' renders that are still
+//!   on disk instead of the last writer's list winning.
 //! - Display (IV-14, IV-35, IV-35a): the view transform, the channel shown
 //!   and the clipping stripes change only what is drawn, never the stored
 //!   floats.
@@ -221,11 +226,7 @@ impl History {
     /// The history saved in `folder`. Slots whose picture file is gone are
     /// dropped; a missing or unreadable index is an empty history.
     pub fn load(folder: PathBuf) -> Self {
-        let index: Index = fs::read(folder.join(INDEX))
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .filter(|i: &Index| i.version == 1)
-            .unwrap_or_default();
+        let index = read_index(&folder).unwrap_or_default();
         let mut history = Self::empty(folder);
         history.next_id = index.next_id.max(1);
         history.next_number = index.next_number.max(1);
@@ -241,13 +242,34 @@ impl History {
         history
     }
 
+    /// Writes the index. Renders another copy of the app added to the same
+    /// folder since this one read it are kept (after this copy's own, by
+    /// time) while their pictures are on disk; ones this copy removed are
+    /// gone from disk, so they stay out.
     pub fn save_index(&self) -> io::Result<()> {
         fs::create_dir_all(&self.folder)?;
+        let mut slots = self.slots.clone();
+        let (mut next_id, mut next_number) = (self.next_id, self.next_number);
+        if let Some(theirs) = read_index(&self.folder) {
+            next_id = next_id.max(theirs.next_id);
+            next_number = next_number.max(theirs.next_number);
+            for slot in theirs.slots {
+                if !slots.iter().any(|s| s.id == slot.id)
+                    && slot.output_file(&self.folder, 0).is_file()
+                {
+                    let at = slots
+                        .iter()
+                        .position(|s| s.time < slot.time)
+                        .unwrap_or(slots.len());
+                    slots.insert(at, slot);
+                }
+            }
+        }
         let index = Index {
             version: 1,
-            next_id: self.next_id,
-            next_number: self.next_number,
-            slots: self.slots.clone(),
+            next_id,
+            next_number,
+            slots,
         };
         let bytes = serde_json::to_vec_pretty(&index).map_err(io::Error::other)?;
         let path = self.folder.join(INDEX);
@@ -257,17 +279,34 @@ impl History {
     }
 
     /// A fresh slot id, for files written before the slot joins the strip.
+    /// The id is claimed in the cache folder, so another copy of the app
+    /// using the same folder skips it.
     pub fn reserve_id(&mut self) -> u64 {
-        let id = self.next_id;
-        self.next_id += 1;
-        id
+        self.catch_up_with_other_copies();
+        loop {
+            let id = self.next_id;
+            self.next_id += 1;
+            if claim(&self.folder, id) {
+                return id;
+            }
+        }
     }
 
-    /// The next render's number.
+    /// The next render's number, past any another copy has taken.
     pub fn take_number(&mut self) -> u32 {
+        self.catch_up_with_other_copies();
         let n = self.next_number;
         self.next_number += 1;
         n
+    }
+
+    /// Moves the counters past those another copy of the app saved in the
+    /// same cache folder.
+    fn catch_up_with_other_copies(&mut self) {
+        if let Some(index) = read_index(&self.folder) {
+            self.next_id = self.next_id.max(index.next_id);
+            self.next_number = self.next_number.max(index.next_number);
+        }
     }
 
     pub fn get(&self, id: u64) -> Option<&Slot> {
@@ -349,6 +388,44 @@ fn delete_files(folder: &Path, slot: &Slot) {
     }
     let _ = fs::remove_file(slot.thumb_file(folder));
     let _ = fs::remove_file(slot.crypto_file(folder));
+    let _ = fs::remove_file(claim_file(folder, slot.id));
+}
+
+/// The index saved in `folder`, if there is a readable one.
+fn read_index(folder: &Path) -> Option<Index> {
+    fs::read(folder.join(INDEX))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .filter(|i: &Index| i.version == 1)
+}
+
+/// The file that marks slot `id` as taken.
+fn claim_file(folder: &Path, id: u64) -> PathBuf {
+    folder.join(format!("slot-{id}.claim"))
+}
+
+/// Takes slot `id` in `folder`: false when another copy of the app has it
+/// (its claim or its picture is there). A folder that can't be written
+/// doesn't stop a render: the id is used unclaimed and the write reports
+/// the problem.
+fn claim(folder: &Path, id: u64) -> bool {
+    let taken = Slot {
+        id,
+        ..Default::default()
+    }
+    .output_file(folder, 0);
+    if taken.exists() {
+        return false;
+    }
+    let _ = fs::create_dir_all(folder);
+    match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(claim_file(folder, id))
+    {
+        Ok(_) => true,
+        Err(e) => e.kind() != io::ErrorKind::AlreadyExists,
+    }
 }
 
 /// Seconds since 1970, now.
@@ -1118,6 +1195,37 @@ mod tests {
         let c_thumb = h.get(c).unwrap().thumb_file(&dir);
         assert!(h.remove(c));
         assert!(!c_thumb.exists());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn two_copies_sharing_a_cache_keep_each_others_renders() {
+        let dir = temp("two-copies");
+        // Both copies start from the same (empty) folder.
+        let mut a = History::load(dir.clone());
+        let mut b = History::load(dir.clone());
+        let (a1, _) = add_render(&mut a, 10);
+        a.save_index().unwrap();
+        // b never reread the index: its id and number still move past a's.
+        let (b1, _) = add_render(&mut b, 10);
+        assert_ne!(a1, b1);
+        assert_ne!(a.get(a1).unwrap().number, b.get(b1).unwrap().number);
+        b.save_index().unwrap();
+        // The last writer keeps the other copy's render.
+        let back = History::load(dir.clone());
+        let ids: Vec<u64> = back.slots.iter().map(|s| s.id).collect();
+        assert!(ids.contains(&a1) && ids.contains(&b1), "{ids:?}");
+        // A render one copy removed stays removed when the other saves.
+        assert!(a.remove(a1));
+        a.save_index().unwrap();
+        b.save_index().unwrap();
+        let back = History::load(dir.clone());
+        assert_eq!(back.slots.iter().map(|s| s.id).collect::<Vec<_>>(), [b1]);
+        // An id another copy claimed but hasn't written yet is skipped.
+        let next = back.next_id;
+        assert!(claim(&dir, next));
+        let mut c = History::load(dir.clone());
+        assert!(c.reserve_id() > next);
         let _ = fs::remove_dir_all(dir);
     }
 
