@@ -383,20 +383,29 @@ impl ToolCard {
     }
 }
 
+/// Readable names for the falloff flag in the card table.
+const FALLOFF: bool = true;
+const NO_FALLOFF: bool = false;
+
 /// The card of `tool`.
 pub fn card(tool: Tool) -> ToolCard {
-    use ActionCentre::{Frame, Neutral, Unused};
+    primitive_or_transform_card(tool)
+        .or_else(|| component_card(tool))
+        .unwrap_or_else(|| other_card(tool))
+}
+
+/// Cards of the primitives and transform tools.
+fn primitive_or_transform_card(tool: Tool) -> Option<ToolCard> {
+    use ActionCentre::{Frame, Unused};
     use Family as F;
     use HandleAnchor as At;
     use HandleAxes as Ax;
     use HandleKind as K;
-    use SymmetrySupport::{Built, ViaSelection};
-    const FALLOFF: bool = true;
-    const NO_FALLOFF: bool = false;
+    use SymmetrySupport::Built;
     let c = ToolCard::new;
     // A tool that doesn't support Symmetry yet says `SymmetrySupport::Ignores`
     // (SYM3-40); every current tool does.
-    match tool {
+    let card = match tool {
         // ---- Primitives: Duplicate policy for Symmetry (class E).
         // Placed corners and handles snap (SN2-41). The falloff shapes the
         // Cube, Sphere and Cylinder as they're made (#15, shape_falloff.rs).
@@ -435,7 +444,21 @@ pub fn card(tool: Tool) -> ToolCard {
         Tool::Tweak => c(tool, F::Transform, Modes::ALL)
             .layers(Unused, NO_FALLOFF, Built, Snap::Grab)
             .undo_per_drag(),
+        _ => return None,
+    };
+    Some(card)
+}
 
+/// Cards of the polygon, edge and vertex tools.
+fn component_card(tool: Tool) -> Option<ToolCard> {
+    use ActionCentre::{Frame, Neutral, Unused};
+    use Family as F;
+    use HandleAnchor as At;
+    use HandleAxes as Ax;
+    use HandleKind as K;
+    use SymmetrySupport::{Built, ViaSelection};
+    let c = ToolCard::new;
+    let card = match tool {
         // ---- Polygon tools.
         Tool::Bevel => c(tool, F::Polygon, Modes::POLYGON)
             .takes(Takes::Polygons)
@@ -594,7 +617,18 @@ pub fn card(tool: Tool) -> ToolCard {
             .handles(K::Single, At::Vertex, Ax::VertexRail)
             .drag_anywhere()
             .multi_mesh(),
+        _ => return None,
+    };
+    Some(card)
+}
 
+/// Cards of the deform, UV, slice, duplicate and path tools.
+fn other_card(tool: Tool) -> ToolCard {
+    use ActionCentre::{Frame, Unused};
+    use Family as F;
+    use SymmetrySupport::{Built, ViaSelection};
+    let c = ToolCard::new;
+    match tool {
         // ---- Deform tab: painted or dragged anywhere, no handles.
         Tool::Push | Tool::Smooth => c(tool, F::Deform, Modes::COMPONENTS)
             .layers(Unused, FALLOFF, ViaSelection, Snap::None)
@@ -696,6 +730,7 @@ pub fn card(tool: Tool) -> ToolCard {
             Built,
             Snap::Placement,
         ),
+        _ => unreachable!("{tool:?} has its card in an earlier card function"),
     }
 }
 
