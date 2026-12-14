@@ -524,3 +524,89 @@ fn keys_select_and_drag_with_a_tool_active() {
     assert!(v > 0.1, "value {v}, status {}", a.status);
     assert!(a.editor.session.has_active_task(), "the tool is still open");
 }
+
+/// Press at `from`, move to `to` and release, holding `mods` all along.
+fn drag_holding(a: &mut Operandi, ctx: &Context, from: Pos2, to: Pos2, mods: Modifiers) {
+    let frame = |a: &mut Operandi, events: Vec<Event>| {
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)),
+            modifiers: mods,
+            events,
+            ..Default::default()
+        };
+        let _ = ctx.run(raw, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| a.graph_editor_ui(ui));
+        });
+    };
+    frame(a, vec![Event::PointerMoved(from)]);
+    frame(a, vec![pointer(from, true, mods)]);
+    for k in 1..=6 {
+        let p = from + (to - from) * (k as f32 / 6.);
+        frame(a, vec![Event::PointerMoved(p)]);
+    }
+    frame(a, vec![pointer(to, false, mods)]);
+    frames(a, ctx, 1);
+}
+
+/// An empty spot of the graph, away from the bounce's keys.
+fn empty_spot(a: &Operandi, y: &ChannelKey) -> Pos2 {
+    let p6 = a.graph_key_screen_pos(y, 0.).unwrap();
+    let p12 = a.graph_key_screen_pos(y, 12.).unwrap();
+    pos2((p6.x + p12.x) / 2., (p6.y + p12.y) / 2. + 40.)
+}
+
+#[test]
+fn the_native_preset_pans_the_graph_with_alt_shift_left_drag() {
+    // #1015: "Operandi (native)" pans the 3D view with Alt+Shift+left.
+    let (mut a, ctx, y) = bounce_app();
+    a.input_preferences.navigation = crate::preferences::NavigationPreset::Operandi;
+    let before = a.graph_key_screen_pos(&y, 12.).unwrap();
+    let keys = a.editor.scene.animation.clone();
+    let from = empty_spot(&a, &y);
+    let mods = Modifiers {
+        alt: true,
+        shift: true,
+        ..Modifiers::NONE
+    };
+    drag_holding(&mut a, &ctx, from, from + vec2(80., 30.), mods);
+    let after = a.graph_key_screen_pos(&y, 12.).unwrap();
+    assert!(
+        (after.x - before.x - 80.).abs() < 2.,
+        "{before:?} -> {after:?}"
+    );
+    assert!(
+        (after.y - before.y - 30.).abs() < 2.,
+        "{before:?} -> {after:?}"
+    );
+    assert_eq!(a.editor.scene.animation, keys, "a pan edits no keys");
+    assert!(a.editor.live_selected_keys().is_empty(), "no box select");
+}
+
+#[test]
+fn the_native_preset_zooms_the_graph_with_alt_ctrl_left_drag() {
+    let (mut a, ctx, y) = bounce_app();
+    a.input_preferences.navigation = crate::preferences::NavigationPreset::Operandi;
+    let gap = |a: &Operandi| {
+        let p0 = a.graph_key_screen_pos(&y, 0.).unwrap();
+        let p12 = a.graph_key_screen_pos(&y, 12.).unwrap();
+        (p12.x - p0.x, (p12.y - p0.y).abs())
+    };
+    let before = gap(&a);
+    let from = empty_spot(&a, &y);
+    let mods = Modifiers {
+        alt: true,
+        ctrl: true,
+        ..Modifiers::NONE
+    };
+    // Dragging right zooms in, as the graph's own Alt+Shift zooms do.
+    drag_holding(&mut a, &ctx, from, from + vec2(60., 0.), mods);
+    let after = gap(&a);
+    assert!(
+        after.0 > before.0 * 1.1,
+        "time zoomed in: {before:?} -> {after:?}"
+    );
+    assert!(
+        after.1 > before.1 * 1.1,
+        "values zoomed in: {before:?} -> {after:?}"
+    );
+}
