@@ -406,13 +406,7 @@ fn bevel_draft(
     } else {
         BTreeMap::new()
     };
-    let total_boundary: usize = regions
-        .iter()
-        .filter(|r| {
-            grouped || weights.is_none_or(|w| r.vertices.iter().all(|&v| w[v as usize] > 0.))
-        })
-        .map(|r| r.boundary.len())
-        .sum();
+    let total_boundary: usize = regions.iter().map(|r| r.boundary.len()).sum();
     for (region_index, region) in regions.iter().enumerate() {
         if let Some(placer) = placer {
             if placer.skip(region_index) {
@@ -857,9 +851,8 @@ fn looked_up_faces_at(
     found.into_iter().map(|(_, f)| f).collect()
 }
 
-/// Work out a region's amounts and outline. `None` when a point's weight is
-/// zero and the region is left alone.
-fn region_job<'a>(ask: BevelAsk, region: &'a Region, region_index: usize) -> Option<RegionJob<'a>> {
+/// Work out a region's amounts and outline.
+fn region_job<'a>(ask: BevelAsk, region: &'a Region, region_index: usize) -> RegionJob<'a> {
     let BevelAsk {
         shift,
         inset,
@@ -874,9 +867,9 @@ fn region_job<'a>(ask: BevelAsk, region: &'a Region, region_index: usize) -> Opt
         .iter()
         .map(|&v| (v, weights.map_or(1., |w| w[v as usize])))
         .collect();
-    if !grouped && point_weights.values().any(|&w| w == 0.) {
-        return None;
-    }
+    // AFS-07: a corner of weight 0 is bevelled too, its new points on top
+    // of the old (Shift and Inset scaled to 0), so a falloff never changes
+    // the result's topology.
     let mean_weight = point_weights.values().sum::<f64>() / point_weights.len() as f64;
     let identity = if grouped {
         0
@@ -903,7 +896,7 @@ fn region_job<'a>(ask: BevelAsk, region: &'a Region, region_index: usize) -> Opt
             .map(|(i, &f)| (f, i))
             .collect()
     });
-    Some(RegionJob {
+    RegionJob {
         region,
         region_index,
         point_weights,
@@ -914,7 +907,7 @@ fn region_job<'a>(ask: BevelAsk, region: &'a Region, region_index: usize) -> Opt
         incoming,
         outgoing,
         places,
-    })
+    }
 }
 
 /// The normal map's direction for point `v`, when Use Normal Map has one.
@@ -1935,9 +1928,7 @@ fn bevel_region(
     skin_vertices: &BTreeMap<u32, u32>,
     build: &mut BevelBuild,
 ) -> Result<()> {
-    let Some(mut job) = region_job(ask, region, region_index) else {
-        return Ok(());
-    };
+    let mut job = region_job(ask, region, region_index);
     let moved = region_moves(ask, &job)?;
     job.amount_inset *= moved.fold_share;
     check_cap_contour(ask, &job, &moved.moves, &mut build.validation_error)?;
