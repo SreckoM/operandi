@@ -84,6 +84,14 @@ until you press **Space** again or click its circle. Drag its top strip to
 move it, and drag its bottom-right corner to make it bigger or smaller.
 It keeps that size until you quit Operandi.
 
+Every tool has Mini Properties. They show the values the tool's mouse
+drags change (its hauls, the same rows that show a lit mouse in Tool
+Properties), plus its mode and main values: for example **Mode**,
+**Current**, **Count** and **Position** for **Loop Slice**, or **Shift**,
+**Inset**, **Segments** and **Group Polygons** for **Bevel**. Everything
+else stays in Tool Properties. While any tool is on, Mini Properties
+shows that tool, never the item; a tool with nothing to set says so.
+
 Space is only the default key. To use another, change **Mini Properties**
 in **Edit > Input Map…**; Space is then free for any
 other action, such as **Select Next Mode**. The first time Space opens

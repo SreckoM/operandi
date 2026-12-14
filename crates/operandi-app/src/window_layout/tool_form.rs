@@ -1285,17 +1285,36 @@ impl Operandi {
     /// MP-02: whether the active `T` tool marks any field for the short
     /// (Mini Properties) view.
     pub(crate) fn tool_has_mini<T: ToolFields>(&self) -> bool {
-        T::params(self).is_some_and(|p| T::form(self, &p).fields().iter().any(|f| f.mini))
+        T::params(self).is_some_and(|p| T::form(self, &p).fields().iter().any(|f| self.in_mini(f)))
     }
 
-    /// MP-02: the short view, only the fields marked `mini`, in order
+    /// MP-02, PF-03: field `f` shows in the short view: its form marks it
+    /// `mini`, or the tool's list or hauls name it (`mini_fields.rs`).
+    pub(crate) fn in_mini<P>(&self, f: &Field<P>) -> bool {
+        f.mini || self.mini_lists(&f.row.key)
+    }
+
+    /// The keys of the active `T` tool's short-view fields, in order.
+    #[cfg(test)]
+    pub(crate) fn tool_mini_keys<T: ToolFields>(&self) -> Vec<String> {
+        T::params(self).map_or_else(Vec::new, |p| {
+            T::form(self, &p)
+                .fields()
+                .iter()
+                .filter(|f| self.in_mini(f))
+                .map(|f| f.row.key.clone())
+                .collect()
+        })
+    }
+
+    /// MP-02: the short view, only the fields `in_mini`, in order
     /// (sections flattened). Edits go the same way as the full panel's.
     pub(crate) fn tool_panel_mini<T: ToolFields>(&mut self, ui: &mut Ui) {
-        fn keep<P>(items: Vec<Item<P>>, out: &mut Vec<Item<P>>) {
+        fn keep<P>(items: Vec<Item<P>>, out: &mut Vec<Item<P>>, mini: &dyn Fn(&Field<P>) -> bool) {
             for item in items {
                 match item {
-                    Item::Field(f) if f.mini => out.push(Item::Field(f)),
-                    Item::Section { items, .. } => keep(items, out),
+                    Item::Field(f) if mini(&f) => out.push(Item::Field(f)),
+                    Item::Section { items, .. } => keep(items, out, mini),
                     _ => {}
                 }
             }
@@ -1311,7 +1330,7 @@ impl Operandi {
         let form = T::form(self, &p);
         let haul = self.haul_cell_owner::<T>(&form);
         let mut items = Vec::new();
-        keep(form.items, &mut items);
+        keep(form.items, &mut items, &|f| self.in_mini(f));
         let mut out = Outcome::default();
         self.draw_with_haul_cells(ui, haul, &items, &p, &mut out);
         self.apply_form_outcome::<T>(ui.ctx(), out);
