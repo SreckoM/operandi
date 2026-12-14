@@ -11864,3 +11864,24 @@ The original Base property detects the `rootMotion` piece. Import currently dete
 ### Mini Properties for every tool (PF-03, video review 2026-12-14)
 
 - **PF-03-Q01 (provisional).** Press Space with any tool on. Which rows does the reference's short view list per tool? Provisionally: the fields the tool's factory hauls (and its own left drag) drive, plus its mode pick and main values, listed per tool in `tools/mini_fields.rs`. Tools with no haul table row (Push, the align tools, the UV tools ...) use a hand-picked list that needs a hands-on check.
+
+## Pie fill-out part A (PIE-xx, 2026-12-14, provisional)
+
+- **PIE-Q1** Shading pie NW reads "Reflection" (the reference label);
+  the style keeps its name Matcap everywhere else. Provisional.
+- **PIE-A1** Shading (second, unbound) pie, slot NE "Wireframe": the
+  spec doesn't say whether it is the Wireframe shading style or the
+  wireframe overlay toggle. Built as the shading style (its other six
+  slots are styles). Provisional.
+- **PIE-A2** Viewports pie, SW "UV Editor": the spec wants a popover;
+  Operandi has no UV editor popover yet, so the slot opens the UV Editor
+  palette (its own window). Provisional.
+- **PIE-A3** Layouts pie (PIE-10): Operandi keeps stars as a set, not an
+  order, so starred layouts show in switcher order. With none starred it
+  shows every layout. The current layout shows only when starred.
+- **PIE-A4** Not-built slots (PIE-T6) run `operandi.pie.notBuilt
+  what:{…}`: always greyed with "Not built yet: …"; swap the line for the
+  real command once it exists. Used here for Viewports NE (Color) and
+  Quick Launch E (Lists).
+- **PIE-A5** The Items slot of Selection & Transforms has no icon yet
+  (no Items-mode icon exists), so it shows its label only.

@@ -3,37 +3,48 @@
   "id": "pie.modeling",
   "label": "Modeling",
   "style": "pie",
-  "icons": "text",
+  "icons": "both",
+  "iconSize": "large",
   "controls": [
     {
       "command": "Extrude",
-      "label": "Extrude"
+      "label": "Extrude",
+      "icon": "extrude"
     },
     {
       "command": "Bevel",
-      "label": "Bevel"
+      "label": "Bevel",
+      "icon": "bevel"
     },
     {
       "command": "Extend",
-      "label": "Edge Extend"
+      "label": "Edge Extend",
+      "icon": "edge-extend"
     },
     {
-      "space": 0
+      "command": "Edge Slice",
+      "label": "Edge Knife",
+      "icon": "edge-slice"
     },
     {
       "command": "Loop Slice",
-      "label": "Loop Slice"
+      "label": "Loop Slice",
+      "icon": "loop-slice"
     },
     {
       "command": "Smooth Shift",
-      "label": "Smooth Shift"
+      "label": "Smooth Shift",
+      "icon": "smooth-shift"
     },
     {
       "command": "Smooth",
-      "label": "Smooth"
+      "label": "Smooth",
+      "icon": "smooth"
     },
     {
-      "space": 0
+      "command": "Soft Drag",
+      "label": "Soft Drag",
+      "icon": "soft-drag"
     }
   ]
 }

@@ -1,16 +1,13 @@
 {
   "version": 1,
   "id": "pie.inactive",
-  "label": "Inactive Meshes",
+  "label": "Background Mesh Display",
   "style": "pie",
   "icons": "text",
   "controls": [
     {
       "command": "Toggle Inactive Invisible",
       "label": "Invisible"
-    },
-    {
-      "space": 0
     },
     {
       "command": "Inactive Shading Wireframe",
@@ -21,6 +18,9 @@
       "label": "Flat Shaded"
     },
     {
+      "space": 0
+    },
+    {
       "command": "Toggle Show Weightmaps",
       "label": "Show Weightmaps"
     },
@@ -28,11 +28,11 @@
       "space": 0
     },
     {
-      "command": "Toggle Inactive Same As Active",
-      "label": "Same as Active"
+      "space": 0
     },
     {
-      "space": 0
+      "command": "Toggle Inactive Same As Active",
+      "label": "Same as Active"
     }
   ]
 }

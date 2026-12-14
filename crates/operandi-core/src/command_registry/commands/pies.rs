@@ -11,6 +11,13 @@ pub(super) const COMMANDS: &[Entry] = &[
         .args(&[arg("id", TEXT, N)])
         .example("operandi.pie.open pie.view")
         .ui(),
+    // Pie fill-out (spec PIE-xx, 2026-12-14): a slot whose command isn't
+    // built yet keeps its place, greyed, saying what it waits for.
+    script("operandi.pie.notBuilt", View, "A placeholder slot for a command Operandi doesn't have yet: always greyed, its reason names what: (so a pie's other slots keep their places). Running it only says so.")
+        .operandi()
+        .args(&[arg("what", TEXT, N)])
+        .example("operandi.pie.notBuilt what:{Colour picker popover}")
+        .ui(),
     // UIC-311: Assign Key opens the Input Map on the pie's line; with
     // key: it puts that key there at once, with the usual clash warning.
     script("operandi.pie.assignKey", View, "Opens the Input Map on pie id:'s line, waiting for its key; key: puts that key there straight away (with the usual clash warning; nothing is saved until Save Input Map).")

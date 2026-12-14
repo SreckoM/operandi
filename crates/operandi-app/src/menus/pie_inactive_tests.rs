@@ -33,14 +33,15 @@ fn slot(label: &str) -> String {
         .clone()
 }
 
-/// Ctrl+6 by default; Invisible at the top, Same as Active on the left,
-/// Wireframe on the right, Flat Shaded below it and Show Weightmaps at the
-/// bottom. Every slot runs a command Operandi knows.
+/// Ctrl+6 by default; spec PIE-08 / PIE-T2: Invisible at the top,
+/// Wireframe top right, Flat Shaded on the right, Show Weightmaps at the
+/// bottom and Same as Active top left. Every slot runs a command Operandi
+/// knows.
 #[test]
 fn inactive_pie_slots_and_key() {
     assert_eq!(input::default_bindings()[pie_menu::INACTIVE_LINE], "Ctrl+6");
     let pie = pie();
-    assert_eq!(pie.title, "Inactive Meshes");
+    assert_eq!(pie.title, "Background Mesh Display");
     let labels: Vec<Option<&str>> = (0..pie_menu::SLOTS)
         .map(|i| pie.slot(i).map(|e| e.label.as_str()))
         .collect();
@@ -48,13 +49,13 @@ fn inactive_pie_slots_and_key() {
         labels,
         [
             Some("Invisible"),
-            None,
             Some("Wireframe"),
             Some("Flat Shaded"),
+            None,
             Some("Show Weightmaps"),
             None,
-            Some("Same as Active"),
             None,
+            Some("Same as Active"),
         ]
     );
     let a = box_app();

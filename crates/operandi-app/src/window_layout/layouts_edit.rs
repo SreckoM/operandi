@@ -199,6 +199,18 @@ impl crate::layouts::Layouts {
             .collect()
     }
 
+    /// The layouts the Ctrl+` pie shows (spec PIE-10): the starred ones,
+    /// in switcher order; every layout when none is starred.
+    pub fn pie_names(&self) -> Vec<String> {
+        let names = self.names();
+        let starred: Vec<String> = names
+            .iter()
+            .filter(|n| self.stars.contains(*n))
+            .cloned()
+            .collect();
+        if starred.is_empty() { names } else { starred }
+    }
+
     fn rename_everywhere(&mut self, old: &str, new: &str) {
         let swap = |n: &mut String| {
             if n == old {
@@ -1225,7 +1237,7 @@ impl Operandi {
     /// The Layouts pie (UIC-18): a slot per layout, in switcher order (the
     /// first eight).
     pub(crate) fn layouts_pie(&self) -> crate::pie_menu::Pie {
-        let names = self.layouts.shown_names();
+        let names = self.layouts.pie_names();
         let lines: Vec<(String, String)> = names
             .iter()
             .take(8)

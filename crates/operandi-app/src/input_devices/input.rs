@@ -756,6 +756,12 @@ pub const ACTIONS: &[(&str, &str)] = &[
     ("Action Center Local", "Alt+X"),
     ("Action Center Element", "Alt+Z"),
     (crate::pie_menu::MODELING_LINE, ""),
+    // Pie fill-out (spec PIE-19..21, PIE-23): shipped unbound, like
+    // Falloffs and Modeling (Quick Launch's reference key, Alt+1, is taken).
+    (crate::pie_menu::SHADING_STYLES_LINE, ""),
+    (crate::pie_menu::VIEWPORT_LINE, ""),
+    (crate::pie_menu::VIEWPORTS_LINE, ""),
+    (crate::pie_menu::QUICK_LAUNCH_LINE, ""),
     // Jason, 2026-11-27: its own key; Alt+Space stays for UIC-63.
     (crate::pie_menu::PANELS_LINE, "Ctrl+3"),
     // The Inactive Meshes pie (Leonard, 2026-12-09): Ctrl+6 is free in

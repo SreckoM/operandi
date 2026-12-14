@@ -31,11 +31,11 @@
     },
     {
       "command": "Shading Vertex Map",
-      "label": "Vertex Map"
+      "label": "VMap"
     },
     {
       "command": "Shading Reflection",
-      "label": "Matcap"
+      "label": "Reflection"
     }
   ]
 }
