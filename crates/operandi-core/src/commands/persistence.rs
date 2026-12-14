@@ -21,7 +21,17 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = WEIGHT_MAP_FALLOFF_VERSION;
+const CURRENT_VERSION: u32 = NORMAL_SPACE_VERSION;
+
+/// Version 133: a normal output's Normal Space (World, Camera, Image
+/// Generation). Older builds refuse the unknown field, a clean refusal;
+/// a scene without it keeps its older number.
+const NORMAL_SPACE_VERSION: u32 = 133;
+
+fn has_normal_space(scene: &Scene) -> bool {
+    let outputs = &scene.shader_tree.outputs;
+    outputs.values().any(|s| s.needs_v133())
+}
 
 /// Version 132: Weight Map Falloff items on Mesh Stack operations
 /// (meshop_weight_map_falloff.rs, #1376).
@@ -1468,7 +1478,8 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 34] = [
+    let checks: [(VersionCheck, u32); 35] = [
+        (has_normal_space, NORMAL_SPACE_VERSION),
         (has_weight_map_falloffs, WEIGHT_MAP_FALLOFF_VERSION),
         (has_noise_types, NOISE_TYPE_VERSION),
         (has_rig_clay, RIG_CLAY_VERSION),
@@ -2258,6 +2269,11 @@ fn check_newer_render_rows(doc: &Document) -> Result<()> {
 
 /// [`check_newer_features`] for versions 120 and later.
 fn check_features_from_120(doc: &Document) -> Result<()> {
+    if doc.version < NORMAL_SPACE_VERSION && has_normal_space(&doc.scene) {
+        return Err(format!(
+            "A normal output's Normal Space requires native version {NORMAL_SPACE_VERSION}"
+        ));
+    }
     if doc.version < WEIGHT_MAP_FALLOFF_VERSION && has_weight_map_falloffs(&doc.scene) {
         return Err(format!(
             "Weight Map Falloffs require native version {WEIGHT_MAP_FALLOFF_VERSION}"

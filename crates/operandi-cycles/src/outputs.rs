@@ -1,6 +1,7 @@
 //! Render Outputs from Cycles passes (render outputs v1 §3, first batch;
 //! group D 2026-11-20: Illumination / Diffuse Shading (Unshadowed), Light
 //! Path Expressions, Shaded AA Samples).
+use super::normal_depth_outputs as normal_depth;
 use super::{Image, MaterialValue, Pass, RenderMesh, Settings};
 use operandi_core::light_path_expressions::{self as lpe, Group, Part, Scatter, Term};
 use operandi_core::render_outputs::{
@@ -136,6 +137,9 @@ pub struct OutputContext {
     /// The most samples a pixel may take (Maximum Quality): the heat map's
     /// red end.
     pub max_samples: u32,
+    /// The render camera's right, up and into-the-scene directions in
+    /// world space: a normal output's Camera Normal Space.
+    pub camera_axes: Option<[[f32; 3]; 3]>,
 }
 
 impl OutputContext {
@@ -153,6 +157,10 @@ impl OutputContext {
             world_label,
             adaptive_threshold: settings.adaptive_threshold,
             max_samples: settings.samples,
+            camera_axes: Some(
+                [settings.view.right, settings.view.up, settings.view.forward]
+                    .map(|v| v.as_vec3().to_array()),
+            ),
         }
     }
     /// The light group pictures one recipe group reads.
@@ -432,9 +440,11 @@ pub fn output_pictures_in(
         .map(|((o, group), recipe)| {
             let source = PixelSource {
                 image,
+                context,
                 recipe: recipe.as_ref(),
                 group_pictures: recipe_group_pictures(recipe.as_ref(), image, context),
                 samples,
+                whole: whole_picture(o, image),
             };
             let mut rgba = vec![0f32; n * 4];
             for i in 0..n {
@@ -502,9 +512,25 @@ fn recipe_group_pictures<'a>(
         .collect()
 }
 
+/// The one-value-per-pixel picture an output that looks at all pixels is
+/// made from first: normalized Depth.
+fn whole_picture(o: &RenderOutput, image: &Image) -> Option<Vec<f32>> {
+    if !(o.effect == OutputEffect::Depth && o.settings.remap && o.settings.normalize) {
+        return None;
+    }
+    let depth = image.passes.iter().find(|(p, _)| *p == Pass::Depth)?;
+    let n = image.width as usize * image.height as usize;
+    let values: Vec<f32> = (0..n).map(|i| depth.1[i * 4]).collect();
+    let hit: Vec<bool> = (0..n).map(|i| image.rgba[i * 4 + 3] > 0.).collect();
+    Some(normal_depth::normalized_depth(&values, &hit))
+}
+
 /// What one output's pixels are made from.
 struct PixelSource<'a> {
     image: &'a Image,
+    context: &'a OutputContext,
+    /// `whole_picture`'s values, when the output has one.
+    whole: Option<Vec<f32>>,
     /// The output's Light Path Expressions recipe, if it is one.
     recipe: Option<&'a lpe::Recipe>,
     /// The light group pictures the recipe's groups read.
@@ -530,6 +556,9 @@ impl PixelSource<'_> {
         use OutputEffect as O;
         let image = self.image;
         let px = |p: Pass| self.px(p, i);
+        if let Some(whole) = &self.whole {
+            return [whole[i]; 3];
+        }
         match o.effect {
             O::FinalColor => [0, 1, 2].map(|k| image.rgba[i * 4 + k]),
             O::Alpha => [image.rgba[i * 4 + 3]; 3],
@@ -545,12 +574,14 @@ impl PixelSource<'_> {
             }
             O::ShadingNormal | O::GeometricNormal => {
                 let v = px(Pass::Normal);
-                if o.settings.normalize {
+                let v = if o.settings.normalize {
                     let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
                     if l > 0. { v.map(|x| x / l) } else { v }
                 } else {
                     v
-                }
+                };
+                let axes = self.context.camera_axes;
+                normal_depth::normal_in_space(v, o.settings.normal_space, axes)
             }
             O::DiffuseShadingTotal | O::DiffuseShadingDirect | O::DiffuseShadingIndirect => {
                 let (d, ind) = (px(Pass::DiffuseDirect), px(Pass::DiffuseIndirect));
@@ -1020,6 +1051,44 @@ mod built_in_tests {
         // Nothing covered: black.
         let empty = image(vec![(Pass::CryptoObject0, vec![0.; 4])]);
         assert_eq!(&output_pictures(&outs, &empty)[0].1[..3], &[0.; 3]);
+    }
+
+    #[test]
+    fn normalized_depth_and_camera_normals_reach_the_pictures() {
+        use operandi_core::render_outputs::NormalSpace;
+        // Two surfaces at depth 2 and 6, then background.
+        let mut img = image(vec![
+            (
+                Pass::Depth,
+                vec![2., 2., 2., 1., 6., 6., 6., 1., 0., 0., 0., 1.],
+            ),
+            (
+                Pass::Normal,
+                vec![0., 0., 1., 1., -1., 0., 0., 1., 0., 0., 0., 1.],
+            ),
+        ]);
+        img.width = 3;
+        img.rgba = vec![1., 1., 1., 1., 1., 1., 1., 1., 0., 0., 0., 0.];
+        let mut depth = output(OutputEffect::Depth);
+        depth.settings.remap = true;
+        depth.settings.normalize = true;
+        let mut normal = output(OutputEffect::ShadingNormal);
+        normal.settings.normal_space = NormalSpace::ImageGeneration;
+        let context = OutputContext {
+            camera_axes: Some([[1., 0., 0.], [0., 1., 0.], [0., 0., -1.]]),
+            ..Default::default()
+        };
+        let pics = output_pictures_in(&[depth, normal], &img, &context);
+        let rgb = |p: &Vec<f32>, i: usize| [p[i * 4], p[i * 4 + 1], p[i * 4 + 2]];
+        let d = &pics[0].1;
+        assert_eq!(
+            [rgb(d, 0), rgb(d, 1), rgb(d, 2)],
+            [[1.; 3], [0.; 3], [0.; 3]]
+        );
+        let n = &pics[1].1;
+        assert_eq!(rgb(n, 0), [0.5, 0.5, 1.], "facing the camera: blue");
+        assert_eq!(rgb(n, 1), [1., 0.5, 0.5], "facing left: red");
+        assert_eq!(rgb(n, 2), [0.; 3], "nothing hit stays black");
     }
 
     #[test]

@@ -12,6 +12,7 @@ use operandi_core::Result;
 
 pub mod kit_outputs;
 pub mod kit_renderer;
+mod normal_depth_outputs;
 mod outputs;
 pub mod render_card;
 pub mod render_device;
