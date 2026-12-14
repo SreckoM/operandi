@@ -81,6 +81,7 @@ Select a key to see its handles, then drag a handle end to change the slope. A l
 | Alt+Shift+middle-drag | Zoom values. |
 | Alt+Shift+right-drag | Zoom time. |
 | Ctrl+Alt+right-drag | Zoom to the box you draw. |
+| Your 3D view's left-button pan and zoom | Pan, and zoom time and values together. With **Operandi (native)** navigation that is Alt+Shift+left-drag and Alt+Ctrl+left-drag. |
 
 The keys work while the pointer is over the graph.
 

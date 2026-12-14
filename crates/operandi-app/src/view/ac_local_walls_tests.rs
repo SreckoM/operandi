@@ -1,7 +1,8 @@
 //! Jason's report (2026-11-28), dragged: a cube's two opposite walls
-//! selected under Local, Rotate, a drag on the red ring (the ring about
-//! the direction the walls share). Both walls must turn the same way, as
-//! the typed case in core's `ac_local_opposite_walls.rs`.
+//! selected under Local, Rotate, a drag on a ring. Both walls must turn the
+//! same way, as the typed case in core's `ac_local_opposite_walls.rs`.
+//! Since AFS-12 (2026-12-14) both walls share one frame and the rings turn
+//! about the world axes.
 use crate::tests::{draw, pointer};
 use crate::*;
 
@@ -59,12 +60,10 @@ fn turned(before: &[DVec3], after: &[DVec3], points: &[usize], axis: DVec3) -> f
 
 #[test]
 fn a_red_ring_drag_turns_opposite_walls_the_same_way() {
-    for (last, shared, view) in [
-        (DVec3::X, DVec3::Z, View::Front),
-        (-DVec3::X, DVec3::Z, View::Front),
-        (DVec3::Z, DVec3::X, View::Right),
-        (DVec3::Y, DVec3::X, View::Right),
-    ] {
+    // AFS-12: the red ring turns about world X for every pair.
+    let shared = DVec3::X;
+    for last in [DVec3::X, -DVec3::X, DVec3::Z, DVec3::Y] {
+        let view = View::Right;
         let ctx = Context::default();
         let (mut a, walls) = app(&ctx, view, last);
         a.activate(Tool::Rotate);
@@ -75,14 +74,14 @@ fn a_red_ring_drag_turns_opposite_walls_the_same_way() {
             handle.center.distance(last * 0.5) < 1e-9,
             "on the last wall"
         );
-        assert!(a.handle_axis(0).distance(shared) < 1e-9, "red is shared");
+        assert!(a.handle_axis(0).distance(shared) < 1e-9, "red is world X");
         let centre = a.camera.project(handle.center, r).unwrap().0;
         // A point on the red ring (handle 0), found by looking for it.
         let at = (30..160)
             .flat_map(|radius| (0..24).map(move |k| (radius as f32, k as f32 * 0.2618)))
             .map(|(radius, angle)| centre + vec2(angle.cos(), angle.sin()) * radius)
             .find(|&p| a.handle_hit(p, r) == Some(0))
-            .expect("the red ring on screen");
+            .expect("the ring on screen");
         let out = (at - centre).normalized();
         let along = vec2(-out.y, out.x) * 70.;
         let before = a.editor.scene.active().unwrap().mesh.vertices.to_vec();
@@ -116,17 +115,18 @@ fn a_red_ring_drag_turns_opposite_walls_the_same_way() {
 }
 
 /// S-09 (AC-RULES v6): with Symmetry X the handle on the wall across the
-/// plane shows the mirror image of its twin's frame, so a ring drag turns
-/// the wall under the handle the way the drag goes (as it does with
-/// Symmetry off) and the wall on the primary side the other way, as its
-/// mirror image.
+/// plane shows the mirror image of its twin's frame, so a drag on the
+/// green ring (about Y, AFS-12's world axis) turns the wall under the
+/// handle the way the drag goes (as it does with Symmetry off) and the
+/// wall on the primary side the other way, as its mirror image.
 #[test]
 fn a_ring_drag_on_the_mirrored_wall_turns_it_the_way_the_drag_goes() {
-    let (last, shared) = (-DVec3::X, DVec3::Z);
+    let (last, shared) = (-DVec3::X, DVec3::Y);
+    const GREEN: usize = 1;
     let mut turns = Vec::new();
     for symmetry in [Symmetry::OFF, Symmetry::x()] {
         let ctx = Context::default();
-        let (mut a, walls) = app(&ctx, View::Front, last);
+        let (mut a, walls) = app(&ctx, View::Top, last);
         assert!(a.run_ok(Command::Symmetry(symmetry)), "{}", a.status);
         a.activate(Tool::Rotate);
         draw(&mut a, &ctx, SIZE, vec![]);
@@ -141,13 +141,13 @@ fn a_ring_drag_on_the_mirrored_wall_turns_it_the_way_the_drag_goes() {
             symmetry != Symmetry::OFF,
             "a mirror image only across the Symmetry plane"
         );
-        assert!(a.handle_axis(0).distance(shared) < 1e-9, "red is shared");
+        assert!(a.handle_axis(GREEN).distance(shared) < 1e-9, "green is Y");
         let centre = a.camera.project(handle.center, r).unwrap().0;
         let at = (30..160)
             .flat_map(|radius| (0..24).map(move |k| (radius as f32, k as f32 * 0.2618)))
             .map(|(radius, angle)| centre + vec2(angle.cos(), angle.sin()) * radius)
-            .find(|&p| a.handle_hit(p, r) == Some(0))
-            .expect("the red ring on screen");
+            .find(|&p| a.handle_hit(p, r) == Some(GREEN))
+            .expect("the ring on screen");
         let out = (at - centre).normalized();
         let along = vec2(-out.y, out.x) * 70.;
         let before = a.editor.scene.active().unwrap().mesh.vertices.to_vec();

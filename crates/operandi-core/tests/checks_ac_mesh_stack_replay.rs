@@ -211,14 +211,39 @@ fn island_frame(e: &Editor, points: &[usize], polygons: &[usize]) -> (DVec3, DMa
     )
 }
 
-/// AC-scale-Local and AC-rotate-Local: each connected island about its own
-/// centre, along its own axes.
+/// AFS-12: the world axes the flat island's Rotate values turn about,
+/// Q = R_flat · R_stripᵀ carried into the world (the strip holds the lowest
+/// polygon, so it is the first piece and turns about the world axes).
+/// R = [X, Z, X × Z] of each island's own item-space frame, X and Z with
+/// their largest part positive (AFS-02 signs).
+fn flat_island_turn(w: DMat4, strip: DMat3, flat: DMat3) -> DMat3 {
+    let item = DMat3::from_mat4(w);
+    let sign = operandi_core::selection_axes::largest_part_positive;
+    let turn = |world_frame: DMat3| {
+        let f = item.transpose() * world_frame;
+        let (x, z) = (sign(f.x_axis), sign(f.z_axis));
+        DMat3::from_cols(x, z, x.cross(z))
+    };
+    item * turn(flat) * turn(strip).transpose() * item.transpose()
+}
+
+/// AC-scale-Local: each connected island about its own centre, along its
+/// own axes. AC-rotate-Local: each about its own centre, about the axes of
+/// AFS-12 (the 2026-12-14 typed-value measurements; the 2026-11-18 case's
+/// words, "along its own axes", AFS-Q9 answered).
 #[test]
 fn ac_scale_and_rotate_local() {
     for tool in [Tool::Scale, Tool::Rotate] {
         let mut e = ac_scene(CenterMode::Local);
         let strip = island_frame(&e, &[0, 1, 2, 3, 4, 5], &[0, 1]);
         let flat = island_frame(&e, &[6, 7, 8, 9], &[2]);
+        let (strip, flat) = if tool == Tool::Rotate {
+            let w = e.scene.world_matrix(e.scene.active().unwrap().id).unwrap();
+            let turn = flat_island_turn(w, strip.1, flat.1);
+            ((strip.0, DMat3::IDENTITY), (flat.0, turn))
+        } else {
+            (strip, flat)
+        };
         let before = world_points(&e);
         let delta = if tool == Tool::Scale { SCALE } else { ROTATE };
         let after = run(&mut e, tool, delta);

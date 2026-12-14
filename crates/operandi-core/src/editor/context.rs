@@ -393,25 +393,16 @@ impl Editor {
         item.transform = Default::default();
         item.parent = None;
         let frame = context.resolve(&basis_scene)?;
-        let item = scene.active().ok_or("Select a mesh")?;
-        // C-BORDER with no border edge is Selection's centre.
-        let as_selection = context.center.uses_selection_box()
-            || (context.center == crate::CenterMode::SelectionBorder
-                && crate::selection_axes::selection_border_points(&item.mesh, &scene.selection)
-                    .is_empty());
-        if !as_selection {
+        // AFS-03: the Selection family's centre is the middle of the
+        // selection's box measured in world space, as `resolve` took it
+        // from the baked positions. AFS-02 rule 1: Selection axes are
+        // worked out in the item's own space and turn with the item.
+        if context.axis != crate::AxisOrientation::Selection {
             return Ok(frame);
         }
-        // The selection's box is taken in the item's own space and its
-        // middle placed in the world, so a turned item's box turns with
-        // it (AC-rotate-Selection; AC-Q20 provisional).
-        let local = crate::box_centre(
-            crate::transform_vertices(scene)?
-                .iter()
-                .map(|&v| item.mesh.vertices[v as usize]),
-        );
+        let item = scene.active().ok_or("Select a mesh")?;
         Ok(crate::ActionFrame {
-            center: world.transform_point3(local),
+            basis: crate::selection_axes::selection_axes(&item.mesh, &scene.selection, world, None),
             ..frame
         })
     }

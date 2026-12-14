@@ -71,7 +71,7 @@ These are in **Tool Properties** while Bevel is active. Distances use your
 | **Open Boundary** | Keeps points on an open edge of the mesh on that edge, so an open border doesn't pull in. | Off |
 | **Auto Weld** | Joins new points that land on top of each other, for example when **Inset** is bigger than the polygon. | Off |
 | **Weld Range** | How close points must be for **Auto Weld** to join them. Needs **Auto Weld**. | 0.1 mm |
-| **Falloff Weight** | With a falloff on: **Vertex** weights each point, **Averaged** each polygon by its points' average, **Polygon** each polygon as a whole. Needs **Group Polygons** off. | Averaged |
+| **Falloff Weight** | With a falloff on: **Vertex** weights each point, **Averaged** each polygon by its points' average, **Polygon** each polygon as a whole. Where the weight is 0 the polygon is still beveled, its new points on top of the old ones, so the result has the same polygons as without a falloff. Needs **Group Polygons** off. | Averaged |
 | **Falloff Shift** | Lets the falloff scale **Shift**. | On |
 | **Falloff Inset** | Lets the falloff scale **Inset**. | On |
 | **Reverse Direction** | Turns the profile shape the other way. Needs a **Profile**. | Off |

@@ -329,24 +329,55 @@ impl Editor {
     }
 }
 
-/// Mark the polygons using `moved` points that a scale to 0 left with no
-/// area as deliberate degenerate polygons (GitHub #24).
-pub(super) fn mark_collapsed(mesh: &mut crate::Mesh, moved: &[u32]) {
-    let mut touched = vec![false; mesh.vertices.len()];
-    for &v in moved {
-        if let Some(t) = touched.get_mut(v as usize) {
-            *t = true;
+/// Re-mark the polygons using `moved` points after a component transform
+/// (AFS-06, GitHub #24). A transform that squashes polygons flat (a scale
+/// to 0, or a falloff folding a ring onto its neighbour) keeps them, marked
+/// as deliberate degenerate polygons, rather than refusing the edit. A
+/// marked polygon the transform gives its area back loses the mark (so
+/// tools and exports treat it as ordinary again), unless it repeats a
+/// point, which always needs it. Only point moves are excused: repeated
+/// points and non-finite coordinates are still refused by `validate`.
+pub(super) fn mark_flat_polygons(mesh: &mut crate::Mesh, moved: &[u32]) {
+    let changes = flat_mark_changes(mesh, moved);
+    for (f, flat) in changes {
+        if flat {
+            mesh.attributes.degenerate_faces.insert(f);
+        } else {
+            mesh.attributes.degenerate_faces.remove(&f);
         }
     }
-    for f in 0..mesh.faces.len() {
-        if !mesh.is_polyline(f)
-            && mesh.faces[f]
-                .vertices
-                .iter()
-                .any(|&v| touched.get(v as usize) == Some(&true))
-            && mesh.normal(f) == glam::DVec3::ZERO
-        {
-            mesh.attributes.degenerate_faces.insert(f as u32);
+}
+
+/// The polygons around `moved` whose flat mark `mark_flat_polygons` must
+/// change, each with whether it is now flat.
+fn flat_mark_changes(mesh: &crate::Mesh, moved: &[u32]) -> Vec<(u32, bool)> {
+    let marked = &mesh.attributes.degenerate_faces;
+    let change = |f: u32| -> Option<(u32, bool)> {
+        let fi = f as usize;
+        if mesh.is_polyline(fi) {
+            return None;
         }
+        let flat = mesh.normal(fi) == glam::DVec3::ZERO;
+        let is_marked = marked.contains(&f);
+        if flat && !is_marked {
+            Some((f, true))
+        } else if !flat && is_marked && !crate::geometry::mesh::repeats(&mesh.faces[fi].vertices) {
+            Some((f, false))
+        } else {
+            None
+        }
+    };
+    // As `prove_points_moved`: when most points move, test each polygon
+    // once instead of going round every point's polygons.
+    if moved.len() * 2 >= mesh.vertices.len() {
+        return (0..mesh.faces.len() as u32).filter_map(change).collect();
     }
+    let around = mesh.point_faces();
+    let mut faces: Vec<u32> = moved
+        .iter()
+        .flat_map(|&v| around.of(v).iter().copied())
+        .collect();
+    faces.sort_unstable();
+    faces.dedup();
+    faces.into_iter().filter_map(change).collect()
 }

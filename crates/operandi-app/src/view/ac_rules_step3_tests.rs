@@ -62,19 +62,25 @@ fn close(a: DVec3, b: DVec3, what: &str) {
 
 /// The arrows and the handle's place are the service's handle frame under
 /// Local, under Local's centre with World axes, and under the Origin with
-/// Local's axes.
+/// Local's axes. Rotate's rings turn about the world axes, or under Local
+/// with two pieces cluster B's turn relative to the first cluster, A
+/// (AFS-12: Q = R_B · R_Aᵀ = R_B = [X, Z, X × Z] of B's frame).
 #[test]
 fn the_view_draws_the_services_handle() {
-    let local_b = glam::DMat3::from_cols(DVec3::X, -SLOPE, B_NORMAL);
-    for (context, center, basis) in [
-        (ActionContext::LOCAL, B_CENTRE, local_b),
+    // AFS-15: B is flat; X up its slope, Z across it, Y = Z × X.
+    let local_b = glam::DMat3::from_cols(SLOPE, DVec3::X, B_NORMAL);
+    let turn_b = glam::DMat3::from_cols(SLOPE, B_NORMAL, SLOPE.cross(B_NORMAL));
+    let world = glam::DMat3::IDENTITY;
+    for (context, center, basis, turn) in [
+        (ActionContext::LOCAL, B_CENTRE, local_b, turn_b),
         (
             ActionContext {
                 center: CenterMode::Local,
                 axis: AxisOrientation::World,
             },
             B_CENTRE,
-            glam::DMat3::IDENTITY,
+            world,
+            world,
         ),
         (
             ActionContext {
@@ -83,11 +89,13 @@ fn the_view_draws_the_services_handle() {
             },
             DVec3::ZERO,
             local_b,
+            world,
         ),
     ] {
         let ctx = Context::default();
         let mut a = app(&ctx, context);
         for tool in [Tool::Move, Tool::Rotate, Tool::Scale, Tool::Transform] {
+            let basis = if tool == Tool::Rotate { turn } else { basis };
             a.activate(tool);
             let handle = a.editor.handle_frame().expect("a handle frame");
             assert_eq!(a.transform_handle_frame(), Some(handle));
@@ -113,6 +121,9 @@ fn an_arrow_drag_moves_along_the_services_axis() {
             axis: AxisOrientation::Local,
         },
     );
+    // From the side: cluster B's X (up its slope) and Z (its normal) both
+    // point up in the Front view, one over the other.
+    a.camera.view = View::Right;
     a.activate(Tool::Move);
     draw(&mut a, &ctx, SIZE, vec![]);
     let r = a.viewport_rect;

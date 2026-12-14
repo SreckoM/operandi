@@ -123,12 +123,12 @@ fn preview(e: &mut Editor, delta: DVec3) {
 
 /// The prong's own axes in the world: the frame A-SEL gives its outer
 /// half. X along its length (the largest spread), Y across its width, Z
-/// through its thickness (the least), signed by A-SEL's rules: X has a
-/// positive world-X part; the polygons' normals cancel but for the end
-/// cap, which is square to Z, so Z follows X's rule; Y = Z × X.
+/// through its thickness (the least), signed by A-SEL's rules: X and Z
+/// each with their largest part positive (AFS-02, 2026-12-14; Z was
+/// `turn() * -Y`, signed by its world-X part); Y = Z × X.
 fn prong_axes() -> DMat3 {
-    let (x, z) = (turn() * DVec3::X, turn() * -DVec3::Y);
-    assert!(x.x > 0. && z.x > 0.);
+    let (x, z) = (turn() * DVec3::X, turn() * DVec3::Y);
+    assert!(x.x > x.y.abs() && x.x > x.z.abs() && z.y > z.x.abs() && z.y > z.z.abs());
     DMat3::from_cols(x, z.cross(x), z)
 }
 
@@ -302,7 +302,9 @@ fn symmetry_drives_from_the_plus_side_and_mirrors_the_other() {
                 let local = f.basis.transpose() * (p - f.center);
                 match tool {
                     Tool::Move => p + f.basis * delta,
-                    Tool::Rotate => f.center + f.basis * (turned * local),
+                    // AFS-01: Rotate turns about the world axes through
+                    // the frame's centre (was about the frame's axes).
+                    Tool::Rotate => f.center + turned * (p - f.center),
                     _ => f.center + f.basis * (local * delta),
                 }
             };

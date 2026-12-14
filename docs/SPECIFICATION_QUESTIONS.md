@@ -10073,6 +10073,16 @@ node definitions (no behaviour spec; the plan is Jason's A31 approval).
   border's distance, so it still meets both faces tangentially. Research
   question: a 90° chamfer with insets 0.2 and 0.4, Segments 3, Depth 100 %,
   0 % and −100 %; wanted: the new points.
+- **Q-CE-07 Chamfer Edit, left drag and action centre (2026-12-14).**
+  Jason: Chamfer Edit "doesn't work at all"; it refused to start under any
+  action centre but (none). *Provisional:* it ignores the action centre
+  (it works from the strips it finds) and still refuses a falloff. A left
+  drag lowers Offset below 0 to narrow the chamfer (rule 2 is relative:
+  0.5 - 0.1 = 0.4); a narrowing that would close the chamfer or turn it
+  inside out is refused and the drag stays at the last good result (only
+  Absolute Size 0 closes a chamfer, rule 4). Research question: what the
+  reference does when a relative Offset narrows past the corner, and its
+  drag rate.
 - **Q-SS-03 Sharp with split smoothing groups.** Operandi: a face split off
   by the smoothing angle moves exactly Offset (SS11b moved 0.3; not copied).
 - **Q-SS-05 Both Sides on a closed corner.** Operandi moves original points
@@ -10662,7 +10672,7 @@ Built: Item transforms go through the pivot service (`item_pivots.rs`): one fram
 - ACR-Q33 **Pivot's axes with several items.** A-PIVOT reads "the active item's own axes". Built: each item's own axes in Item mode (so Pivot and Item Local agree there); with the active item's axes for all, an uneven Scale would skew every item turned differently. Confirm.
 - ACR-Q34 **Screen before a press in Item mode** ("each item's own pivot until pressed"): `CenterMode::Screen` holds one point (ACR-Q11), so choosing Screen in Item mode puts it on the primary item's pivot; several items go round that point until a press places it.
 - ACR-Q35 **Several items with (none) or Automatic now turn and scale each about its own pivot** (the sheet's C-AUTO in Item mode). This replaces MAM-Q08's shared middle; the handle sits on the primary item. A press beside the items places one centre for all of them, which gives the old behaviour. That press now counts for one item too: with Rotate or Scale on, a press beside an item under (none) or Automatic puts the centre there and the item goes round it (before, the handle jumped to the press but the item turned in place).
-- ACR-Q36 **Details the sheet leaves open, provisional.** (a) A placed centre (C-AUTO's press, a typed centre) is one centre for every item, and stays where it was put after a Move step (in component modes the frame rides along, ACR-Q23); between drags the Item-mode frame is the Action Center's own answer, so Origin stays the origin. (b) A-ELEM uses each item's own axes, so in Item mode an Element pick only moves the centre. (c) An item's own axes under an unevenly scaled parent: X as it is, Y made square to it, Z = X × Y. (d) An item's pivot is its position, or its rig pivot (RG-14); with rig pieces the handle shows the rigged place and the edit is written to the item's own channels. (e) After a turn about another frame the three rotation angles are the set nearest the old values. (f) A Texture Locator's projection drag (PD-Q06) works under (none) only. (g) Tool presets in Item mode are unchanged (Axis Rotate keeps the user's centre).
+- ACR-Q36 **Details the sheet leaves open, provisional.** (a) A placed centre (C-AUTO's press, a typed centre) is one centre for every item, and stays where it was put after a Move step (in component modes the frame rides along, ACR-Q23); between drags the Item-mode frame is the Action Center's own answer, so Origin stays the origin. *Changed 2026-12-14 (#697, tester report): Move and Transform carry the Item-mode handle along as in component modes; see AC-Q697.* (b) A-ELEM uses each item's own axes, so in Item mode an Element pick only moves the centre. (c) An item's own axes under an unevenly scaled parent: X as it is, Y made square to it, Z = X × Y. (d) An item's pivot is its position, or its rig pivot (RG-14); with rig pieces the handle shows the rigged place and the edit is written to the item's own channels. (e) After a turn about another frame the three rotation angles are the set nearest the old values. (f) A Texture Locator's projection drag (PD-Q06) works under (none) only. (g) Tool presets in Item mode are unchanged (Axis Rotate keeps the user's centre).
 
 ## Action Center rule sheet v6, step 5: the menu table (2026-11-30, branch ac-rewrite-5, provisional)
 
@@ -10686,6 +10696,50 @@ Built: sections 5 and 6 on the pivot service. The side a falloff is read on is o
 - ACR-Q47 **RBQ-3, the 5 mm step and snapping (step 7, 2026-12-05, provisional).** Rule: Automatic stores placed centres on a 5 mm step; Screen stays exact. Built (`PLACED_CENTRE_STEP`, `ActionContext::stored_press`): with Snapping on and a target found (a point, edge, polygon or grid snap), the snap wins and is stored exactly as found, with no 5 mm rounding; with Snapping off, or on with nothing in reach, each world coordinate goes to its nearest multiple of 5 mm, the kept depth included. Also provisional: (a) "Automatic" is read as the centre rule C-AUTO, so (none) steps too (one row of the sheet); (b) the centre dragged under Automatic (#145) moves on the step as well; (c) a centre typed or set by a script (`SetActionCenter`) is not stepped; (d) with a Linear falloff the right press's End is the exact press point while Automatic's centre is on the step, so the two can differ by up to 2.5 mm per axis (RB-08 has the centre "go there too").
 - ACR-Q48 **RBQ-1, details (step 7, 2026-12-05, provisional).** Rule: in orthographic views the placement depth is the selection centre's depth along the view direction, not the current centre's. Built (`PressView::depth_from`, `Editor::selection_centre`): the "selection centre" is where C-AUTO puts the centre before any press (the box middle of what the tool moves as it is now, the + half under Symmetry, the primary item's pivot in Item mode), for Automatic, None and Screen, left and right press, the centre drag, and the right press's Linear falloff ends. In Top, Front, Right and their opposites the coordinate square to the work plane is the depth along the view, so the rule is exact. In the free Orthographic view the work plane is not square to the view: the press still lands on the work plane and takes the coordinate square to it from the selection's centre (the sheet's hit rule with the new reference), rather than landing on the view plane through the selection's centre. Perspective views are unchanged.
 - ACR-Q49 **Origin follows a fixed work plane. *Decided (Jason, 2026-12-07): centre and axes follow the work plane; this reverses ACR-Q38's "Origin's axes are the World's always" (in his earlier tests the ground plane was the work plane).*** Report: with the work plane aligned to a small part (a hair tuft on a head), the Origin handle sat at the world origin inside the body instead of at the base of the part. Built (`Scene::workplane_origin`, `Scene::workplane_origin_axes`): once the work plane is fixed (Work Plane > Plane, or aligned to a selection), Origin's centre is the plane's centre and its axes the plane's frame, tilt included (normal on Y), in components and Items mode; the automatic work plane leaves the world origin and World axes. Every user of the A-ORIGIN axis rule follows: Origin, Axis > Origin, Item World, tool presets' `axis = "world"`. Open: Automatic's axes still follow only a plane fixed to YZ or XY (ACR-Q38 (a)), not a tilted, aligned one.
+
+### AFS Action Center frame (2026-12-14)
+
+- **AFS-Q6. *Answered (spec follow-up, 2026-12-14): AFS-12.*** Local,
+  several separate pieces: each keeps its own centre; its axes are its own
+  frame (the one it gets alone) related to the first piece's (the one
+  holding the lowest polygon) by Q_i = R_i · R_1ᵀ, R = [X, Z, X × Z] of the
+  piece's frame (the item's axes for a default-frame piece). Move and Scale
+  go along Q_i · F_1, which is each piece's own frame when the first one is
+  Selection-style.
+- **AFS-Q7. *Answered: AFS-15.*** Local, single piece: flat (selected or
+  not) takes Z across it and X its largest spread (AFS-02 signs); not flat
+  and lined up with the item's axes (boxes, cylinders, a sphere, an open
+  box, a cube turned about one axis) the default frame X = item Z, Y = item
+  X, Z = item Y; not flat and turned inside the item its principal-spread
+  frame; equal spread every way the default frame.
+- **AFS-Q8. *Answered: AFS-13.*** A lone point: Z its normal, Y the item's
+  Y made square to Z (the item's +Z when the normal runs along ±Y), X =
+  Y × Z. Normal +Y gives X = -item X (was item X).
+- **AFS-Q9. *Answered: AFS-12.*** Rotate under Local with several pieces:
+  the first piece turns about the world axes, piece i about Q_i · the world
+  axes, each through its own centre. Straight-line pieces among several
+  keep turning in their AC-73 frame (AC-T73a).
+- **AFS-Q10. *Answered: confirmed.*** Transform under Selection, Border and
+  Local: rotation as Rotate (world axes, or Q_i under Local), Move and
+  Scale along the frame.
+- **AFS-Q11. *Answered: AFS-14.*** Symmetry, Automatic: the centre is the
+  box of the selected + side points with the selected points on the plane,
+  also when the selection reaches across the plane (top-row quads from
+  x = -0.5 to 1 centre at x = 0.5).
+- **AFS-Q13 (open).** AFS-12 (typed values) disagrees with three earlier
+  hand-drag recordings on the islands mesh: AC-move-Local-islands
+  (2026-11-18: "2x1 turned -60" moved along its short side, nearer world
+  X; AFS-15 gives its long side), ACS-HL-rotate-local-dragRing and
+  ACS-HL-scale-local-dragX (each island in its own frame). Built: AFS-12
+  for drags too; the two ACS-HL cases are known gaps in
+  `ac_symmetry_rulebook.rs`. Do handle drags differ from typed values under
+  Local with several pieces?
+- **AFS-Q14 (provisional).** A flat Local piece facing a negative
+  direction (the bottom of a box, a wall facing -X): AFS-15 says "Z =
+  normal", AFS-04 part 1 "the Selection frame, including signs"; every
+  measured flat piece faced a positive direction, where both agree. Built:
+  AFS-02's signs (Z with its largest part positive), as AFS-04 part 1 and
+  the earlier PR did.
 
 ## Keyable Properties channels (GitHub #41, 2026-11-28, provisional)
 
@@ -11785,3 +11839,7 @@ The original Base property detects the `rootMotion` piece. Import currently dete
 
 - **Q-RD-04a (provisional, Jason 2026-12-14).** Starting Polygon Reduction on an eligible selection initializes at once, so Number shows the current count instead of 0, and a left/right viewport drag or a Number-field scrub reduces from there (0.5 % of the count per pixel; up/down does nothing). Is the reference's Number really 0 until something is clicked, and what is its drag rate?
 - **Q-RD-04b (provisional).** UVs and corner maps on the reduced polygons: each output corner copies a source corner of the same point; points whose corners differ (UV seams, hard normal edges) never move, and a collapse across an edge whose far point differs on its two sides is skipped. Does the reference let seams slide or blend UVs instead?
+
+### Item Move handle after a drag (#697, 2026-12-14, provisional)
+
+- **AC-Q697.** Item mode, Action Center Origin, Move tool: drag a cube, let go. Does the handle stay with the cube (tester report, #697) or go back to the origin? Built provisionally as the report says: a Move or Transform drag carries the handle, and the Action Center is placed again only when the tool starts. Rotate and Scale handles never moved, so they are unchanged.

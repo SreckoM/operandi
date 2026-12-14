@@ -630,8 +630,9 @@ fn tube(sides: u32) -> operandi_core::Mesh {
 fn local_handle_sits_on_the_last_selected_cluster() {
     // Jason, 2026-11-21: two polygon clusters on a mug wall (one low, one
     // high), Local. The handle is drawn on the last selected one, at its
-    // centre, not floating between them; its Z (blue) points out of the
-    // wall, Y (green) up the wall and X (red) around it.
+    // centre, not floating between them; its Z (blue) lies across the
+    // wall and X, Y along it (AFS-15: a flat piece's frame, Z with its
+    // largest part positive, so on some sides it points into the mug).
     let mut a = Operandi::empty();
     a.run(Command::NewMesh);
     a.editor.scene.active_mut().unwrap().mesh = tube(8).into();
@@ -653,11 +654,13 @@ fn local_handle_sits_on_the_last_selected_cluster() {
         assert!((at - want).length() < 1e-9, "{order:?}: {at:?} != {want:?}");
         let basis = a.editor.handle_frame().expect("Local handle frame").basis;
         assert!(
-            basis.z_axis.dot(normal) > 1. - 1e-9,
-            "Z out of the wall: {basis:?}"
+            basis.z_axis.dot(normal).abs() > 1. - 1e-9,
+            "Z across the wall: {basis:?}"
         );
-        assert!(basis.y_axis.y > 0.99, "Y up the wall: {basis:?}");
-        assert!(basis.x_axis.y.abs() < 1e-9, "X around the wall: {basis:?}");
+        assert!(
+            basis.x_axis.dot(normal).abs() < 1e-9 && basis.y_axis.dot(normal).abs() < 1e-9,
+            "X and Y along the wall: {basis:?}"
+        );
         a.run(Command::Cancel);
     }
 }

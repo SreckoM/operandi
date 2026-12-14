@@ -61,8 +61,8 @@ impl PickedPoint {
 }
 impl CenterMode {
     /// Selection and Selection Center Auto Axis centre on the middle of
-    /// the selection's bounding box, in the item's own space (AC-rotate-
-    /// Selection, 2026-11-18; the space is provisional, AC-Q20).
+    /// the selection's bounding box, measured in world space (AFS-03,
+    /// 2026-12-14; was the item's own space, AC-Q20).
     pub fn uses_selection_box(self) -> bool {
         matches!(self, Self::Selection | Self::SelectionAutoAxis)
     }
@@ -379,15 +379,12 @@ pub fn box_centre(points: impl Iterator<Item = DVec3>) -> DVec3 {
 /// Local (C-LOCAL / A-LOCAL, AC-RULES v6): each moved point's cluster,
 /// clusters joined through the selection itself. A cluster moves, turns
 /// and scales about the middle of its own item-space bounding box (as
-/// Selection, AC-Q20) and with its own axes (`piece_axes`): local Z the
-/// equal vote of its polygons' normals (the selected ones in Polygon mode,
-/// those around the selected edges or points otherwise, every polygon with
-/// nothing selected), local X the direction it spreads in across Z that is
-/// nearest the item's X, local Y = Z × X. A piece with neither a spread
-/// nor a normal keeps the tool's axes; a straight line turns the tool axis
-/// nearest it onto itself (AC-73). Item space; `LocalPiece::frame` places
-/// it in the world. Built once per drag base by the pivot service, from
-/// the selection's neighbourhood.
+/// Selection, AC-Q20). Its own frame is the one it would get alone
+/// (`piece`: AFS-15 for a piece, AFS-13 for a lone point, AC-73 for a
+/// straight line); with several pieces their axes are related to the first
+/// piece's (AFS-12, `relative_to_first`). Item space; `LocalPiece::frame`
+/// places it in the world. Built once per drag base by the pivot service,
+/// from the selection's neighbourhood.
 pub fn local_clusters(
     mesh: &crate::Mesh,
     moved: &BTreeSet<u32>,
@@ -505,7 +502,20 @@ pub fn local_clusters(
             .or_default()
             .push(mesh.vertices[v as usize]);
     }
-    let pieces: BTreeMap<usize, LocalPiece> = members
+    // AFS-12 rule 2: the first piece is the one holding the lowest-numbered
+    // polygon (a piece with none ranks by its lowest point, after them).
+    let mut rank: BTreeMap<usize, (u32, u32)> = BTreeMap::new();
+    for &(r, f) in &counted {
+        let entry = rank.entry(r).or_insert((u32::MAX, u32::MAX));
+        entry.0 = entry.0.min(f);
+    }
+    for (i, &v) in points.iter().enumerate() {
+        let entry = rank
+            .entry(root(&mut parent, i))
+            .or_insert((u32::MAX, u32::MAX));
+        entry.1 = entry.1.min(v);
+    }
+    let mut pieces: BTreeMap<usize, LocalPiece> = members
         .into_iter()
         .map(|(r, cloud)| {
             let (lo, hi) = cloud.iter().fold(
@@ -513,24 +523,12 @@ pub fn local_clusters(
                 |(lo, hi), &p| (lo.min(p), hi.max(p)),
             );
             let up = normals.get_mut(&r).and_then(|list| normal_vote(list));
-            let center = (lo + hi) / 2.;
-            let line = is_line(&cloud).then(|| line_direction(&cloud));
-            let axes = if line.is_some() {
-                None
-            } else {
-                piece_axes(&cloud, up)
-            };
-            (
-                r,
-                LocalPiece {
-                    center,
-                    axes,
-                    line,
-                    voted: up.is_some(),
-                },
-            )
+            (r, piece(&cloud, (lo + hi) / 2., up))
         })
         .collect();
+    if let Some((&first, _)) = rank.iter().min_by_key(|(_, key)| **key) {
+        relative_to_first(&mut pieces, first);
+    }
     // Clusters are numbered in the order of their lowest point, so a
     // cluster keeps its number however the selection was made.
     let mut number: BTreeMap<usize, usize> = BTreeMap::new();
@@ -544,6 +542,149 @@ pub fn local_clusters(
         out.of.insert(v, cluster);
     }
     out
+}
+
+/// AFS-15 / AFS-04 part 2: the default Local frame, item space: X = item
+/// Z, Y = item X, Z = item Y (measured: Move 0.1, 0.2, 0.4 moves a whole
+/// cube by 0.2, 0.4, 0.1).
+const DEFAULT_LOCAL_AXES: DMat3 = DMat3::from_cols(DVec3::Z, DVec3::X, DVec3::Y);
+
+/// Relative size (to the largest spread) under which a piece's least
+/// spread counts as none: its points lie in one plane (AFS-15 "flat").
+const FLAT_SPREAD: f64 = 1e-8;
+
+/// Relative size (to the largest spread) under which a cross term of a
+/// piece's spread counts as none: its spread is lined up with the item's
+/// axes (AFS-15 "lined up").
+const LINED_UP_SPREAD: f64 = 1e-6;
+
+/// A Local piece's own frame from its item-space points `cloud` (the frame
+/// it gets when it is the only piece; `relative_to_first` then relates
+/// several). AFS-15, AFS-13 and AC-73:
+///
+/// - a straight line (one edge, or edges in a row): the tool's axes turned
+///   onto it (AC-73);
+/// - a lone point with a normal: AFS-13 (`lone_point_axes`);
+/// - flat (every point in one plane): Z across it (its normal), X the
+///   largest spread in the plane, each with AFS-02's sign, Y = Z × X;
+/// - not flat with its spread lined up with the item's axes (closed boxes
+///   of any proportions, cylinders along an item axis, a sphere, an open
+///   box, a cube turned about one axis), or the same spread every way:
+///   the default frame (`DEFAULT_LOCAL_AXES`);
+/// - not flat and not lined up (a piece turned inside the item): the
+///   principal-spread frame with AFS-02's signs (as the Selection frame).
+fn piece(cloud: &[DVec3], center: DVec3, up: Option<DVec3>) -> LocalPiece {
+    let line = is_line(cloud).then(|| line_direction(cloud));
+    let axes = match (line, up) {
+        (Some(_), _) => None,
+        (None, Some(normal)) if cloud.len() == 1 => lone_point_axes(normal),
+        (None, _) => single_piece_axes(cloud, up),
+    };
+    LocalPiece {
+        center,
+        axes,
+        line,
+        voted: up.is_some(),
+        selection_signs: true,
+        turn: axes.map(turn_frame),
+    }
+}
+
+/// `piece`'s axes for a piece that is neither a line nor a lone point.
+fn single_piece_axes(cloud: &[DVec3], up: Option<DVec3>) -> Option<DMat3> {
+    let spreads = principal_axes(cloud);
+    let most = spreads[0].0;
+    if cloud.len() < 2 || !(most.is_finite() && most > 1e-18) {
+        // Every point in one place: a lone point's frame from its normal.
+        return up.and_then(lone_point_axes);
+    }
+    let Some(frame) = crate::selection_axes::principal_frame(cloud) else {
+        // The same spread every way (a cube turned about two axes).
+        return Some(DEFAULT_LOCAL_AXES);
+    };
+    // Flat: Z across the plane (its normal), X its largest spread, both
+    // with AFS-02's signs (AFS-04 part 1: "including signs"; the measured
+    // flat pieces all face a positive direction, AFS-Q14).
+    let flat = spreads[2].0 <= FLAT_SPREAD * most;
+    if !flat && lined_up(cloud, most) {
+        return Some(DEFAULT_LOCAL_AXES);
+    }
+    Some(frame)
+}
+
+/// Whether the spread of `points` has no cross terms in the item's axes
+/// (its principal directions are the item's axes, or tie where they
+/// aren't). `most` is the largest spread.
+fn lined_up(points: &[DVec3], most: f64) -> bool {
+    let c = covariance(points);
+    [c[0][1], c[0][2], c[1][2]]
+        .iter()
+        .all(|v| v.abs() <= LINED_UP_SPREAD * most)
+}
+
+/// AFS-13: a lone selected point's Local axes, item space: Z its point
+/// normal, Y the item's Y made square to Z (the item's +Z when the normal
+/// runs along ±Y), X = Y × Z. Measured on a box corner with normal
+/// (-0.577, -0.577, 0.577): X = (0.707, 0, 0.707), Y = (-0.408, 0.816,
+/// 0.408); normal +Y: X = (-1, 0, 0), Y = (0, 0, 1).
+fn lone_point_axes(normal: DVec3) -> Option<DMat3> {
+    let z = normal.normalize_or_zero();
+    if z == DVec3::ZERO || !z.is_finite() {
+        return None;
+    }
+    let level = DVec3::Y - z * z.y;
+    let y = if level.length() > LONE_POINT_LEVEL {
+        level.normalize()
+    } else {
+        DVec3::Z
+    };
+    Some(DMat3::from_cols(y.cross(z), y, z))
+}
+
+/// Under this length the item's Y made square to a lone point's normal
+/// has no direction (the normal runs along ±Y), and its Y is the item's Z.
+const LONE_POINT_LEVEL: f64 = 1e-9;
+
+/// AFS-12 rule 1: a piece's turn frame R = [L, N, L × N] from its own
+/// axes `f`: N its Z, L its X, except that a default-frame piece uses the
+/// item's X for L (so its R is the identity).
+fn turn_frame(f: DMat3) -> DMat3 {
+    let (l, n) = if f == DEFAULT_LOCAL_AXES {
+        (DVec3::X, f.z_axis)
+    } else {
+        (f.x_axis, f.z_axis)
+    };
+    DMat3::from_cols(l, n, l.cross(n))
+}
+
+/// AFS-12 rule 3: with several pieces, piece i takes Q_i = R_i · R_1ᵀ
+/// (R its turn frame, `turn_frame`; 1 the first piece): Move and Scale act
+/// along Q_i · F_1's axes and Rotate turns about Q_i · (X, Y, Z) through its
+/// own centre. Q_1 is the identity, so one piece turns about the world
+/// axes (AFS-01) and moves along its own frame. A first piece with no axes
+/// (a straight line) leaves every piece its own frame. Straight-line
+/// pieces keep their AC-73 frame and turn about the world axes.
+fn relative_to_first(pieces: &mut std::collections::BTreeMap<usize, LocalPiece>, first: usize) {
+    let Some(first_piece) = pieces.get(&first).copied() else {
+        return;
+    };
+    let (Some(f1), Some(r1)) = (first_piece.axes, first_piece.turn) else {
+        for piece in pieces.values_mut() {
+            piece.turn = None;
+        }
+        return;
+    };
+    for (&r, piece) in pieces.iter_mut() {
+        match piece.turn {
+            _ if r == first => piece.turn = Some(DMat3::IDENTITY),
+            Some(ri) => {
+                let q = ri * r1.transpose();
+                piece.axes = Some(q * f1);
+                piece.turn = Some(q);
+            }
+            None => {}
+        }
+    }
 }
 
 /// The clusters of a Local selection (`local_clusters`): each cluster's
@@ -585,8 +726,32 @@ pub struct LocalPiece {
     /// wire, or normals that cancel as round a tunnel) Z is pointed by the
     /// fixed order of `unvoted_z`.
     pub voted: bool,
+    /// Whether its axes follow the Selection frame's signs (AFS-04 parts
+    /// 1 and 2: each axis's largest part positive), so its mirror image
+    /// does too.
+    pub selection_signs: bool,
+    /// AFS-12: the item-space turn Q this piece's Rotate values turn about
+    /// (columns: the directions its X, Y and Z values turn about), relative
+    /// to the first piece: the identity for the first piece and for a lone
+    /// one, so it turns about the world axes (AFS-01). `None`: no turn of
+    /// its own (a straight line, or a Part piece), the world axes.
+    pub turn: Option<DMat3>,
 }
 impl LocalPiece {
+    /// AFS-12: the world axes this piece's Rotate values turn about, for
+    /// an item with world matrix `world`: its turn Q carried from item space
+    /// (Q · the world axes seen in item space, placed back in the world).
+    /// The identity for a turn of `None` or the identity.
+    pub fn world_turn(self, world: glam::DMat4) -> DMat3 {
+        match self.turn {
+            Some(q) if q != DMat3::IDENTITY => {
+                let world_axes = crate::selection_axes::world_axes_in_item(world);
+                crate::selection_axes::frame_to_world(q * world_axes, world)
+                    .unwrap_or(DMat3::IDENTITY)
+            }
+            _ => DMat3::IDENTITY,
+        }
+    }
     /// The piece's world frame for an item with world matrix `world`;
     /// `fallback` axes when it has none.
     pub fn frame(self, world: glam::DMat4, fallback: DMat3) -> ActionFrame {
@@ -601,12 +766,7 @@ impl LocalPiece {
         // the item's own matrix, then squared up against it.
         let basis = self
             .axes
-            .and_then(|a| {
-                let z = (linear.inverse().transpose() * a.z_axis).normalize_or_zero();
-                let y = z.cross(linear * a.x_axis).normalize_or_zero();
-                let ok = |v: DVec3| v.is_finite() && v != DVec3::ZERO;
-                (ok(z) && ok(y)).then(|| DMat3::from_cols(y.cross(z), y, z))
-            })
+            .and_then(|a| crate::selection_axes::frame_to_world(a, world))
             .unwrap_or(fallback);
         ActionFrame {
             center: world.transform_point3(self.center),
@@ -624,6 +784,12 @@ impl LocalPiece {
         Self {
             center: symmetry.mirror(self.center),
             axes: self.axes.map(|a| {
+                if self.selection_signs {
+                    let sign = crate::selection_axes::largest_part_positive;
+                    let x = sign(symmetry.mirror_vector(a.x_axis));
+                    let z = sign(symmetry.mirror_vector(a.z_axis));
+                    return DMat3::from_cols(x, z.cross(x), z);
+                }
                 let z = symmetry.mirror_vector(a.z_axis);
                 let z = if self.voted { z } else { unvoted_z(z) };
                 let x = local_x_sign(symmetry.mirror_vector(a.x_axis));
@@ -631,6 +797,12 @@ impl LocalPiece {
             }),
             line: self.line.map(|d| symmetry.mirror_vector(d)),
             voted: self.voted,
+            selection_signs: self.selection_signs,
+            // The mirror image of a turn, a turn again (M · Q · M).
+            turn: self.turn.map(|q| {
+                let m = |d: DVec3| symmetry.mirror_vector(d);
+                DMat3::from_cols(m(q * m(DVec3::X)), m(q * m(DVec3::Y)), m(q * m(DVec3::Z)))
+            }),
         }
     }
 }
@@ -649,92 +821,6 @@ pub const LOCAL_CANCELLED: f64 = 1. / 3.;
 /// Relative size under which two spreads (or two closenesses to X) count
 /// as equal (ACL-03, ACL-Q3).
 const LOCAL_TIE: f64 = 1e-4;
-
-/// A Local piece's item-space axes (A-LOCAL, AC-RULES v6; columns X, Y, Z).
-///
-/// The axes are the principal directions of its points (each point weighs
-/// the same). Z is the one nearest `up`, the vote of its polygons'
-/// normals, pointed with it, at any tilt: on a flat cluster the normal
-/// itself; on a bent one the cluster's own thin direction (ACS-10/11 were
-/// recorded with it). X is, of the other two, the one nearest the item's
-/// X, pointed along +X. Y = Z × X.
-///
-/// Equal spread (a square, turned or not; one point): the item's X laid
-/// square to Z, or the item's Z when Z runs along X (`element_axes`, as
-/// A-ELEM).
-///
-/// Both directions as near X: the one nearer the item's Z, so a wall
-/// facing straight along X gets its level direction (provisional, ACR-Q30:
-/// the sheet names no second choice); still equal, the one of more spread
-/// (an L of three quads takes its long diagonal, ACL-03).
-///
-/// No normal (wires, or normals that cancel, FG-Q02): Z is the direction
-/// of least spread, pointed along +Y. Neither a spread nor a normal:
-/// `None`. Straight lines take `line_frame_basis` instead.
-///
-/// Until 2026-11-28 the normal went on the item axis nearest it (Y for a
-/// floor, X or Z for a wall; AC-Q5), which gave a wall facing −X the
-/// opposite Z of one facing +X: opposite cube walls turned opposite ways
-/// about the direction they share (Jason's report).
-fn piece_axes(points: &[DVec3], up: Option<DVec3>) -> Option<DMat3> {
-    let level = |z: DVec3| crate::element_center::element_axes(z, DVec3::ZERO);
-    let from_normal = || up.map(level);
-    if points.len() < 2 {
-        return from_normal();
-    }
-    let axes = principal_axes(points);
-    let most = axes[0].0;
-    if !(most.is_finite() && most > 1e-18) {
-        return from_normal();
-    }
-    // A straight line (one edge, or edges in a row) never gets here: its
-    // frame is `line_frame_basis` (AC-73).
-    //
-    // The principal direction that stands for the normal: the one nearest
-    // the vote (ties go to the one of least spread, searched from the
-    // end), or the one of least spread without a vote.
-    let z_at = match up {
-        Some(n) => (0..3)
-            .rev()
-            .max_by(|&a, &b| {
-                let (da, db) = (axes[a].1.dot(n).abs(), axes[b].1.dot(n).abs());
-                da.total_cmp(&db).then(b.cmp(&a))
-            })
-            .unwrap_or(2),
-        None => 2,
-    };
-    let z = axes[z_at].1;
-    let z = match up {
-        Some(n) if z.dot(n) < 0. => -z,
-        Some(_) => z,
-        None => unvoted_z(z),
-    };
-    let rest: Vec<usize> = (0..3).filter(|&k| k != z_at).collect();
-    let (first, second) = (axes[rest[0]], axes[rest[1]]);
-    if (first.0 - second.0).abs() <= LOCAL_TIE * most {
-        return Some(level(z));
-    }
-    let nearer = |part: fn(DVec3) -> f64| {
-        let (da, db) = (part(first.1).abs(), part(second.1).abs());
-        if db > da + LOCAL_TIE {
-            Some(second.1)
-        } else if da > db + LOCAL_TIE {
-            Some(first.1)
-        } else {
-            None
-        }
-    };
-    let x = nearer(|d| d.x)
-        .or_else(|| nearer(|d| d.z))
-        .unwrap_or(first.1);
-    // Principal directions are square to each other; squared up once more
-    // so the frame is exactly orthonormal.
-    let x = local_x_sign((x - z * x.dot(z)).normalize_or_zero());
-    if x == DVec3::ZERO || !x.is_finite() {
-        return from_normal();
-    }
-    Some(DMat3::from_cols(x, z.cross(x), z))
-}
 
 /// A cluster's normal vote: the direction its polygons' normals add up
 /// to, or `None` when they cancel (as round a tunnel) and point nowhere.
@@ -804,9 +890,9 @@ pub fn line_frame_basis(tool_axes: DMat3, along: DVec3) -> DMat3 {
     DMat3::from_quat(turn) * tool_axes
 }
 
-/// The spreads and directions of `points` about their average, most
-/// spread first: the covariance's eigenpairs by cyclic Jacobi rotations.
-pub(crate) fn principal_axes(points: &[DVec3]) -> [(f64, DVec3); 3] {
+/// The covariance of `points` about their average (each point weighs the
+/// same), row by row.
+fn covariance(points: &[DVec3]) -> [[f64; 3]; 3] {
     let n = points.len() as f64;
     let mean = points.iter().copied().sum::<DVec3>() / n;
     let mut c = [[0f64; 3]; 3];
@@ -818,6 +904,13 @@ pub(crate) fn principal_axes(points: &[DVec3]) -> [(f64, DVec3); 3] {
             }
         }
     }
+    c
+}
+
+/// The spreads and directions of `points` about their average, most
+/// spread first: the covariance's eigenpairs by cyclic Jacobi rotations.
+pub(crate) fn principal_axes(points: &[DVec3]) -> [(f64, DVec3); 3] {
+    let mut c = covariance(points);
     // Columns of `v` are the eigenvectors.
     let mut v = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]];
     for _ in 0..50 {

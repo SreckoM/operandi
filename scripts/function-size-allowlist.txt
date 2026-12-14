@@ -190,7 +190,6 @@
 163 crates/operandi-core/src/slicing/slice.rs edge_slice_geometry
 161 crates/operandi-core/src/slicing/slice.rs loop_slice_cut
 154 crates/operandi-core/src/subdivision/patches.rs new
-232 crates/operandi-core/src/tools/tool_card.rs card
 194 crates/operandi-core/src/uv/uv_charts.rs charts
 189 crates/operandi-core/src/uv/uv_ops.rs script_command
 163 crates/operandi-core/src/uv/uv_peel.rs peel_mesh

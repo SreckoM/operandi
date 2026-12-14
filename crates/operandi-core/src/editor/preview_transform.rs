@@ -5,9 +5,6 @@ use super::*;
 /// An item's scale factor may not come closer to zero than this: a zero
 /// item scale has no inverse (IT-04).
 const MIN_ITEM_SCALE: f64 = 1e-8;
-/// A component scale factor at or below this counts as a collapse to 0 %
-/// (GitHub #24): the flattened polygons are marked as deliberate.
-const COLLAPSE_SCALE: f64 = 1e-12;
 
 impl Editor {
     pub(super) fn preview_transform(
@@ -125,15 +122,6 @@ impl Editor {
                 .preset
                 .as_ref()
                 .is_some_and(|p| p.angle_by_weight);
-        // #24: a scale reaching 0 flattens polygons on
-        // purpose; they are marked as deliberate degenerate
-        // polygons, as Inset 0 and Poly Haul do.
-        let factors = match live.tool {
-            Tool::Scale => Some(p.delta),
-            Tool::Transform => Some(p.scale_delta),
-            _ => None,
-        };
-        let collapses = factors.is_some_and(|f| f.min_element() <= COLLAPSE_SCALE);
         let point_edit = PointEdit {
             tool: live.tool,
             angles,
@@ -141,6 +129,7 @@ impl Editor {
             angle_weighted,
             delta: p.delta,
             scale_delta: p.scale_delta,
+            world_turn: pivots.world_turn,
         };
         for target_item in &pivots.items {
             let item_id = target_item.item;
@@ -160,7 +149,11 @@ impl Editor {
                 None => Default::default(),
             };
             let item = scene.item_mut(item_id).ok_or("Select a mesh")?;
-            let mut collapsed: Vec<u32> = Vec::new();
+            // #24, AFS-06: polygons the edit squashes flat (a scale to
+            // 0, a falloff folding one ring onto the next) are kept,
+            // marked as deliberate degenerate polygons, as Inset 0 and
+            // Poly Haul do.
+            let mut moved: Vec<u32> = Vec::new();
             for group in &target_item.groups {
                 for target in &group.targets {
                     let i = target.point;
@@ -168,9 +161,9 @@ impl Editor {
                     // A point from the other side is edited in
                     // its group's twin frame once it has been
                     // mirrored over (S-04, S-09).
-                    let frame = match target.role {
-                        crate::pivot_service::Role::Other => group.twin,
-                        _ => group.frame,
+                    let (frame, turn) = match target.role {
+                        crate::pivot_service::Role::Other => (group.twin, group.twin_turn),
+                        _ => (group.frame, group.turn),
                     };
                     // Section 6 (ACS-13): a point across the
                     // plane from the falloff's side takes its
@@ -187,16 +180,12 @@ impl Editor {
                             prepared.inputs(),
                         )
                     });
-                    let edit = |start: DVec3| point_edit.moved(start, frame, w);
+                    let edit = |start: DVec3| point_edit.moved(start, frame, turn, w);
                     *stored = map.apply_as(target.role, *stored, edit);
-                    if collapses {
-                        collapsed.push(i);
-                    }
+                    moved.push(i);
                 }
             }
-            if collapses {
-                super::preview::mark_collapsed(&mut item.mesh, &collapsed);
-            }
+            super::preview::mark_flat_polygons(&mut item.mesh, &moved);
         }
         Ok(())
     }
@@ -250,14 +239,28 @@ struct PointEdit {
     angle_weighted: bool,
     delta: DVec3,
     scale_delta: DVec3,
+    /// AFS-01: Transform's rotation turns about world axes through the
+    /// frame's centre (under Local with several pieces, the piece's turn,
+    /// AFS-12); its move and scale still follow the frame (Rotate's own
+    /// groups already carry the turn, `Resolved::world_turn`).
+    world_turn: bool,
 }
 
 impl PointEdit {
     /// Where the point at `start` goes: the transform about `frame`, taken
-    /// by the falloff weight `w`.
-    fn moved(&self, start: DVec3, frame: crate::ActionFrame, w: f64) -> DVec3 {
+    /// by the falloff weight `w`. `turn` is the axes Transform's rotation
+    /// turns about with `world_turn` (`Group::turn`).
+    fn moved(&self, start: DVec3, frame: crate::ActionFrame, turn: glam::DMat3, w: f64) -> DVec3 {
         let v = start;
         let moved = match self.tool {
+            Tool::Transform if self.world_turn => {
+                let local = frame.basis.transpose() * (v - frame.center);
+                frame.center
+                    + turn
+                        * (self.rotation
+                            * (turn.transpose() * (frame.basis * (local * self.scale_delta))))
+                    + frame.basis * self.delta
+            }
             Tool::Transform => {
                 frame.center
                     + frame.basis

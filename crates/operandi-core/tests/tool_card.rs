@@ -157,7 +157,8 @@ fn old_action_frame(tool: Tool) -> bool {
 
 /// editor.rs activation: the tools that need a neutral context.
 fn old_neutral(tool: Tool) -> bool {
-    matches!(tool, Tool::Chamfer | Tool::PolyHaul | Tool::SketchExtrude)
+    // Chamfer Edit ignores the action centre since 2026-12-14.
+    matches!(tool, Tool::PolyHaul | Tool::SketchExtrude)
 }
 
 /// editor.rs `Tool::is_transform`.

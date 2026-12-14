@@ -140,6 +140,21 @@ fn piece_frame(w: DMat4, lo: DVec3, hi: DVec3, normal: DVec3) -> (DVec3, DMat3) 
     )
 }
 
+/// AFS-12: the axes an island's Rotate values turn about, world space.
+/// The strip holds the lowest polygon, so it is the first piece and turns
+/// about the world axes; the flat quad turns about Q = R_quad · R_stripᵀ
+/// carried into the world, R = [X, Z, X × Z] of each piece's own frame
+/// (the quad's own frame is the item's axes, so R_quad is the identity).
+fn island_turns(w: DMat4) -> (DMat3, DMat3) {
+    let n = DVec3::new(0., 1., -1.).normalize();
+    let strip = DMat3::from_cols(DVec3::X, n, DVec3::X.cross(n));
+    let item = DMat3::from_mat4(w);
+    (DMat3::IDENTITY, item * strip.transpose() * item.transpose())
+}
+
+/// Local on the two islands: Scale in each island's own frame; Rotate
+/// about the axes of AFS-12 (`island_turns`), each about its own middle.
+/// Was each island's own frame for Rotate too (AFS-Q9, answered).
 #[test]
 fn local_turns_and_scales_each_island_in_its_own_frame() {
     for (tool, delta) in [
@@ -168,6 +183,12 @@ fn local_turns_and_scales_each_island_in_its_own_frame() {
         let after = run(&mut e, tool, delta);
         for (i, (&p, &q)) in before.iter().zip(&after).enumerate() {
             let (c, b) = if i < 6 { strip } else { flat };
+            let turns = island_turns(w);
+            let b = match tool {
+                Tool::Rotate if i < 6 => turns.0,
+                Tool::Rotate => turns.1,
+                _ => b,
+            };
             let local = b.transpose() * (p - c);
             let moved = match tool {
                 Tool::Rotate => {
