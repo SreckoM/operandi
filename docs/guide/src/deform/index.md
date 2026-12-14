@@ -50,13 +50,16 @@ blends smoothly into place.
   polygons once more.
 - Each drag is one undo step. With nothing selected, a tool works on the
   whole mesh.
+- With **View > Show Falloffs** on, the active mesh is shaded by the
+  falloff's weight: green where the tool leaves it alone, blending to red
+  where it moves fully. In a wireframe view, and on curves or loose
+  points, coloured dots show the weight instead. Only the points the tool
+  moves get weight: with a selection, that's the selected points (and
+  those a **Soft Selection**, **Coplanar** or **Element** falloff
+  reaches).
 
 The **Move Tools** section:
 
-- With **View > Show Falloffs** on, coloured dots show each point's
-  weight. Only the points the tool moves get one: with a selection, that's
-  the selected points (and those a **Soft Selection**, **Coplanar** or
-  **Element** falloff reaches).
 | Tool | What it does |
 |---|---|
 | [Element Move](element-move.md) | Drag one point, edge or polygon. |

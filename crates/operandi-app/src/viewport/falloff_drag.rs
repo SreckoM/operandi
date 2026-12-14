@@ -1,5 +1,6 @@
 //! Selection falloff right-drags (Steps and radius) and the falloff drawn on
-//! screen: its handles, shape and per-point weight tint.
+//! screen: its handles, shape and per-point weights (drawn as surface
+//! shading, FS-01).
 use super::*;
 
 impl Operandi {
@@ -69,109 +70,160 @@ impl Operandi {
             format!("Selection falloff Steps: {steps} · drag right for more, left for fewer");
     }
     /// The falloff on screen: its handles, the Linear line or Radial
-    /// outline, and each point of the active mesh tinted by its weight.
+    /// outline, (Show Edge) the edges it reaches, and the points' weights.
+    /// Filled polygons show the weights as surface shading
+    /// (`falloff_tint`, FS-01); points the shading can't show keep their
+    /// dots (`falloff_dots`).
     pub(super) fn draw_falloff(&self, painter: &egui::Painter, r: Rect) {
-        // CS-01: nothing is drawn for an armed tool.
-        if self.editor.is_armed() {
-            return;
-        }
-        let (Some(field), Some(stack)) =
-            (self.editor.spatial_falloff, self.editor.active_falloff())
-        else {
+        let Some(field) = self.shown_falloff() else {
             return;
         };
-        let project = |p: DVec3| self.camera.project(p, r).map(|(q, _)| q);
-        // FO-06: View ▸ Show Falloffs turns the point tints off.
-        if self.show_falloffs
-            && let Some(item) = self.editor.scene.active()
-            && item.mesh.vertices.len() <= 20_000
+        if let Some(shown) = self.falloff_point_weights()
+            && let Some(item) = self.editor.scene.item(shown.item)
         {
-            // The whole stack, Vertex Map included; tints show 0…1.
-            // Point weights come from the tool's starting mesh while it
-            // edits, as the tool reads them (worked out once per drag).
-            let base = self
-                .editor
-                .session
-                .live
-                .as_ref()
-                .filter(|l| l.base.item(item.id).is_some())
-                .map_or(&self.editor.scene, |l| &l.base);
-            let prepared = stack.prepare(base, item.id).unwrap_or_default();
-            let inputs = prepared.inputs();
-            // FO-47/48 Show Vertex and Show Edge on the first layer.
-            let (show_vertex, show_edge) = match field {
-                Falloff::SoftSelection(f) => (f.show_vertex, f.show_edge),
-                Falloff::Coplanar(f) => (f.show_vertex, f.show_edge),
-                _ => (true, false),
+            let project = |v: u32| {
+                let p = item.mesh.vertices.get(v as usize)?;
+                let p = self.editor.scene.world_point(item.id, *p);
+                self.camera.project(p, r).map(|(q, _)| q)
             };
-            // BF-02: Use World Transforms off reads the item's own space at
-            // its world position.
-            let own = operandi_core::falloff::own_space(
-                self.editor.scene.world_matrix(item.id).unwrap_or_default(),
-            );
-            // PF-01: only the points the tool moves get a tint.
-            let acting = stack.acting_points(base, item.id);
-            let weights: Vec<f32> = item
-                .mesh
-                .vertices
-                .iter()
-                .enumerate()
-                .map(|(i, &v)| {
-                    if acting
-                        .as_ref()
-                        .is_some_and(|on| !on.get(i).copied().unwrap_or(false))
-                    {
-                        return 0.;
-                    }
-                    let p = self.editor.scene.world_point(item.id, v);
-                    let own = own.transform_point3(v);
-                    (stack.weight_at_local(p, own, i as u32, inputs) as f32).clamp(0., 1.)
-                })
-                .collect();
-            if show_edge {
+            let at = |v: u32| shown.weights.get(v as usize).copied().unwrap_or(0.);
+            let colour = |w: f32| palette::falloff_weight(w).gamma_multiply(0.25 + 0.75 * w);
+            if shown.show_edge {
                 for (a, b) in item.mesh.edges() {
-                    let w = weights[a as usize].min(weights[b as usize]);
+                    let w = at(a).min(at(b));
                     if w > 0.
-                        && let (Some(qa), Some(qb)) = (
-                            project(
-                                self.editor
-                                    .scene
-                                    .world_point(item.id, item.mesh.vertices[a as usize]),
-                            ),
-                            project(
-                                self.editor
-                                    .scene
-                                    .world_point(item.id, item.mesh.vertices[b as usize]),
-                            ),
-                        )
+                        && let (Some(qa), Some(qb)) = (project(a), project(b))
                     {
-                        painter.line_segment(
-                            [qa, qb],
-                            Stroke::new(
-                                1.5_f32,
-                                palette::falloff_weight(w).gamma_multiply(0.25 + 0.75 * w),
-                            ),
-                        );
+                        painter.line_segment([qa, qb], Stroke::new(1.5_f32, colour(w)));
                     }
                 }
             }
-            for (i, &v) in item.mesh.vertices.iter().enumerate() {
-                if !show_vertex {
-                    break;
-                }
-                let p = self.editor.scene.world_point(item.id, v);
-                let w = weights[i];
-                if w > 0.
-                    && let Some(q) = project(p)
-                {
-                    painter.circle_filled(
-                        q,
-                        2. + 2. * w,
-                        palette::falloff_weight(w).gamma_multiply(0.25 + 0.75 * w),
-                    );
+            if shown.show_vertex {
+                let dots = self.falloff_dots(&item.mesh);
+                for v in (0..item.mesh.vertices.len() as u32).filter(|&v| dots[v as usize]) {
+                    let w = at(v);
+                    if w > 0.
+                        && let Some(q) = project(v)
+                    {
+                        painter.circle_filled(q, 2. + 2. * w, colour(w));
+                    }
                 }
             }
         }
         self.draw_falloff_shape(painter, r, field);
     }
+
+    /// FS-02: the points whose weight shows as a dot rather than surface
+    /// shading: every point in a view drawing the active mesh as
+    /// wireframe (no fill to shade), else points on no polygon (curves,
+    /// loose points). Tester feedback via Jason, 2026-12-14: shading reads
+    /// best on filled views, dots are still needed where nothing is filled.
+    pub(crate) fn falloff_dots(&self, mesh: &operandi_core::Mesh) -> Vec<bool> {
+        let unfilled = self
+            .display
+            .group(true)
+            .is_none_or(|g| g.style == crate::view_display::Style::Wireframe);
+        if unfilled {
+            return vec![true; mesh.vertices.len()];
+        }
+        mesh.used_points().into_iter().map(|used| !used).collect()
+    }
+
+    /// The falloff the viewport shows, if any. CS-01: nothing is drawn
+    /// for an armed tool.
+    fn shown_falloff(&self) -> Option<Falloff> {
+        if self.editor.is_armed() || self.editor.active_falloff().is_none() {
+            return None;
+        }
+        self.editor.spatial_falloff
+    }
+
+    /// FS-01: the falloff's weights as the views' surface shading, green
+    /// (no influence) to red (full influence), in place of the per-point
+    /// dots testers found ugly and hard to read (2026-12-14). `None` when
+    /// no falloff shows, FO-06 Show Falloffs is off, or FO-47 Show Vertex
+    /// is off.
+    pub(crate) fn falloff_tint(&self) -> Option<crate::gpu_scene::FalloffTint> {
+        let shown = self.falloff_point_weights()?;
+        shown.show_vertex.then(|| crate::gpu_scene::FalloffTint {
+            item: shown.item,
+            weights: shown.weights.into(),
+        })
+    }
+
+    /// Each point's weight (0 to 1) on the active mesh under the shown
+    /// falloff, and its first layer's Show Vertex / Show Edge.
+    fn falloff_point_weights(&self) -> Option<FalloffPointWeights> {
+        let field = self.shown_falloff()?;
+        let stack = self.editor.active_falloff()?;
+        // FO-06: View ▸ Show Falloffs turns the weights off.
+        if !self.show_falloffs {
+            return None;
+        }
+        let item = self.editor.scene.active()?;
+        if item.mesh.vertices.len() > FALLOFF_TINT_POINTS {
+            return None;
+        }
+        // The whole stack, Vertex Map included; weights show 0…1.
+        // Point weights come from the tool's starting mesh while it
+        // edits, as the tool reads them (worked out once per drag).
+        let base = self
+            .editor
+            .session
+            .live
+            .as_ref()
+            .filter(|l| l.base.item(item.id).is_some())
+            .map_or(&self.editor.scene, |l| &l.base);
+        let prepared = stack.prepare(base, item.id).unwrap_or_default();
+        let inputs = prepared.inputs();
+        // FO-47/48 Show Vertex and Show Edge on the first layer.
+        let (show_vertex, show_edge) = match field {
+            Falloff::SoftSelection(f) => (f.show_vertex, f.show_edge),
+            Falloff::Coplanar(f) => (f.show_vertex, f.show_edge),
+            _ => (true, false),
+        };
+        // BF-02: Use World Transforms off reads the item's own space at
+        // its world position.
+        let own = operandi_core::falloff::own_space(base.world_matrix(item.id).unwrap_or_default());
+        // PF-01: only the points the tool moves get weight.
+        let acting = stack.acting_points(base, item.id);
+        // Positions from the starting mesh too: the weights then hold
+        // still through a drag, so the shading costs no rebuild per frame.
+        let start = base.item(item.id)?;
+        let weights = start
+            .mesh
+            .vertices
+            .iter()
+            .enumerate()
+            .map(|(i, &v)| {
+                if acting
+                    .as_ref()
+                    .is_some_and(|on| !on.get(i).copied().unwrap_or(false))
+                {
+                    return 0.;
+                }
+                let p = base.world_point(item.id, v);
+                let own = own.transform_point3(v);
+                (stack.weight_at_local(p, own, i as u32, inputs) as f32).clamp(0., 1.)
+            })
+            .collect();
+        Some(FalloffPointWeights {
+            item: item.id,
+            weights,
+            show_vertex,
+            show_edge,
+        })
+    }
+}
+
+/// Meshes with more points than this show no falloff weights: working
+/// them out runs every frame (the limit the point tints had).
+const FALLOFF_TINT_POINTS: usize = 20_000;
+
+/// `falloff_point_weights`: the weights and the first layer's toggles.
+struct FalloffPointWeights {
+    item: u64,
+    weights: Vec<f32>,
+    show_vertex: bool,
+    show_edge: bool,
 }

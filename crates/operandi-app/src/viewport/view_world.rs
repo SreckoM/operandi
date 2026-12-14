@@ -233,7 +233,8 @@ impl<'a> WorldFrame<'a> {
         let looks = crate::gpu::Look::pair(self.display, mode).map(|look| crate::gpu::Look {
             fade_small_wire: self.viewport_preferences.fade_small_wire,
             checker: self.display.settings.drawing.checker,
-            weights: self.display.settings.drawing.weights,
+            // FS-01: a shown falloff draws as the weight tint too.
+            weights: self.display.settings.drawing.weights || crate::gpu_scene::falloff_tinted(),
             distortion: self.display.settings.drawing.distortion,
             material_transparency: self.viewport_preferences.material_transparency,
             ..look
