@@ -844,6 +844,26 @@ impl ActiveFalloff {
         }
         Ok((0..on.len() as u32).filter(|&v| on[v as usize]).collect())
     }
+    /// The points of item `id` a tool acting through this stack moves, as
+    /// flags per point: the selection's points (none selected: every one)
+    /// plus the points a reaching layer gives weight. `None` when the
+    /// selection isn't of components (Item mode), when every point counts.
+    /// The viewport tints only these (PF-01: a tint on a point the tool
+    /// won't move misled testers).
+    pub fn acting_points(&self, scene: &Scene, id: u64) -> Option<Vec<bool>> {
+        let n = scene.item(id)?.mesh.vertices.len();
+        let selected = scene.mesh_transform_vertices(id).ok()?;
+        let mut on = vec![false; n];
+        for v in selected
+            .into_iter()
+            .chain(self.reach(scene, id).unwrap_or_default())
+        {
+            if let Some(flag) = on.get_mut(v as usize) {
+                *flag = true;
+            }
+        }
+        Some(on)
+    }
     /// Every point's weight on item `id` (world positions and the selection
     /// from `scene`).
     pub fn weights(&self, scene: &Scene, id: u64) -> Result<Vec<f64>> {

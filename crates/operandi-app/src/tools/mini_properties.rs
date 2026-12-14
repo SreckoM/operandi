@@ -119,8 +119,16 @@ impl Operandi {
         Ok(())
     }
 
-    /// MP-02: whether the active tool marks fields for the short view.
+    /// PF-03: with any tool on, Mini Properties is the tool's, never the
+    /// item's Name and Transform (Channel Haul's values are the Channels
+    /// list's, not a tool form).
     pub(crate) fn mini_shows_tool(&self) -> bool {
+        use panels::ToolPanel as T;
+        !matches!(self.tool_panel_kind(), T::ChannelHaul | T::None)
+    }
+
+    /// MP-02: whether the active tool has fields for the short view.
+    fn mini_tool_has_rows(&self) -> bool {
         use panels::ToolPanel as T;
         match self.tool_panel_kind() {
             T::Utility => self.tool_has_mini::<create_utility::UtilityFields>(),
@@ -222,8 +230,10 @@ impl Operandi {
                                 let room = crate::form::layout::scroll_bar_room(ui);
                                 ui.set_max_width((ui.available_width() - room).max(0.));
                                 crate::form::rows::scope(ui, "mini-properties", |ui| {
-                                    if tool {
+                                    if tool && self.mini_tool_has_rows() {
                                         self.mini_tool_rows(ui);
+                                    } else if tool {
+                                        ui.weak("This tool has no properties.");
                                     } else if self.editor.scene.active().is_some() {
                                         self.item_mini_properties(ui);
                                     } else {

@@ -9,7 +9,9 @@
 
 1. Select a loop of edges or points, or polygons (their border is used).
 2. Click **Radial** in the **Align Tools** section of the **Deform** tool tab.
-3. Drag left or right to change **Weight**, or set the shape in **Tool
+3. Drag left or right in the view to change **Radius**, up or down to
+   turn the shape (**Start Angle**). Middle-drag changes **Weight**, and
+   right-drag the **Smoothing Iterations**. Or set the shape in **Tool
    Properties**.
 4. Press **Q**, or click **Drop Tool**, to keep the change and close the tool. **Cancel** takes it back.
 

@@ -557,6 +557,9 @@ operandi_state! {
     edge_cache: std::cell::RefCell<EdgeCache>,
     /// Tweak's hover pick, reused while the pointer, view and mesh stay put.
     tweak_hover_cache: std::cell::RefCell<Option<viewport::tweak_view::HoverCache>>,
+    /// Loop Slice's current loop on the model, kept while its options
+    /// stay the same (PF-06, slice_view.rs).
+    loop_slice_highlight: std::cell::RefCell<Option<slice_view::CurrentLoop>>,
     /// Live tool handle frames, computed once per drag (see `BaseMemo`).
     edge_slide_frame_memo: viewport::SymmetryMemo<Option<(DVec3, DVec3, f64)>>,
     vertex_frame_memo: viewport::VertexFrameMemo,
@@ -644,6 +647,10 @@ operandi_state! {
     /// The axis of the X/Y/Z group field `number` is drawing, if it is one
     /// (set around the call by Tool Properties, MN-06b).
     drawing_link: Option<usize>,
+    /// The field `number` is drawing holds whole numbers only (a
+    /// `tool_form::count` field), so it scrubs in whole steps whatever its
+    /// key is called (set around the call by Tool Properties, PF-02).
+    drawing_whole: bool,
     /// FreeHaul stage 2 (UIC-326): the hauls set on the fields' haul icons,
     /// per tool, over the factory table; for this session.
     haul_overrides: operandi_core::haul::overrides::Overrides,

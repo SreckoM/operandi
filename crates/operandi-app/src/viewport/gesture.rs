@@ -177,6 +177,7 @@ impl Operandi {
             input::GestureKind::CenterDrag { height_from } => {
                 self.center_drag_move(*height_from, pos, r)
             }
+            input::GestureKind::CenterGrip(drag) => self.center_grip_move(*drag, pos, r),
             input::GestureKind::SolidDraw {
                 cone,
                 plane,

@@ -470,3 +470,29 @@ fn dt20_rotate_and_scale_plain_drags_match_the_measured_rates() {
         rig.a.status
     );
 }
+
+/// PF-04 (tester video): Radial Align's left drag off the handles sets
+/// Radius sideways, from the measured radius when Radius is 0 (DP-11), and
+/// Start Angle up and down; Weight is left to the middle drag.
+#[test]
+fn pf04_radial_align_left_drag_sets_radius_and_start_angle() {
+    let mut rig = Rig::new(Mode::Polygon);
+    rig.activate(Tool::RadialAlign);
+    let measured = {
+        let live = rig.a.editor.session.live.as_ref().unwrap();
+        let mesh = &live.base.active().unwrap().mesh;
+        operandi_core::deform_finish::radial_measured_radius(mesh, &live.base.selection).unwrap()
+    };
+    let weight = rig.params().radial_align.weight;
+    let corner = rig.corner();
+    rig.drag(corner, vec2(100., 0.));
+    let o = rig.params().radial_align;
+    let want = measured + 100. * per_px(&rig);
+    assert!((o.radius - want).abs() < 1e-6, "{} vs {want}", o.radius);
+    assert_eq!(o.start_angle, 0.);
+    assert_eq!(o.weight, weight, "the left drag leaves Weight alone");
+    rig.drag(corner, vec2(0., -40.));
+    let o = rig.params().radial_align;
+    let want = 40. * operandi_core::haul::feel::DEGREES_PER_PX;
+    assert!((o.start_angle - want).abs() < 1e-9, "{}", o.start_angle);
+}

@@ -46,6 +46,9 @@ pub enum GestureKind {
     CenterDrag {
         height_from: glam::DVec3,
     },
+    /// UIC-328: dragging the gizmo's move cross, which moves only the
+    /// centre, along an axis or freely (center_grip.rs).
+    CenterGrip(crate::viewport::center_grip::GripDrag),
     /// Dragging a camera or light handle (CL-14).
     ItemHandle(crate::camera_light_handles::Grab),
     /// Dragging falloff handle `handle` from the falloff as it was at the press.
@@ -537,9 +540,12 @@ pub const ACTIONS: &[(&str, &str)] = &[
     ("Items: Duplicate Hierarchy", "Cmd+D"),
     ("Items: Duplicate", "Ctrl+Alt+D"),
     ("Flip", "F"),
-    // SDV-01/02 (subdivision-2026-11-03).
-    ("Toggle Subdivision", "Tab"),
-    ("Toggle Catmull-Clark", "Shift+Tab"),
+    // SDV-01/02 (subdivision-2026-11-03), keys swapped by Jason
+    // (2026-12-14, approved departure PF-10): Tab toggles Catmull-Clark,
+    // the more common surface; Shift+Tab the other Subdivision kind. Only
+    // the factory keys move: a user's saved key wins (keymap_file.rs diff).
+    ("Toggle Subdivision", "Shift+Tab"),
+    ("Toggle Catmull-Clark", "Tab"),
     ("Freeze", ""),
     // Edit tab Subdivide group (SUB-03, corrected 2026-11-08): D is SDS
     // Subdivide outside Edge mode (Edge Subdivide keeps D in Edge mode).

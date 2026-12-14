@@ -21,6 +21,16 @@ fn factory_table_parses_and_has_loop_slice() {
     assert_eq!(row.right.get(Axis::Up), None);
 }
 
+/// PF-04: Radial Align's middle drag drives Weight and its right drag the
+/// smoothing Iterations; its left drag stays its own (Radius, Start Angle).
+#[test]
+fn radial_align_hauls_weight_and_iterations() {
+    let row = haul::row(Tool::RadialAlign).expect("Radial Align row");
+    assert_eq!(row.middle.get(Axis::Sideways), Some("radial_weight"));
+    assert_eq!(row.right.get(Axis::Sideways), Some("radial_smoothing"));
+    assert!(!haul::claims(Tool::RadialAlign, Button::Left));
+}
+
 #[test]
 fn a_button_with_no_entry_falls_through() {
     // DL-09: Bevel lists only the right button; left keeps its own drag.

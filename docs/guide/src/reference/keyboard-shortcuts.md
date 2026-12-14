@@ -88,8 +88,8 @@ These are the keys Operandi starts with. You can change any of them in the **Inp
 | Items: Duplicate Hierarchy | **Ctrl+D** |
 | Items: Duplicate | **Control+Alt+D** |
 | Flip | **F** |
-| Toggle Subdivision | **Tab** |
-| Toggle Catmull-Clark | **Shift+Tab** |
+| Toggle Subdivision | **Shift+Tab** |
+| Toggle Catmull-Clark | **Tab** |
 | SDS Subdivide | **D** |
 | Subdivide Options | **Shift+D** |
 | Toggle UV Tear Off | **Shift+D** |

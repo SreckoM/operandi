@@ -472,6 +472,17 @@ Version 1, 2026-11-07. Behaviour only. Open questions and exceptions are tracked
   plane, on the side of the plane's two positive axes, outside the ring,
   so a press on a circle never lands on a ring. Scale's circles and
   centre circle keep their place. [OP] (Same approval, GitHub #392.)
+- **UIC-328** Move cross: under the Action Centers whose centre the user
+  can move (Automatic and (none)), Move, Rotate, Scale and Transform draw
+  a small cyan 3D cross on the handle's centre square, one arm along each
+  handle axis, starting just outside the square and reaching a little
+  past it both ways. Dragging an arm moves the handle itself (the centre)
+  along that axis, never the model, snapping to the snap target's spot
+  along the axis when snapping is on. The centre square keeps its own
+  press; the arms win over the inner stretch of the axis lines they lie
+  on. Cyan sets it apart from the rest of the handle. [OP] (Jason
+  2026-12-14; an approved visual departure, made easier to see and grab
+  than the reference.)
 
 ## 8. Dialogs (command option boxes)
 
@@ -618,6 +629,13 @@ small header row at the top holds the preset pop-ups.
   Viewport Properties uses the toolbox's wheel and drag scrolling without
   scrollbars. In a short window, the tab strip scrolls independently of
   the settings. [Owner-approved, 2026-12-10]
+- **UIC-327** A form panel's scroll bar (Tool Properties, Properties)
+  shows whenever its content is taller than the panel, without waiting
+  for the pointer, so users can tell more rows are below; it is hidden
+  when everything fits. It is thin while the pointer is away and widens
+  under it, inside the room the rows always leave for it, so nothing
+  shifts when it appears. [OP] (Jason 2026-12-14, tester feedback PF-09;
+  proposed.)
 - **UIC-103** Header row at the top of the content, right-aligned: three
   small text pop-ups, each a word plus ▾: **Presets**, **One Tab**,
   **All Tabs**. [ref] They hold **presets** for the panel's values
@@ -1484,3 +1502,5 @@ later rules in the same topic; never renumber an existing rule.
 
 UIC-325 · 7 Viewports · Items Over Card Memory.
 UIC-326 · 7 Viewports · Haul icon on number fields (FreeHaul).
+UIC-327 · 9 Property panels · Scroll bar shows while content overflows.
+UIC-328 · 7 Viewports · Move cross on the transform handle's centre.

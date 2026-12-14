@@ -11,8 +11,8 @@ The entries of the **Geometry** menu, in order. A **▸** opens a submenu. Keys 
   - **Solid Sketch** · `Solid Sketch`
   - **Topology Pen** · `Topology Pen`
 - **Subdivision ▸**
-  - **Toggle Subdivision** (**Tab**) · `Toggle Subdivision`
-  - **Toggle Catmull-Clark** (**Shift+Tab**) · `Toggle Catmull-Clark`
+  - **Toggle Subdivision** (**Shift+Tab**) · `Toggle Subdivision`
+  - **Toggle Catmull-Clark** (**Tab**) · `Toggle Catmull-Clark`
   - **Freeze** · `Freeze`
 - **Polygon ▸**
   - **Smooth Shift** · `Smooth Shift`

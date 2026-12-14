@@ -469,6 +469,8 @@ impl Operandi {
             Rect::from_min_max(pos2(content.left(), header.bottom()), content.max)
         };
         ui.scope_builder(UiBuilder::new().max_rect(content), |ui| {
+            // PF-09: the bar shows whenever rows are hidden below.
+            ui.spacing_mut().scroll = crate::form::layout::panel_scroll_style();
             ScrollArea::vertical()
                 .id_salt("item-properties")
                 .auto_shrink([false, false])
@@ -1457,22 +1459,22 @@ impl Operandi {
                         (
                             "Subdivision Level",
                             &mut next.subdivision_level,
-                            "Tab polygons. Above level 1 the surface is provisional (SDV-Q01).",
+                            "Subdivision polygons. Above level 1 the surface is provisional (SDV-Q01).",
                         ),
                         (
                             "Catmull-Clark Level",
                             &mut next.catmull_clark_level,
-                            "Shift+Tab polygons",
+                            "Catmull-Clark polygons",
                         ),
                         (
                             "Subdivision Render Level",
                             &mut next.subdivision_render_level,
-                            "Tab polygons in Cycles renders",
+                            "Subdivision polygons in Cycles renders",
                         ),
                         (
                             "Catmull-Clark Render Level",
                             &mut next.catmull_clark_render_level,
-                            "Shift+Tab polygons in Cycles renders",
+                            "Catmull-Clark polygons in Cycles renders",
                         ),
                     ] {
                         ui.horizontal(|ui| {

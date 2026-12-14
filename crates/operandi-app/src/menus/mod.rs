@@ -21,3 +21,5 @@ pub(crate) mod pie_inactive_tests;
 pub(crate) mod pie_menu;
 #[cfg(test)]
 pub(crate) mod pie_menu_tests;
+#[cfg(test)]
+pub(crate) mod pie_toggles_tests;

@@ -62,6 +62,11 @@ impl Operandi {
             ui.ctx().request_repaint();
             return;
         }
+        if let input::GestureKind::CenterGrip(drag) = g.kind {
+            self.end_center_grip(drag, pos, r);
+            ui.ctx().request_repaint();
+            return;
+        }
         if let input::GestureKind::CenterDrag { height_from } = g.kind {
             self.center_drag_move(height_from, pos, r);
             self.end_center_drag();

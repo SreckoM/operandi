@@ -89,9 +89,9 @@ fn shipped_pies_are_forms_with_their_slots() {
             "Wireframe",
             "Vertices",
             "Grid",
-            "Background",
-            "",
-            ""
+            "Toggle Background Shading",
+            "Texture Locators",
+            "Locators"
         ])
     );
     assert_eq!(

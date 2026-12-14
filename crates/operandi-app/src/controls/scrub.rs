@@ -98,6 +98,18 @@ impl Kind {
         }
     }
 
+    /// `for_field`, except that a field known to hold whole numbers only
+    /// (`whole`: a `tool_form::count` field) is always a count. Keying on
+    /// names alone missed new whole-number fields, whose drag then gave
+    /// fractions the field refused (PF-02: the Random falloff's Seed).
+    pub(crate) fn for_number(key: &str, unit: &str, tool: Option<Tool>, whole: bool) -> Self {
+        if whole {
+            Self::Count
+        } else {
+            Self::for_field(key, unit, tool)
+        }
+    }
+
     /// How the field's text is read back.
     pub(crate) fn quantity(self) -> operandi_core::numeric::Quantity {
         use operandi_core::numeric::Quantity;
@@ -351,6 +363,15 @@ pub(crate) fn driver(arrows: Response, body: Option<&Response>) -> Response {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_whole_number_field_scrubs_in_whole_steps_whatever_its_key() {
+        // PF-02: the Random falloff's Seed is a `tool_form::count` field
+        // whose key no name rule knew, so its drag did nothing.
+        let key = "falloff0_random_seed";
+        assert_eq!(Kind::for_number(key, "", None, true), Kind::Count);
+        assert_eq!(Kind::for_number("ell_top", "", None, false), Kind::Scalar);
+    }
 
     #[test]
     fn split_puts_the_arrows_inside_the_right_end() {

@@ -214,8 +214,14 @@ impl LoopSlice {
                 if n % 2 == 1 {
                     self.positions[n / 2] = 0.5;
                 }
-                // A left slice dragged past the middle swaps sides.
+                // A left slice dragged past the middle swaps sides. The
+                // current slice stays the one that moved (PF-06: its index
+                // used to stay put, so another slice became current).
+                let kept = self.positions.get(self.current.min(n - 1)).copied();
                 self.positions.sort_by(f64::total_cmp);
+                if let Some(at) = kept.and_then(|k| self.positions.iter().position(|&p| p == k)) {
+                    self.current = at;
+                }
             }
             LoopSliceMode::Free => {}
         }
@@ -2422,6 +2428,42 @@ pub(crate) fn preview(
         _ => return Err("Not a Slice tool".into()),
     }
     Ok(())
+}
+
+/// The current Loop Slice loop on the base scene's active mesh, as pairs
+/// of mesh-local points, so the viewport can draw it in the same orange as
+/// the bar's current marker (Jason 2026-12-14, PF-06; provisional SL-Q:
+/// see docs/SPECIFICATION_QUESTIONS.md). Cut on its own with every other
+/// option kept, it lands where the full preview puts that slice. Empty
+/// when a profile or Add Loop distances decide the loops (no current one).
+pub fn loop_slice_current_loop(
+    scene: &Scene,
+    p: &SliceParameters,
+    symmetry: crate::Symmetry,
+) -> Result<Vec<(DVec3, DVec3)>> {
+    let o = &p.loop_slice;
+    let Some(&t) = o.positions.get(o.current) else {
+        return Ok(Vec::new());
+    };
+    if o.profile.active() || !o.distances.is_empty() || o.rings.is_empty() {
+        return Ok(Vec::new());
+    }
+    let item = scene.active().ok_or("Select a mesh to slice")?;
+    let mode = scene.selection.mode;
+    let selected_faces: Vec<u32> = if mode == Mode::Polygon {
+        scene.selection.faces.iter().copied().collect()
+    } else {
+        Vec::new()
+    };
+    let mut one = o.clone();
+    one.positions = vec![t];
+    one.current = 0;
+    one.keep_quads = false;
+    one.rings = mirrored_rings(&item.mesh, &o.rings, symmetry);
+    let edge_selection = mode == Mode::Edge && !scene.selection.edges.is_empty();
+    let (mesh, edges, _) = loop_slice_cut(&item.mesh, &one, &selected_faces, edge_selection)?;
+    let at = |i: u32| mesh.vertices[i as usize];
+    Ok(edges.iter().map(|&(a, b)| (at(a), at(b))).collect())
 }
 
 /// Starting parameters of a Slice session: the kept options, with Loop

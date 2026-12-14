@@ -22,10 +22,18 @@ use operandi_core::auto_axis::{spin_about_main, turn_main};
 /// AAX-Q5 (provisional, research suggestion): the line's length on
 /// screen, in pixels.
 const LINE_PIXELS: f64 = 60.;
-/// AAX-Q5 (provisional): the square's side, in pixels.
-const SQUARE_PIXELS: f32 = 8.;
-/// The line's width, in pixels ("thin", AAX-08).
-const LINE_WIDTH: f32 = 1.5;
+/// AAX-Q5 (provisional): the square's side, in pixels. 10 rather than
+/// research's 8 so testers find it (PF-05, provisional).
+const SQUARE_PIXELS: f32 = 10.;
+/// The line's width, in pixels ("thin", AAX-08; 2 rather than 1.5 so it
+/// reads over a shaded mesh, PF-05, provisional).
+const LINE_WIDTH: f32 = 2.;
+/// PF-05 (provisional): a dark rim round each square, so the cyan reads
+/// over light and cyan surfaces alike.
+const SQUARE_RIM: Stroke = Stroke {
+    width: 1.,
+    color: Color32::from_rgb(20, 24, 30),
+};
 /// AAX-08's light blue for the line (sRGB).
 const LINE_COLOUR: Color32 = Color32::from_rgb(140, 190, 255);
 
@@ -102,11 +110,9 @@ impl Operandi {
             } else {
                 theme::cyan()
             };
-            painter.rect_filled(
-                Rect::from_center_size(end, Vec2::splat(SQUARE_PIXELS)),
-                0.,
-                fill,
-            );
+            let square = Rect::from_center_size(end, Vec2::splat(SQUARE_PIXELS));
+            painter.rect_filled(square, 0., fill);
+            painter.rect_stroke(square, 0., SQUARE_RIM, egui::StrokeKind::Outside);
         }
     }
 

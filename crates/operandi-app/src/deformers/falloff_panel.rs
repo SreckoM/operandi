@@ -1567,76 +1567,7 @@ impl Operandi {
                 if ui.selectable_label(current.is_none(), "(none)").clicked() {
                     next = None;
                 }
-                let kinds: [(Falloff, &str); 17] = [
-                    (
-                        self.editor.linear_falloff_preset.into(),
-                        "A ramp from Start (full) to End (none)",
-                    ),
-                    (
-                        Falloff::Cylinder(CylinderFalloff::default()),
-                        "Full along a tube's axis, none at its wall",
-                    ),
-                    (
-                        self.editor.radial_falloff_preset.into(),
-                        "Full at the centre, none at the edge of an ellipsoid",
-                    ),
-                    (
-                        Falloff::Airbrush(AirbrushFalloff::default()),
-                        "Paint the falloff by dragging over the mesh; it builds up as you scrub",
-                    ),
-                    (
-                        Falloff::Screen(ScreenFalloff::default()),
-                        "A circle on screen: press for its centre, drag for its size",
-                    ),
-                    (
-                        Falloff::Element(ElementFalloff::default()),
-                        "Press on a vertex, edge or polygon and drag it; Range spreads the move around it",
-                    ),
-                    (
-                        Falloff::Noise(NoiseFalloff::default()),
-                        "Smooth 3D noise: roughs up a surface with Move",
-                    ),
-                    (
-                        Falloff::Curvature(CurvatureFalloff::default()),
-                        "Weights from how sharply the surface bends",
-                    ),
-                    (
-                        Falloff::Random(RandomFalloff::default()),
-                        "A random weight per element, connected piece or Part tag",
-                    ),
-                    (
-                        Falloff::VertexMap(VertexMapFalloff::default()),
-                        "Weights from the selected weight map (VMF-01)",
-                    ),
-                    (
-                        Falloff::Selection(SelectionFalloff::default()),
-                        "Weights from the component selection: 0 on its border, rising inward",
-                    ),
-                    (
-                        Falloff::SoftSelection(SoftSelectionFalloff::default()),
-                        "The selection at full weight, fading out over Radius beyond it",
-                    ),
-                    (
-                        Falloff::Lasso(LassoFalloff::default()),
-                        "A shape drawn on screen; inside is full, outside none",
-                    ),
-                    (
-                        Falloff::Path(PathFalloff::default()),
-                        "A tube around a curve: click in the view to add its points",
-                    ),
-                    (
-                        Falloff::Image(ImageFalloff::default()),
-                        "A picture's brightness, laid over the view or through the UV map",
-                    ),
-                    (
-                        Falloff::Coplanar(CoplanarFalloff::default()),
-                        "The selection plus neighbouring polygons facing within Angle of it",
-                    ),
-                    (
-                        Falloff::Invert,
-                        "1 − the weight of the falloffs before it (VMF-12)",
-                    ),
-                ];
+                let kinds = self.falloff_types();
                 for (kind, tip) in kinds {
                     let on = current.is_some_and(|c| {
                         std::mem::discriminant(&c) == std::mem::discriminant(&kind)
@@ -1654,8 +1585,10 @@ impl Operandi {
                     self.choose_tool_falloff(next);
                 }
                 ui.separator();
-                // FO-21, the built types in the spec's order.
                 let has = current.is_some();
+                self.invert_falloff_entry(ui, has);
+                ui.separator();
+                // FO-21, the built types in the spec's order.
                 let none = crate::unavailable::unless(
                     has,
                     "Choose a falloff first; added ones stack on top",
@@ -1691,6 +1624,105 @@ impl Operandi {
             },
         );
         ui.weak("Options are in Tool Properties.");
+    }
+
+    /// The Falloff menu's types, each with its tooltip, in menu order
+    /// (FO-20). PF-07: the list ends with Coplanar; Invert isn't a type,
+    /// it has its own entry after them (`invert_falloff_entry`).
+    pub(crate) fn falloff_types(&self) -> [(Falloff, &'static str); 16] {
+        [
+            (
+                self.editor.linear_falloff_preset.into(),
+                "A ramp from Start (full) to End (none)",
+            ),
+            (
+                Falloff::Cylinder(CylinderFalloff::default()),
+                "Full along a tube's axis, none at its wall",
+            ),
+            (
+                self.editor.radial_falloff_preset.into(),
+                "Full at the centre, none at the edge of an ellipsoid",
+            ),
+            (
+                Falloff::Airbrush(AirbrushFalloff::default()),
+                "Paint the falloff by dragging over the mesh; it builds up as you scrub",
+            ),
+            (
+                Falloff::Screen(ScreenFalloff::default()),
+                "A circle on screen: press for its centre, drag for its size",
+            ),
+            (
+                Falloff::Element(ElementFalloff::default()),
+                "Press on a vertex, edge or polygon and drag it; Range spreads the move around it",
+            ),
+            (
+                Falloff::Noise(NoiseFalloff::default()),
+                "Smooth 3D noise: roughs up a surface with Move",
+            ),
+            (
+                Falloff::Curvature(CurvatureFalloff::default()),
+                "Weights from how sharply the surface bends",
+            ),
+            (
+                Falloff::Random(RandomFalloff::default()),
+                "A random weight per element, connected piece or Part tag",
+            ),
+            (
+                Falloff::VertexMap(VertexMapFalloff::default()),
+                "Weights from the selected weight map (VMF-01)",
+            ),
+            (
+                Falloff::Selection(SelectionFalloff::default()),
+                "Weights from the component selection: 0 on its border, rising inward",
+            ),
+            (
+                Falloff::SoftSelection(SoftSelectionFalloff::default()),
+                "The selection at full weight, fading out over Radius beyond it",
+            ),
+            (
+                Falloff::Lasso(LassoFalloff::default()),
+                "A shape drawn on screen; inside is full, outside none",
+            ),
+            (
+                Falloff::Path(PathFalloff::default()),
+                "A tube around a curve: click in the view to add its points",
+            ),
+            (
+                Falloff::Image(ImageFalloff::default()),
+                "A picture's brightness, laid over the view or through the UV map",
+            ),
+            (
+                Falloff::Coplanar(CoplanarFalloff::default()),
+                "The selection plus neighbouring polygons facing within Angle of it",
+            ),
+        ]
+    }
+
+    /// PF-07: the Falloff menu's Invert entry, between the types and Add.
+    /// It stacks an Invert layer on the falloff in use (VMF-12) rather
+    /// than replacing it, so it needs one to act on.
+    fn invert_falloff_entry(&mut self, ui: &mut Ui, has: bool) {
+        let clicked = ui
+            .gated(
+                crate::unavailable::unless(
+                    has,
+                    "Choose a falloff first; Invert turns its weights round",
+                ),
+                egui::Button::new(Falloff::Invert.label()),
+            )
+            .on_hover_text("Stack an Invert layer on top: 1 − the weight of the falloffs before it")
+            .clicked();
+        if clicked {
+            self.stack_invert_falloff();
+            ui.close();
+        }
+    }
+
+    /// Stacks an Invert layer on top of the falloffs in use (PF-07).
+    pub(crate) fn stack_invert_falloff(&mut self) {
+        let mut added = self.editor.added_falloffs.clone();
+        added.push((Falloff::Invert, MixMode::Multiply));
+        self.run(Command::AddedFalloffs(added));
     }
 
     pub(crate) fn choose_tool_falloff(&mut self, next: Option<Falloff>) {
