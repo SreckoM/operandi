@@ -35,6 +35,13 @@ impl Operandi {
             // The selected primitive MeshOp's handles.
             input::GestureKind::MeshOpHandle(Box::new(grab))
         } else if modifiers.is_none()
+            && !self.free_handle_hit(pos, r)
+            && let Some(axis) = self.center_grip_hit(pos, r)
+        {
+            // UIC-327: the move cross's arms move the handle itself; the
+            // centre square keeps its own press.
+            self.begin_center_grip(axis, pos, r)
+        } else if modifiers.is_none()
             && let Some(square) = self.axis_handle_hit(pos, r)
             && let Some(frame) = self
                 .editor

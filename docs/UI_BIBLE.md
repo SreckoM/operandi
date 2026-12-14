@@ -472,6 +472,17 @@ Version 1, 2026-11-07. Behaviour only. Open questions and exceptions are tracked
   plane, on the side of the plane's two positive axes, outside the ring,
   so a press on a circle never lands on a ring. Scale's circles and
   centre circle keep their place. [OP] (Same approval, GitHub #392.)
+- **UIC-327** Move cross: under the Action Centers whose centre the user
+  can move (Automatic and (none)), Move, Rotate, Scale and Transform draw
+  a small cyan 3D cross on the handle's centre square, one arm along each
+  handle axis, starting just outside the square and reaching a little
+  past it both ways. Dragging an arm moves the handle itself (the centre)
+  along that axis, never the model, snapping to the snap target's spot
+  along the axis when snapping is on. The centre square keeps its own
+  press; the arms win over the inner stretch of the axis lines they lie
+  on. Cyan sets it apart from the rest of the handle. [OP] (Jason
+  2026-12-14; an approved visual departure, made easier to see and grab
+  than the reference.)
 
 ## 8. Dialogs (command option boxes)
 
@@ -1492,3 +1503,4 @@ later rules in the same topic; never renumber an existing rule.
 UIC-325 · 7 Viewports · Items Over Card Memory.
 UIC-326 · 7 Viewports · Haul icon on number fields (FreeHaul).
 UIC-327 · 9 Property panels · Scroll bar shows while content overflows.
+UIC-327 · 7 Viewports · Move cross on the transform handle's centre.

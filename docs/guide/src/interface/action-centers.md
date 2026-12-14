@@ -228,6 +228,12 @@ Under **Automatic** in a **Perspective** view, the press also sets the handle's 
 
 Under **Automatic** a drag beside the handle moves only the handle: it follows the pointer in 5 mm steps and, with **Snapping** on, jumps onto the points, edges and polygons it passes over, so you can push it onto a corner and let go there. Your model stays where it is. Then drag the handle itself to move, turn or scale about that spot. Under **(none)** the same drag works the tool from the new center straight away.
 
+### Slide the handle along an axis
+
+Under **Automatic** and **(none)**, **Move**, **Rotate**, **Scale** and **Transform** draw a small cyan cross on the white square in the middle of the handle, one short arm along each of the handle's axes. Drag an arm to slide the handle itself along that axis: your model stays where it is, and the arm lights up while you drag. With **Snapping** on, the handle stops level with the point, edge or polygon under the pointer, so you can line it up with a corner without leaving the axis. Then drag the handle's arrows, rings or square to work the tool about the new spot.
+
+The white square in the middle still does what it always did, and so do the rest of each arrow and its tip. Like a center you place with a press, it lasts until you drop or switch the tool or change the selection.
+
 ### Turn the axes with the axis handle
 
 Set **Handle** in the **Action Axis Auto** section to show it. It sits on the tool's handle, a thin light-blue line with a small cyan square at the end; the square lights up when the pointer is over it.
