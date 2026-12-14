@@ -741,6 +741,7 @@ impl Operandi {
             }),
             distortion: drawings().any(|d| d.distortion),
             checker: drawings().any(|d| d.checker),
+            falloff: self.falloff_tint(),
         }
     }
 }
