@@ -90,7 +90,7 @@ impl crate::Operandi {
 
     /// Logs what can keep the pie opener from looking at this frame's keys.
     pub(crate) fn trace_pie_gate(&self, ctx: &eframe::egui::Context) {
-        if !ctx.input(|i| has_keys(&i.events)) {
+        if !on() || !ctx.input(|i| has_keys(&i.events)) {
             return;
         }
         log(|| {
@@ -108,5 +108,10 @@ impl crate::Operandi {
                 self.brush_active(),
             )
         });
+    }
+
+    /// Logs the pie opener's pick: the pie line and whether its key clashed.
+    pub(crate) fn trace_pie_opener(&self, found: Option<(&String, bool)>) {
+        log(|| format!("pie opener: {found:?}"));
     }
 }

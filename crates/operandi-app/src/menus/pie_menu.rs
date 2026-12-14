@@ -1057,9 +1057,7 @@ impl Operandi {
     /// A pie's key pressed: open it. True when the key was taken (opened,
     /// or refused for a conflicting binding).
     pub(crate) fn pie_keys(&mut self, ctx: &Context) -> bool {
-        if crate::input_devices::key_trace::on() {
-            self.trace_pie_gate(ctx);
-        }
+        self.trace_pie_gate(ctx);
         if self.has_modal()
             || self.text_editor_focused(ctx)
             || native_menu::tracking()
@@ -1075,14 +1073,11 @@ impl Operandi {
             return false;
         }
         let found = self.pie_chord(ctx);
-        crate::input_devices::key_trace::log(|| {
-            format!(
-                "pie opener: {:?}",
-                found
-                    .as_ref()
-                    .map(|(action, conflict, ..)| (action, conflict))
-            )
-        });
+        self.trace_pie_opener(
+            found
+                .as_ref()
+                .map(|(action, conflict, ..)| (action, *conflict)),
+        );
         let Some((action, conflict, key, at, chord_modifiers)) = found else {
             return false;
         };
