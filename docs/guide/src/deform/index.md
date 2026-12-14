@@ -39,6 +39,12 @@ blends smoothly into place.
     merges), and **Edge Relax** weighs Offset point by point.
   - Smart Inset, Chamfer Edit, Poly Haul, Merge and Tear don't take a
     falloff yet: with one active they say so and change nothing.
+  - **Bevel** scales Shift and Inset by the weight. A polygon at zero
+    weight is still beveled, its new points on top of the old ones.
+- A transform that squashes some polygons flat (for example a Scale
+  under a symmetric Linear falloff) keeps them flat rather than
+  refusing the edit; move them apart again and they are ordinary
+  polygons once more.
 - Each drag is one undo step. With nothing selected, a tool works on the
   whole mesh.
 

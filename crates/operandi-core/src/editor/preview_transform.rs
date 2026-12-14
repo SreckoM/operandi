@@ -5,9 +5,6 @@ use super::*;
 /// An item's scale factor may not come closer to zero than this: a zero
 /// item scale has no inverse (IT-04).
 const MIN_ITEM_SCALE: f64 = 1e-8;
-/// A component scale factor at or below this counts as a collapse to 0 %
-/// (GitHub #24): the flattened polygons are marked as deliberate.
-const COLLAPSE_SCALE: f64 = 1e-12;
 
 impl Editor {
     pub(super) fn preview_transform(
@@ -125,15 +122,6 @@ impl Editor {
                 .preset
                 .as_ref()
                 .is_some_and(|p| p.angle_by_weight);
-        // #24: a scale reaching 0 flattens polygons on
-        // purpose; they are marked as deliberate degenerate
-        // polygons, as Inset 0 and Poly Haul do.
-        let factors = match live.tool {
-            Tool::Scale => Some(p.delta),
-            Tool::Transform => Some(p.scale_delta),
-            _ => None,
-        };
-        let collapses = factors.is_some_and(|f| f.min_element() <= COLLAPSE_SCALE);
         let point_edit = PointEdit {
             tool: live.tool,
             angles,
@@ -161,7 +149,11 @@ impl Editor {
                 None => Default::default(),
             };
             let item = scene.item_mut(item_id).ok_or("Select a mesh")?;
-            let mut collapsed: Vec<u32> = Vec::new();
+            // #24, AFS-06: polygons the edit squashes flat (a scale to
+            // 0, a falloff folding one ring onto the next) are kept,
+            // marked as deliberate degenerate polygons, as Inset 0 and
+            // Poly Haul do.
+            let mut moved: Vec<u32> = Vec::new();
             for group in &target_item.groups {
                 for target in &group.targets {
                     let i = target.point;
@@ -190,14 +182,10 @@ impl Editor {
                     });
                     let edit = |start: DVec3| point_edit.moved(start, frame, turn, w);
                     *stored = map.apply_as(target.role, *stored, edit);
-                    if collapses {
-                        collapsed.push(i);
-                    }
+                    moved.push(i);
                 }
             }
-            if collapses {
-                super::preview::mark_collapsed(&mut item.mesh, &collapsed);
-            }
+            super::preview::mark_flat_polygons(&mut item.mesh, &moved);
         }
         Ok(())
     }
