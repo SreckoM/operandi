@@ -9,7 +9,9 @@
 //!   Channel Haul tool on (CHL-183). The assignment is scene data
 //!   (`Animation::hauls`), set by `operandi.channel.haulAssign`, so it is
 //!   one undo step, is saved, and comes back when the item is reselected.
-//! - A click without a drag opens Clear This / Clear All (CHL-184), run as
+//! - A left or right click without a drag opens the haul menu (CHL-184,
+//!   UIC-326): the six buttons and directions, the row's ticked (picking
+//!   one assigns it, like a drag), then Clear This / Clear All, run as
 //!   `operandi.channel.haulClear`.
 //! - A merged row whose channels disagree shows the "mixed" mark: the
 //!   plain mouse with the any-direction arrow, drawn solid.
@@ -22,6 +24,7 @@ use crate::unavailable::Gate;
 use crate::*;
 use operandi_core::Scene;
 use operandi_core::animation::ChannelKey;
+use operandi_core::haul::overrides::SLOTS;
 use operandi_core::haul::{Axis, Button, Slot};
 use std::collections::BTreeSet;
 
@@ -56,6 +59,62 @@ pub(crate) fn axis_word(axis: Axis) -> &'static str {
         Axis::Sideways => "sideways",
         Axis::Up => "up",
     }
+}
+
+/// How the haul menu shows one button-and-direction entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SlotTick {
+    /// It doesn't drive this value.
+    Off,
+    /// It drives this value.
+    On,
+    /// The tool's own drag drives this value with it; the menu can't
+    /// change that (greyed, ticked).
+    Fixed,
+}
+
+/// The haul menu's name for `slot`, title case like the menu's other
+/// entries (UIC-326): "Right Drag Up and Down".
+pub(crate) fn slot_entry(slot: Slot) -> String {
+    let button = match slot.button {
+        Button::Left => "Left",
+        Button::Middle => "Middle",
+        Button::Right => "Right",
+    };
+    let axis = match slot.axis {
+        Axis::Sideways => "Sideways",
+        Axis::Up => "Up and Down",
+    };
+    format!("{button} Drag {axis}")
+}
+
+/// UIC-326: a haul icon's menu, opened by a left or a right click on it
+/// (Jason 2026-12-14: right-clicking the icon is where he looked for it).
+/// A press that turns into a drag assigns instead (`pick_slot`).
+pub(crate) fn haul_menu(hit: &Response) -> egui::Popup<'_> {
+    let click = hit.clicked() || hit.secondary_clicked();
+    egui::Popup::menu(hit).open_memory(click.then_some(egui::SetOpenCommand::Toggle))
+}
+
+/// The haul menu's top part (UIC-326, provisional OH-Q13): one entry per
+/// button and direction, in [`SLOTS`] order, ticked where `tick` says it
+/// drives the value, then a separator. Answers the entry clicked.
+pub(crate) fn slot_entries(ui: &mut Ui, tick: impl Fn(Slot) -> SlotTick) -> Option<Slot> {
+    let mut picked = None;
+    for slot in SLOTS {
+        let state = tick(slot);
+        let why = crate::unavailable::unless(
+            state != SlotTick::Fixed,
+            "The tool's own drag hauls this value with this button and direction",
+        );
+        let entry = egui::Button::selectable(state != SlotTick::Off, slot_entry(slot));
+        if ui.gated(why, entry).clicked() {
+            picked = Some(slot);
+            ui.close();
+        }
+    }
+    ui.separator();
+    picked
 }
 
 /// What a Haul cell shows for its channels.
@@ -146,17 +205,27 @@ pub(crate) fn cell_with(
     // UIC-04, UIC-326: explain why the mark can remain after Clear (OH-30).
     let hint = if !own && mark == CellMark::One(Slot::IMPLICIT) {
         "Selected channels use the left button sideways by default. Drag here to choose an \
-         assignment, or deselect the channel to stop hauling it."
+         assignment, or deselect the channel to stop hauling it. Click to change or clear it."
     } else {
         "Drag here with a mouse button, sideways or up and down, to haul this channel with \
-         that button and direction. Click for the clear menu."
+         that button and direction. Click to change or clear it."
     };
     let hit = hit.on_hover_text(hint);
     let mut ask = HaulAsk::None;
     if let Some((slot, _)) = pick_slot(ui, id, &hit) {
         ask = HaulAsk::Assign(slot);
     }
-    egui::Popup::menu(&hit).show(|ui| {
+    haul_menu(&hit).show(|ui| {
+        let tick = |slot| {
+            if mark == CellMark::One(slot) {
+                SlotTick::On
+            } else {
+                SlotTick::Off
+            }
+        };
+        if let Some(slot) = slot_entries(ui, tick) {
+            ask = channel_menu_pick(mark, own, slot);
+        }
         if ui
             .gated(
                 crate::unavailable::unless(own, "This channel has no assignment of its own"),
@@ -179,6 +248,17 @@ pub(crate) fn cell_with(
         }
     });
     ask
+}
+
+/// A channel row's haul menu entry `slot` picked (UIC-326): a channel has
+/// one slot, so an unticked entry assigns it (as a drag would) and the
+/// ticked one, when the row's own, clears it.
+pub(crate) fn channel_menu_pick(mark: CellMark, own: bool, slot: Slot) -> HaulAsk {
+    if own && mark == CellMark::One(slot) {
+        HaulAsk::ClearThis
+    } else {
+        HaulAsk::Assign(slot)
+    }
 }
 
 /// A drag on a haul cell (CHL-183, UIC-326): once the press has moved

@@ -124,10 +124,11 @@ pub struct HandsOnOptions {
     pub jitter_lock_stacked: bool,
     /// Quantize in the UV editor: the U and V steps.
     pub quantize_step_uv: DVec2,
-    /// Radial Align (TX-07): where its centre handle sits. Typing it
-    /// changed nothing in the reference's result; it only steers the
-    /// on-screen handle (*provisional*: starts at the origin).
-    pub radial_center: DVec3,
+    /// Radial Align (TX-07): where its centre handle sits, in world space.
+    /// Typing it changed nothing in the reference's result; it only steers
+    /// the on-screen handle. `None` until a click in the view sets it
+    /// (PF-11a, probed 2026-12-14); the handles show from then on.
+    pub radial_center: Option<DVec3>,
     /// Radial Align (TX-07): where its radius handle sits; stored only, as
     /// Center (*provisional*: starts at the origin).
     pub radial_handle: DVec3,
@@ -145,7 +146,7 @@ impl Default for HandsOnOptions {
             normal_maps: NormalMaps::None,
             jitter_lock_stacked: false,
             quantize_step_uv: DVec2::ZERO,
-            radial_center: DVec3::ZERO,
+            radial_center: None,
             radial_handle: DVec3::ZERO,
         }
     }

@@ -7,6 +7,7 @@ use crate::form::Unit;
 use crate::tool_form::{self as tf, ToolFields, ToolForm};
 use crate::unavailable::Gate;
 use crate::*;
+use operandi_core::deformers::falloff_noise_type::NoiseFalloffType;
 use operandi_core::{
     AirbrushFalloff, CoplanarFalloff, CurvatureFalloff, CylinderFalloff, ElementFalloff,
     FalloffShape, FalloffSymmetric, ImageFalloff, LassoFalloff, LassoStyle, MixMode, NoiseFalloff,
@@ -1024,10 +1025,31 @@ fn airbrush_rows(i: usize, rows: &mut LayerRows) {
     );
 }
 
-/// FO-50.
+/// FO-50, with the noise Type menu (falloff_noise_type.rs, UIC-88/113).
 fn noise_rows(i: usize, rows: &mut LayerRows) {
     let world = || world_check(i);
     let LayerRows { fields, .. } = rows;
+    let types: Vec<(NoiseFalloffType, &str)> = NoiseFalloffType::ALL
+        .into_iter()
+        .map(|t| (t, t.label()))
+        .collect();
+    fields.push(
+        tf::choice(
+            &format!("falloff{i}_noise_type"),
+            "Type",
+            &types,
+            move |p: &FalloffP| match layer(p, i) {
+                Falloff::Noise(n) => n.kind,
+                _ => NoiseFalloffType::Smooth,
+            },
+            move |p, kind| {
+                if let Some(Falloff::Noise(n)) = layer_mut(p, i) {
+                    n.kind = kind;
+                }
+            },
+        )
+        .tip("Which noise sets the weights: Smooth is the original; the others are the texture noises"),
+    );
     fields.push(
         tf::number(
             &format!("falloff{i}_noise_scale"),

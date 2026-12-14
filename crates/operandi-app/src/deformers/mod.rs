@@ -17,6 +17,8 @@ pub(crate) mod falloff_batch5_tests;
 pub(crate) mod falloff_batch6_tests;
 #[cfg(test)]
 pub(crate) mod falloff_noise_scale_tests;
+#[cfg(test)]
+pub(crate) mod falloff_noise_type_tests;
 pub(crate) mod falloff_panel;
 #[cfg(test)]
 pub(crate) mod falloff_panel_tests;

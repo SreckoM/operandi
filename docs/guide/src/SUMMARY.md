@@ -101,6 +101,7 @@
         - [Flare](deform/flare.md)
         - [Radial and Linear Align](deform/align.md)
         - [Relax Mesh](deform/relax-mesh.md)
+        - [Noise falloff](deform/noise-falloff.md)
         - [Random falloff](deform/random-falloff.md)
         - [Heat Weight](deform/heat-weight.md)
     - [Duplicate tab](duplicate/index.md)

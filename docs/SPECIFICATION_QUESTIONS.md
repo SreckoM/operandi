@@ -8649,6 +8649,12 @@ Spec: SCATTER-UVRECT-TRANSFER-CONSTRAINT v1 (GO-xx). Built provisionally:
 - **DFF-Q07 Align handles and Center (not built).** The Align tools have no viewport handles or Center X/Y/Z rows yet; drag sets Weight. Relax Mesh Constrain = solve against the fixed border until settled (DP-21, RM-Q1); off = 5 gentle passes of 0.2 (fitted to DP-RM-1).
 - **DFF-Q08 MeshOp ids (provisional).** TYPE-IDS names only Jitter. Quantize, Radial Align, Linear Align and Relax Mesh ops use Operandi's ids `xfrm.quantize.item`, `xfrm.radialAlign.item`, `xfrm.linearAlign.item`, `sculpt.relaxMesh.item`; Quantize's op grid is in the mesh's own space. Vortex's rotation axis is the tool's own (DP-Q3).
 
+- **PF-04, Radial Align drags (tester video; handles still open).** Left drag off the handles: sideways Radius (starting from the measured radius when Radius is 0, never below 0.1 mm), up/down Start Angle at 0.5° a pixel. Middle drag sideways: Weight. Right drag sideways: Smoothing Iterations. Handles are not built: the spec's ring at the radius and a centre handle need a research probe first, because Radial Align has no centre value (each run is centred on its own points), so what a dragged centre changes is unknown. Same question for the other Deform-tab tools without handles (Push, Smooth, Jitter, Quantize, Linear Align).
+
+- **PF-11c, Push arrow handle (probed 2026-12-14; provisional parts).** Push shows one blue arrow, labelled Distance, at the action centre along the selection's average normal (polygons', edges' or points' by mode); dragging it changes Distance. Provisional: Operandi's Push isn't click-to-start, so the arrow shows as soon as the tool is on (the probe saw it only after the first click); the arrow's drag rate is the shared arrow rate (the probe's drag was cut short). Smooth's left drag already sets Strength sideways (PF-11's haul row), so nothing changed there; Linear Align, Jitter and Quantize already match. Radial Align's centre and edge handles (PF-11a) are a separate change.
+
+- **PF-11a, Radial Align handles (probed 2026-12-14; provisional parts).** A still left click places the centre handle where it lands (mesh, else work plane; Center X/Y/Z fill in and become editable). Then: a centre point with a small X/Y/Z move gizmo and an edge point at Radius and Start Angle, joined by a line. Dragging the edge point sets Radius only (distance from the centre handle, in the mesh's own space). The gizmo's arrows move the centre handle; dragging the centre point itself slides it in the circle's plane (provisional, not probed). The centre handle steers only the handles: the result still circles each run's own middle, as TX-07 found (typing Center changed nothing). Open: does a second click move the centre again (here every still click does), and should the edge point's Radius be measured from the centre handle or from the run's own middle?
+
 ## Selection tools (modelling parity batch 4, SELECTION-TOOLS v1)
 
 - **SL-Q1 Coplanar Edges Flatness (provisional).** The pair's points' largest distance from the plane through the shared edge (average of the two normals), over the pair's longest point-to-point span. Passes SL-CE1/CE2.
@@ -11101,6 +11107,8 @@ Emboss press (SF-25). 75 of the 146 reference cases match
 - **DT-Q10** (answered 2026-12-04, research: the reference's first left drag on a fresh Extrude moves it 1:1) The first left drag now makes the extrusion and moves it with the pointer; a click alone still makes it in place.
 - **DT-Q11** (answered by v0.3 DT-21, built 2026-12-05: no limit, negatives allowed) DT-05 takes Depth past 100 %: Edge Bevel now takes Depth 0–1000 % (Chamfer's top) instead of 0–100 %, typed or dragged. Is there a real upper limit? *Provisional.*
 
+- **PF-12, Percent snapping on drags (approved departure, Jason 2026-12-14, from a tester video).** A percentage dragged with **Ctrl** held at the press lands on whole percents, with **Shift** on tens, at full pointer speed: FreeHaul drags (any button, Loop Slice's Position included) snap the value itself; the field scrub arrows snap the change, as they already do for other kinds. Distances and other values keep slow/fast (Ctrl a tenth on hauls; Shift ×10 and Option ×0.1 on scrubs). On a Mac trackpad, Cmd+Shift (the right-drag stand-in) does not snap. Provisional: the Loop Slice bar's own drag is unchanged (Ctrl there still snaps to the middle); off-handle tool drags that aren't hauls are unchanged; Shift doesn't speed up a distance haul (none did before).
+
 ## Drag-tool parity v0.2 (spec v0.2 DT-03..15, branch drag-tool-parity-v02)
 
 - Built: DT-03 (Polygon and Edge Bevel haul 0.28 of the pointer), DT-04 vertical ignored on Edge Bevel/Chamfer right drags, DT-05 (Edge Bevel middle drag = Depth of the current step; a click still repeats), DT-07 (Bevel middle drag adds to Inset or Shift at 0.64), DT-09 (Ctrl off the handles = 1/10), DT-10 (Shift off the handles on Bevel = new step at 10×), DT-11 (Edge mode Ctrl+Shift Move = Edge Extend, Move comes back), DT-12 (Edge Bevel vertical = Mitering Offset), DT-13 (Cube right drag), DT-15 (Pen Merge, 5 px). DT-14 needed nothing. Research questions DT-Q1..Q5 stay with Research.
@@ -11567,6 +11575,23 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
   tools: left/right place the Action Center, middle repeats; MR-01 repeat;
   Smooth Shift clone). Create sessions keep their own left drag. Ctrl makes
   a user's left haul ten times finer, as DT-09/DT-22.
+- OH-Q13 (provisional, Jason 2026-12-14 "change or clear the hauling
+  assignment" by right-clicking the haul icon): the haul icon's menu opens
+  on a left or right click and lists the six slots before Clear This /
+  Clear All. Tool fields: an unticked slot *moves* the value there (its
+  other slots drop it; the slot keeps its other values), a ticked slot
+  drops it, the tool's own drag (OWN_DRAGS) shows ticked and greyed.
+  Session-only and not undoable, like a drag on the icon. Channel rows:
+  a slot runs haulAssign (one undo step), the row's own ticked slot runs
+  haulClear.
+- OH-20 / FreeHaul stage 4 (provisional, Jason 2026-12-14 "save hauling
+  presets per tool"): one saved default per tool, from the haul icon's
+  menu (Save Hauling as Default / Load Default Hauling / Restore Factory
+  Hauling), in `hauling.json` (JSON like the other data-folder files,
+  not the spec's hauling.toml). A save stores all six slots, so later
+  factory-table changes don't move a saved tool. No named presets and no
+  per-item-type defaults (OH-21) yet. The empty icon shows while the
+  pointer is anywhere on its row.
 - UIC-326 amendment (Jason 12-13 card "Icons on Properties panel rows",
   provisional details): the Properties panel's keyable number rows (any
   channel whose value is a number) show the Channels panel's Haul cell at

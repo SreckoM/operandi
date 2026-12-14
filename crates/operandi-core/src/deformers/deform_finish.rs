@@ -508,6 +508,63 @@ impl RadialAlignOptions {
     }
 }
 
+/// The radius Radial Align measures for the selection's first run (its
+/// points' mean distance from their centre), which Radius 0 uses (DP-11).
+/// A drag on Radius starts here, so its first pixel doesn't jump (PF-04).
+/// `None` when the selection makes no run.
+pub fn radial_measured_radius(mesh: &Mesh, selection: &crate::Selection) -> Option<f64> {
+    let (runs, _) = align_runs(mesh, selection);
+    let points: Vec<DVec3> = runs
+        .first()?
+        .points
+        .iter()
+        .filter_map(|&v| mesh.vertices.get(v as usize).copied())
+        .collect();
+    if points.is_empty() {
+        return None;
+    }
+    let n = points.len() as f64;
+    let center = points.iter().sum::<DVec3>() / n;
+    Some(points.iter().map(|p| p.distance(center)).sum::<f64>() / n)
+}
+
+/// Where Radial Align's edge handle sits (PF-11a, probed 2026-12-14): on
+/// the circle of Radius (or the measured radius when Radius is 0) about
+/// the handle centre `center`, in the plane of the selection's first run,
+/// at Start Angle from the direction of the run's first point; with the
+/// run's normal. All in the mesh's own space. The handles only steer the
+/// values: the result still circles each run's own middle (TX-07).
+/// `None` when the selection makes no run.
+pub fn radial_edge_handle(
+    mesh: &Mesh,
+    selection: &crate::Selection,
+    o: &RadialAlignOptions,
+    center: DVec3,
+) -> Option<(DVec3, DVec3)> {
+    let radius = if o.radius > 0. {
+        o.radius
+    } else {
+        radial_measured_radius(mesh, selection)?
+    };
+    let (runs, _) = align_runs(mesh, selection);
+    let points: Vec<DVec3> = runs
+        .first()?
+        .points
+        .iter()
+        .filter_map(|&v| mesh.vertices.get(v as usize).copied())
+        .collect();
+    let first = *points.first()?;
+    let normal = run_normal(&points);
+    let flat = (first - center).reject_from(normal).normalize_or_zero();
+    let u = if flat == DVec3::ZERO {
+        normal.any_orthonormal_vector()
+    } else {
+        flat
+    };
+    let turn = glam::DQuat::from_axis_angle(normal, o.start_angle.to_radians());
+    Some((center + turn * u * radius, normal))
+}
+
 /// Where each point of one run lands on the circle, polygon or arc.
 fn radial_targets(points: &[DVec3], closed: bool, o: &RadialAlignOptions) -> Vec<DVec3> {
     let n = points.len();

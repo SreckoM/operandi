@@ -273,24 +273,43 @@ pub(crate) fn falloff_layer_rows(
             shape_row(ui, &mut f.shape);
             core_row(ui, &mut f.solid_core);
         }
-        Falloff::Noise(f) => {
-            light("noiseScale");
-            rows::number_d(
-                ui,
-                "Noise Scale",
-                &mut f.scale,
-                1.,
-                Unit::Distance,
-                -1e9..=1e9,
-                "Size of the noise blobs",
-            );
-        }
+        Falloff::Noise(f) => noise_rows(ui, f, light),
         _ => {}
     }
     (first != kept.first && first.validate().is_ok()).then(|| operandi_core::ShapeWeights {
         first,
         added: kept.added.clone(),
     })
+}
+
+/// The Noise falloff's rows: its Type (falloff_noise_type.rs; a dropdown,
+/// UIC-88) and Scale.
+fn noise_rows(ui: &mut egui::Ui, f: &mut operandi_core::NoiseFalloff, light: &dyn Fn(&str)) {
+    use crate::form::{Unit, rows};
+    use operandi_core::deformers::falloff_noise_type::NoiseFalloffType;
+    let types: Vec<(NoiseFalloffType, &str)> = NoiseFalloffType::ALL
+        .into_iter()
+        .map(|t| (t, t.label()))
+        .collect();
+    // UIC-88: a dropdown; Smooth is the original noise.
+    rows::choice_d(
+        ui,
+        "Noise Type",
+        &mut f.kind,
+        &NoiseFalloffType::Smooth,
+        &types,
+        "Which noise sets the weights: Smooth is the original; the others are the texture noises",
+    );
+    light("noiseScale");
+    rows::number_d(
+        ui,
+        "Noise Scale",
+        &mut f.scale,
+        1.,
+        Unit::Distance,
+        -1e9..=1e9,
+        "Size of the noise blobs",
+    );
 }
 
 fn edit_falloff_row(

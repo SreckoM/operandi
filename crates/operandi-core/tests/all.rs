@@ -381,6 +381,8 @@ mod falloff_batch3;
 mod falloff_curve;
 #[path = "falloff_more_tools.rs"]
 mod falloff_more_tools;
+#[path = "falloff_noise_type.rs"]
+mod falloff_noise_type;
 #[path = "falloff_path.rs"]
 mod falloff_path;
 #[path = "falloff_pattern.rs"]

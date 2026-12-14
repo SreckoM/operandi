@@ -15,13 +15,18 @@ pub struct NoiseFalloff {
     pub scale: f64,
     /// FO-35, as for the geometric falloffs.
     pub world: bool,
+    /// Which noise it reads (falloff_noise_type.rs). Smooth, the default,
+    /// is the original noise, so files without it read as before.
+    #[serde(rename = "type")]
+    pub kind: crate::deformers::falloff_noise_type::NoiseFalloffType,
 }
 impl Default for NoiseFalloff {
-    /// FO-50 (measured): Scale 1 m, World off.
+    /// FO-50 (measured): Scale 1 m, World off. Type Smooth (ours).
     fn default() -> Self {
         Self {
             scale: 1.,
             world: false,
+            kind: Default::default(),
         }
     }
 }
@@ -32,10 +37,11 @@ impl NoiseFalloff {
         }
         Ok(())
     }
-    /// Gradient noise of `p / Scale`, mapped from −1..1 to 0..1 (FO-50,
-    /// proposed; fixed seed, so it repeats).
+    /// The chosen noise at `p / Scale`, 0..1. Smooth is gradient noise
+    /// mapped from −1..1 to 0..1 (FO-50, proposed; fixed seed, so it
+    /// repeats).
     pub fn weight(self, p: DVec3) -> f64 {
-        (0.5 + 0.5 * gradient_noise(p / self.scale)).clamp(0., 1.)
+        self.kind.weight(p / self.scale)
     }
 }
 

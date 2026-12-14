@@ -3,7 +3,32 @@
 //! to the tool's parameters.
 use super::*;
 
+/// PF-04: the smallest Radius a Radial Align drag leaves; 0 would mean
+/// "measured" (DP-11) and jump the ring back out.
+const RADIAL_DRAG_MIN_RADIUS: f64 = 1e-4;
+
 impl Operandi {
+    /// Where a Radial Align Radius drag starts: the typed Radius, or the
+    /// radius the tool measures when it is 0 (DP-11), from the session's
+    /// starting mesh.
+    fn radial_drag_start_radius(&self, radius: f64) -> f64 {
+        if radius > 0. {
+            return radius;
+        }
+        let Some(live) = self.editor.session.live.as_ref() else {
+            return radius;
+        };
+        live.base
+            .active()
+            .and_then(|item| {
+                operandi_core::deform_finish::radial_measured_radius(
+                    &item.mesh,
+                    &live.base.selection,
+                )
+            })
+            .unwrap_or(radius)
+    }
+
     /// The axes a Move's values are along: `basis` (the handle's square
     /// axes), or in Item mode, when a lone child takes the values in its
     /// channels, its parent's world axes at their world length. A world
@@ -156,6 +181,9 @@ impl Operandi {
             && matches!(axis, EXTEND_INSET_HANDLE | EXTEND_SHIFT_HANDLE)
         {
             self.update_extend_local_handle(axis, base, start, p, r);
+        } else if tool == Tool::RadialAlign && super::radial_align_handles::is_radial_handle(axis) {
+            // PF-11a: the centre gizmo and the edge point.
+            self.update_radial_handle(axis, base, start, p, r);
         } else if tool == Tool::VertexSlide
             && super::vertex_slide_drag::is_vertex_slide_handle(axis)
         {
@@ -258,6 +286,8 @@ impl Operandi {
                 params.smart_inset.offset = (params.smart_inset.offset - amount).max(0.)
             }
             Tool::Shift => params.shift += amount,
+            // PF-11c: Push's arrow sets Distance, out along the normal.
+            Tool::Push => params.shift += amount,
             // N21: the move arrows (0..3) position the shape; its bound
             // squares drag through the primitive gesture.
             Tool::Sphere | Tool::Cylinder | Tool::Box => params.position[axis] += amount,
@@ -510,6 +540,7 @@ impl Operandi {
     /// drag's axis lock.
     pub(crate) fn begin_constrain(&mut self, modifiers: egui::Modifiers) {
         self.handle_constrain = modifiers.ctrl;
+        self.handle_coarse = modifiers.shift;
         self.haul_axis = None;
     }
     /// DT-06: a middle press on a creation tool that has made nothing yet
@@ -769,11 +800,16 @@ impl Operandi {
                 params.quantize.step =
                     DVec3::splat((params.quantize.step.max_element() + horizontal).max(0.));
             }
-            // Radial / Linear Align: right raises Weight (200 px = 100%).
+            // PF-04 (FreeHaul defaults from the tester video): Radial
+            // Align's left drag sideways sets Radius, up/down Start Angle
+            // (Weight moved to the middle drag, factory-hauls.toml).
             Tool::RadialAlign => {
-                params.radial_align.weight =
-                    (params.radial_align.weight + d.x as f64 / 200.).clamp(0., 1.);
+                let o = &mut params.radial_align;
+                o.radius = (self.radial_drag_start_radius(o.radius) + horizontal)
+                    .max(RADIAL_DRAG_MIN_RADIUS);
+                o.start_angle += -d.y as f64 * operandi_core::haul::feel::DEGREES_PER_PX;
             }
+            // Linear Align: right raises Weight (200 px = 100%).
             Tool::LinearAlign => {
                 params.linear_align.weight =
                     (params.linear_align.weight + d.x as f64 / 200.).clamp(0., 1.);
@@ -864,7 +900,7 @@ fn has_no_axis_drag(tool: Tool, axis: usize) -> bool {
         // Tweak has no handles in TWK-1; it drags through its own gesture.
         Tool::TwistBevel | Tool::PolyHaul | Tool::SketchExtrude | Tool::Tweak => true,
         // No handles: they drag anywhere (`update_off_handle`).
-        Tool::Push | Tool::Smooth | Tool::SymmetryTool => true,
+        Tool::Smooth | Tool::SymmetryTool => true,
         Tool::Jitter | Tool::Quantize | Tool::RadialAlign | Tool::LinearAlign => true,
         // The UV tab's tools have no handles: fields, a click (Project
         // from View) or a drag anywhere (Iterations).

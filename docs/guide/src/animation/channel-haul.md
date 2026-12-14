@@ -26,12 +26,13 @@ A drag changes:
 
 Tool Properties lists them while the tool is on, each with its mouse mark, its name and its button and direction.
 
-## Clearing assignments
+## Changing or clearing assignments
 
-Click a **Haul** cell (or the mouse at a Properties row's left edge) for the menu:
+Click a **Haul** cell (or the mouse at a Properties row's left edge), with the left or the right button, for the menu:
 
 | Entry | What it does |
 |---|---|
+| One of the six buttons and directions | Gives the channels in that row that button and direction, as a drag on the cell would. The ticked one is theirs now; picking it again clears it. |
 | **Clear This Hauling Assignment** | Takes the choice away from the channels in that row. |
 | **Clear All Hauling Assignments** | Takes the choices away from every channel of the items the panel shows. |
 

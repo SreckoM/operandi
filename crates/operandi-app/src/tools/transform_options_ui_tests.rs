@@ -147,23 +147,20 @@ fn radial_align_handle_positions_are_stored_and_greyed() {
     a.activate(Tool::RadialAlign);
     assert!(a.editor.session.live.is_some(), "{}", a.status);
     let rows = rows(&a);
-    for (key, label) in [
-        ("radial_center0", "Center X"),
+    // PF-11a: Center waits for the click that places the handles.
+    for (key, label, why) in [
+        ("radial_center0", "Center X", "Click in the view"),
         // A vector names its field on the X row only.
-        ("radial_center2", "Z"),
-        ("radial_handle0", "Radial Handle X"),
-        ("radial_handle1", "Y"),
+        ("radial_center2", "Z", "Click in the view"),
+        ("radial_handle0", "Radial Handle X", "Not measured yet"),
+        ("radial_handle1", "Y", "Not measured yet"),
     ] {
         let r = rows.iter().find(|r| r.0 == key).expect(key);
         assert_eq!(r.1, label);
-        assert!(
-            r.2.as_deref()
-                .is_some_and(|why| why.starts_with("Not measured yet")),
-            "{key}"
-        );
+        assert!(r.2.as_deref().is_some_and(|w| w.starts_with(why)), "{key}");
     }
     let p = &a.editor.session.live.as_ref().unwrap().params.hands_on;
-    assert_eq!(p.radial_center, DVec3::ZERO);
+    assert_eq!(p.radial_center, None);
     assert_eq!(p.radial_handle, DVec3::ZERO);
     // Only Radial Align has them.
     let a = live(Tool::Jitter, Mode::Vertex);

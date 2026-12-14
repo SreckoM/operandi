@@ -127,16 +127,31 @@ impl Overrides {
     /// Clear This (OH-03): no slot drives `key` any more.
     pub fn clear_value(&mut self, owner: &str, factory: Option<&Row>, key: &str) {
         for slot in self.slots_of(owner, factory, key) {
-            let list = self
-                .targets(owner, factory, slot)
-                .into_iter()
-                .filter(|k| k != key)
-                .collect();
-            self.owners
-                .entry(owner.to_owned())
-                .or_default()
-                .insert(slot, list);
+            self.unassign(owner, factory, slot, key);
         }
+    }
+
+    /// The haul menu's slot entries (UIC-326, provisional OH-Q13): `slot`
+    /// stops driving `key`; what else it drives stays.
+    pub fn unassign(&mut self, owner: &str, factory: Option<&Row>, slot: Slot, key: &str) {
+        let list = self
+            .targets(owner, factory, slot)
+            .into_iter()
+            .filter(|k| k != key)
+            .collect();
+        self.owners
+            .entry(owner.to_owned())
+            .or_default()
+            .insert(slot, list);
+    }
+
+    /// The haul menu's slot entries (UIC-326, provisional OH-Q13): change
+    /// which button and direction drive `key`. Afterwards `slot` is the
+    /// only one that does; the other values `slot` drove stay, and the
+    /// slots that drove `key` before keep their other values.
+    pub fn reassign(&mut self, owner: &str, factory: Option<&Row>, slot: Slot, key: &str) {
+        self.clear_value(owner, factory, key);
+        self.assign(owner, factory, slot, key, false);
     }
 
     /// Clear All (OH-03; provisional scope, OH-Q9): no slot drives
@@ -146,6 +161,15 @@ impl Overrides {
             owner.to_owned(),
             SLOTS.into_iter().map(|s| (s, Vec::new())).collect(),
         );
+    }
+
+    /// `slot` drives exactly `values` for `owner` (saved defaults,
+    /// `haul::saved`).
+    pub fn set(&mut self, owner: &str, slot: Slot, values: Vec<String>) {
+        self.owners
+            .entry(owner.to_owned())
+            .or_default()
+            .insert(slot, values);
     }
 
     /// Back to the factory table for `owner`.
@@ -240,6 +264,42 @@ mod tests {
         // A cleared factory button falls back to the tool's own drag.
         assert!(!o.claims(BEVEL, Some(&r), Button::Right));
         assert!(!o.user_claims(BEVEL, Button::Right));
+    }
+
+    #[test]
+    fn reassign_moves_a_value_to_one_slot_and_keeps_the_rest() {
+        let mut o = Overrides::default();
+        let r = row();
+        let right = slot(Button::Right, Axis::Sideways);
+        let middle_up = slot(Button::Middle, Axis::Up);
+        o.assign(BEVEL, Some(&r), right, "bevel_inset", false);
+        o.assign(BEVEL, Some(&r), middle_up, "bevel_shift", false);
+        o.reassign(BEVEL, Some(&r), middle_up, "bevel_segments");
+        assert_eq!(
+            o.slots_of(BEVEL, Some(&r), "bevel_segments"),
+            vec![middle_up]
+        );
+        // The old slot keeps its other value; the new one keeps its own.
+        assert_eq!(o.targets(BEVEL, Some(&r), right), vec!["bevel_inset"]);
+        assert_eq!(
+            o.targets(BEVEL, Some(&r), middle_up),
+            vec!["bevel_shift", "bevel_segments"]
+        );
+        // Picking the slot it already has changes nothing.
+        o.reassign(BEVEL, Some(&r), middle_up, "bevel_segments");
+        assert_eq!(o.targets(BEVEL, Some(&r), middle_up).len(), 2);
+    }
+
+    #[test]
+    fn unassign_takes_one_slot_off_a_value() {
+        let mut o = Overrides::default();
+        let r = row();
+        let right = slot(Button::Right, Axis::Sideways);
+        let left_up = slot(Button::Left, Axis::Up);
+        o.assign(BEVEL, Some(&r), left_up, "bevel_segments", false);
+        o.unassign(BEVEL, Some(&r), right, "bevel_segments");
+        assert_eq!(o.slots_of(BEVEL, Some(&r), "bevel_segments"), vec![left_up]);
+        assert!(!o.claims(BEVEL, Some(&r), Button::Right));
     }
 
     #[test]

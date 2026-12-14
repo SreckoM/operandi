@@ -368,7 +368,14 @@ Version 1, 2026-11-07. Behaviour only. Open questions and exceptions are tracked
   Empty until hovered (a faint mouse); lit mouse plus arrow for each button
   and direction that drives it. Drag on it with a button and direction:
   that button and direction also drive this value; with Ctrl it replaces
-  what that button and direction drove. Click: Clear This / Clear All. The
+  what that button and direction drove. A left or right click opens the
+  haul menu: the six buttons and directions, ticked where they drive the
+  value (an unticked one moves the value to it, a ticked one takes it
+  off, the tool's own drag shows ticked and greyed), a separator, then
+  Clear This / Clear All, a separator, then Save Hauling as Default /
+  Load Default Hauling / Restore Factory Hauling (per tool, kept in the
+  data folder). Pointing at an unhauled value's row shows its faint
+  icon. [OP] (Jason 2026-12-14.) The
   cell's column is always reserved so rows don't shift. Fields with no haul
   owner show no cell. [OP] (Jason 2026-12-12, FreeHaul stage 2.)
   The Properties panel's keyable number rows have the same cell at the

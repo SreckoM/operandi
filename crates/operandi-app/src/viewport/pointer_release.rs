@@ -139,6 +139,16 @@ impl Operandi {
             self.gesture_move(&g, pos, r);
         }
         ui.ctx().request_repaint();
+        // PF-11a: a still left click with Radial Align sets its centre.
+        if let input::GestureKind::Handle(axis, _, Tool::RadialAlign) = g.kind
+            && is_off_handle(axis)
+            && button == PointerButton::Primary
+            && g.modifiers.is_none()
+            && g.start.distance(pos) < click_finish::CLICK_SLOP
+            && g.start.distance(g.last) < click_finish::CLICK_SLOP
+        {
+            self.radial_align_click(g.start, r);
+        }
         // UIC-78: a plain click (no drag) finishes a numeric
         // session that waits for Apply.
         if let input::GestureKind::Numeric(drag) = &g.kind
