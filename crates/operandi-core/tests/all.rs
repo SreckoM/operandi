@@ -1029,6 +1029,8 @@ mod ready_to_edit;
 mod reference_item;
 #[path = "render_item.rs"]
 mod render_item;
+#[path = "render_normal_space.rs"]
+mod render_normal_space;
 #[path = "render_outputs.rs"]
 mod render_outputs;
 #[path = "render_outputs_d.rs"]

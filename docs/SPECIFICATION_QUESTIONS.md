@@ -11969,3 +11969,7 @@ The original Base property detects the `rootMotion` piece. Import currently dete
 - **WMF-Q6 (answered, Jason 2026-12-14).** Not offered on primitives, curve primitives or type ops, which weigh positions; adding one there by script is refused.
 - **WMF-Q7 (answered, Jason 2026-12-14).** A falloff list that holds a Weight Map row isn't clamped to 0..1 as it blends; lists without one clamp as before (F-3).
 - **Not built yet:** the Gradient curve (WMF-11), Polygon Bevel's Falloff Weight modes and zero-corner skip (WMF-20/21), Polygon Extrude (WMF-24) and Set Weight (WMF-25).
+
+### Depth and normals for image generation (IG-Q01, 2026-12-14, provisional)
+
+- **IG-Q01.** Normal Space (World, Camera, Image Generation) on the normal outputs and Normalize on Depth are Operandi's own, asked for by Leo to feed image generators; no spec covers them. Starting state: a scene with a Depth output (Remap and Normalize on) and a Shading Normal output in Image Generation space. Action: F9. Unclear: are red left, green up, blue toward the camera the right Image Generation colours, and should Normalize's background be black?

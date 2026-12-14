@@ -228,7 +228,7 @@ Outputs:
 | Render Output | From Storm |
 |---|---|
 | **Depth** | Distance from the camera along its view axis; the background is far away. |
-| **Shading Normal**, **Geometric Normal** | The world-space normal of the surface Storm drew. |
+| **Shading Normal**, **Geometric Normal** | The normal of the surface Storm drew, in the output's **Normal Space** (World, Camera or Image Generation). |
 | **Segment ID** | Each item's segment colour. |
 | **Diffuse Color** | The surfaces' base colour, unlit (metals included): the scene drawn a second time with no lights. Cycles writes metals dark here, as they have no diffuse colour. |
 
