@@ -65,25 +65,20 @@ The handle always shows the center and axes your values are measured in. Under *
 
 **Local** gives every cluster of your selection its own center and its own axes, so one drag or one typed value works on each of them in place.
 
-When your whole selection is one patch of polygons or edges, it gets the same axes **Selection** would give it (see **Selection and Selection Border** below): red along its longest direction, blue through its thinnest, each pointing so that its biggest part is positive. So a floor gets blue pointing up and red along its longer side, and a floor seen from below (the bottom of a box) gets the same axes: blue still points up.
+A cluster on its own gets axes from its shape:
 
-With several clusters, each cluster's axes follow its surface:
+- **Flat** (a floor, a wall, a single polygon, a whole plane with nothing selected): the same axes **Selection** would give it (see **Selection and Selection Border** below). Blue goes straight across it, red along its longest direction, each pointing so that its biggest part is positive. A floor gets blue pointing up and red along its longer side, and the bottom of a box gets the same axes: blue still points up.
+- **Not flat, and lined up with the item's axes** (a whole box of any proportions, a cylinder or a tube along X, Y or Z, a sphere, an open box, a cube turned about one axis, or a mesh with nothing selected): a fixed set of axes, red along the item's Z, green along the item's X and blue along the item's Y. Typing **Move** X 0.1, Y 0.2, Z 0.4 then moves it 0.2 along X, 0.4 along Y and 0.1 along Z.
+- **Not flat, and turned inside the item** (a box rotated within its mesh, an L-shaped patch around a corner): red along its longest direction and blue through its thinnest, as **Selection** does.
+- **A single point**: blue along its normal (the average of the polygons around it), green the item's Y laid square to blue (the item's Z when the normal points straight up or down), red square to both. On the corner of a box, **Move** X 0.1, Y 0.2, Z 0.4 moves the corner mostly outward along its normal.
+- **Edges in a straight line**: the handle's nearest axis is turned onto the line.
 
-- **Z** (blue) points straight out of the cluster, along its polygons' normal. On a cluster that curves, it is the direction the cluster is thinnest in.
-- **X** (red) lies along the surface, in the direction the cluster is longer or shorter in, whichever is nearer the item's X axis. It always points toward +X.
-- **Y** (green) lies along the surface too, square to the other two.
+With several clusters, the first one (the one holding the lowest-numbered polygon) is the reference, and every other cluster's axes are carried over from it by the turn that takes the first cluster's shape onto its own. In practice:
 
-Two cases have no direction nearer X, and get a fixed choice so the handle never turns to a random angle. A square cluster, which is as long one way as the other, takes the item's X laid flat on its surface. A wall that faces straight along X takes its level direction, along the item's Z. Points use these rules too.
+- **Move** and **Scale** go along each cluster's own axes when the first cluster is flat or turned. When the first cluster has the fixed axes, a turned cluster's red follows the item's Z and its green and blue turn with the cluster.
+- **Rotate** turns the first cluster about the World axes, and every other cluster about the World axes carried into it by that same turn. Two walls of a box facing each other have the same shape, so both turn about the World axes the same way and the box shears instead of folding into a wedge.
 
-A whole closed piece, such as a whole box selected, or a mesh with nothing selected, gets a fixed set of axes: red along the item's Z, green along the item's X and blue along the item's Y. Typing **Move** X 0.1, Y 0.2, Z 0.4 then moves it 0.2 along X, 0.4 along Y and 0.1 along Z.
-
-Because red points the same way on every cluster, it is the ring to reach for when you want separate clusters to turn the same way. Select two opposite walls of a box, choose **Local**, and drag the red ring of **Rotate**: both walls lean the same way and the box shears.
-
-Moving along blue pushes each cluster in or out through its own surface. Scaling along blue flattens or thickens it.
-
-Edges in a straight line and lone points are special: a line turns the handle's nearest axis onto itself, and a single point with no polygons keeps the handle's axes as they were.
-
-A single selected point on its own takes its normal (the average of the polygons around it) as blue, with red level (square to the item's Y) and green square to both. On the corner of a box, **Move** X 0.1, Y 0.2, Z 0.4 then moves the corner mostly outward along its normal.
+Moving along blue pushes a flat cluster in or out through its own surface. Scaling along blue flattens or thickens it.
 
 ## Selection and Selection Border
 
@@ -108,9 +103,9 @@ The two differ only in where the handle sits:
 
 ### Rotating under Selection, Selection Border and Local
 
-**Rotate** under **Selection** or **Selection Border**, and under **Local** when your selection is one connected cluster, turns about the World axes through the handle's center, not about the selection's own axes. **Rotate** Y 30 always turns about the world's up direction, however the selection is shaped or the item is turned, and the **Rotate** handle shows the World axes to match. **Move** and **Scale** still go along the selection's axes. **Transform** turns about the World axes too while it moves and scales along the selection's.
+**Rotate** under **Selection**, **Selection Border** and **Local** turns about the World axes through the handle's center, not about the selection's own axes. **Rotate** Y 30 always turns about the world's up direction, however the selection is shaped or the item is turned, and the **Rotate** handle shows the World axes to match. **Move** and **Scale** still go along the selection's axes. **Transform** turns the same way while it moves and scales along the selection's axes.
 
-Under **Local** with several clusters, each cluster still turns about its own axes.
+Under **Selection** and **Selection Border** several separate pieces share one center and one set of axes. Under **Local** with several clusters, each turns about its own center, about the World axes carried into it from the first cluster (see **Local** above).
 
 Both work on any selection, whatever its shape.
 
@@ -126,7 +121,7 @@ If nothing on the **+** side is selected, the handle goes to the other side and 
 
 A selected polygon that lies across the mirror plane counts whole for the **Selection** and **Selection Border** axes: all its corners are measured, the ones on the other side too. The same goes for a selected edge that crosses the plane. The center still comes from the points on the **+** side.
 
-With the **Automatic** (or no) Action Center and a selection that lies on the **+** side only, the center also counts the selected points that lie on the mirror plane itself, so a patch that touches the plane scales and turns about the middle of its whole box. A selection with points on both sides centers on its **+** half alone.
+With the **Automatic** (or no) Action Center, the center also counts the selected points that lie on the mirror plane itself, so a patch that touches the plane scales and turns about the middle of its whole **+** side box. That holds when the selection reaches across the plane too: select a row of polygons from x = -0.5 to x = 1 and the center sits at x = 0.5, the selected points on the other side use its mirror image at x = -0.5, the points on the plane stay on it, and unselected points stay where they are even when their mirror twin moves.
 
 **Origin**, **Parent** and **Pivot** keep their fixed centers when Symmetry is on.
 

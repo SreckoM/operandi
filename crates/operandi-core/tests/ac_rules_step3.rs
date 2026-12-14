@@ -54,12 +54,15 @@ fn a_frame() -> ActionFrame {
         basis: DMat3::from_cols(DVec3::X, -DVec3::Z, DVec3::Y),
     }
 }
-/// Local's own frame for cluster B: Z on its normal, X the in-plane
-/// direction nearest item X (its width), Y = Z × X (down its slope).
+/// Local's own frame for cluster B (AFS-15, flat): X its largest spread
+/// (up its slope), Z across it with its largest part positive, Y = Z × X
+/// (the item's X). AFS-12 keeps it for Move and Scale (cluster A, the first
+/// piece, has a Selection-style frame); Rotate turns B about
+/// Q = R_B · R_Aᵀ (`afs12_turns`).
 fn b_frame() -> ActionFrame {
     ActionFrame {
         center: B_CENTRE,
-        basis: DMat3::from_cols(DVec3::X, -SLOPE, B_NORMAL),
+        basis: DMat3::from_cols(SLOPE, DVec3::X, B_NORMAL),
     }
 }
 
@@ -165,9 +168,10 @@ impl Use {
     }
     /// The rule sheet's transform of world point `v` about `frame`: scale
     /// along the frame's axes, turn about them (X, then Y, then Z), move
-    /// along them. With `world_turn` (AFS-01) the turn is about the world
-    /// axes through the frame's centre instead.
-    fn apply(&self, frame: ActionFrame, v: DVec3, world_turn: bool) -> DVec3 {
+    /// along them. With a `world_turn` (AFS-01) the turn is about those
+    /// axes through the frame's centre instead: the world axes, or a Local
+    /// piece's turn relative to the first piece (AFS-12).
+    fn apply(&self, frame: ActionFrame, v: DVec3, world_turn: Option<DMat3>) -> DVec3 {
         let turn = DQuat::from_euler(
             EulerRot::XYZ,
             self.turned.x.to_radians(),
@@ -175,9 +179,9 @@ impl Use {
             self.turned.z.to_radians(),
         );
         let local = frame.basis.transpose() * (v - frame.center);
-        if world_turn {
+        if let Some(axes) = world_turn {
             return frame.center
-                + turn * (frame.basis * (local * self.scaled))
+                + axes * (turn * (axes.transpose() * (frame.basis * (local * self.scaled))))
                 + frame.basis * self.moved;
         }
         frame.center + frame.basis * (turn * (local * self.scaled) + self.moved)
@@ -212,6 +216,33 @@ fn mirror(p: DVec3) -> DVec3 {
     dvec3(-p.x, p.y, p.z)
 }
 
+/// AFS-12 rule 1: a piece's turn frame R = [X, Z, X × Z] of its own frame.
+fn turn_frame(f: DMat3) -> DMat3 {
+    DMat3::from_cols(f.x_axis, f.z_axis, f.x_axis.cross(f.z_axis))
+}
+
+/// AFS-12: the axes each wanted group turns about when rotations turn
+/// about world axes: with several Local clusters, Q_i = R_i · R_0ᵀ (cluster
+/// 0 holds the lowest polygon in these fixtures); otherwise the world axes.
+fn afs12_turns(want: &Want) -> Vec<DMat3> {
+    let several = want.groups.len() > 1
+        && want
+            .groups
+            .iter()
+            .all(|g| matches!(g.0, GroupId::Cluster(_)));
+    let first = turn_frame(want.groups[0].1.basis);
+    want.groups
+        .iter()
+        .map(|g| {
+            if several {
+                turn_frame(g.1.basis) * first.transpose()
+            } else {
+                DMat3::IDENTITY
+            }
+        })
+        .collect()
+}
+
 /// The whole comparison for one fixture: for each of the five uses, the
 /// service's answer, the editor's kept copy of it, the handle frame, the
 /// previewed positions, the dropped result, and undo / redo.
@@ -228,24 +259,31 @@ fn check(make: impl Fn() -> Editor, want: &Want) {
         // AFS-01: under Selection axes (and one Local cluster) Rotate's
         // frames are the world axes, and every rotation turns about them.
         let world_turn = resolved.world_turn;
-        let as_shown = |f: ActionFrame| match u.tool {
-            Tool::Rotate if world_turn => ActionFrame {
-                basis: DMat3::IDENTITY,
-                ..f
-            },
+        let turns = afs12_turns(want);
+        let as_shown = |f: ActionFrame, turn: DMat3| match u.tool {
+            Tool::Rotate if world_turn => ActionFrame { basis: turn, ..f },
             _ => f,
         };
-        same_frame(
-            resolved.handle,
-            as_shown(want.handle),
-            &format!("{what}: handle"),
-        );
+        let handle_turn = want
+            .groups
+            .iter()
+            .zip(&turns)
+            .find(|(g, _)| g.1.center == want.handle.center)
+            .map_or(DMat3::IDENTITY, |(_, &t)| t);
+        let handle = as_shown(want.handle, handle_turn);
+        same_frame(resolved.handle, handle, &format!("{what}: handle"));
         assert_eq!(resolved.items.len(), 1, "{what}");
         let groups = &resolved.items[0].groups;
         assert_eq!(groups.len(), want.groups.len(), "{what}: groups");
-        for (group, (id, frame, entered, other)) in groups.iter().zip(&want.groups) {
+        for ((group, (id, frame, entered, other)), &turn) in
+            groups.iter().zip(&want.groups).zip(&turns)
+        {
             assert_eq!(group.id, *id, "{what}");
-            same_frame(group.frame, as_shown(*frame), &format!("{what}: {id:?}"));
+            same_frame(
+                group.frame,
+                as_shown(*frame, turn),
+                &format!("{what}: {id:?}"),
+            );
             let with = |role: Role| -> Vec<u32> {
                 group
                     .targets
@@ -262,7 +300,7 @@ fn check(make: impl Fn() -> Editor, want: &Want) {
         // reads it, and so does every preview.
         let held = e.live_pivots().unwrap().unwrap();
         assert_eq!(*held, resolved, "{what}: the live tool's pivots");
-        same_frame(e.handle_frame().unwrap(), as_shown(want.handle), what);
+        same_frame(e.handle_frame().unwrap(), handle, what);
         e.dispatch(Command::Preview(u.params(&e))).unwrap();
         e.dispatch(Command::Preview(u.params(&e))).unwrap();
         let again = e.live_pivots().unwrap().unwrap();
@@ -271,13 +309,13 @@ fn check(make: impl Fn() -> Editor, want: &Want) {
         // Final positions, group by group.
         let after = points(&e);
         let mut expected = before.clone();
-        for (_, frame, entered, other) in &want.groups {
+        for ((_, frame, entered, other), &turn) in want.groups.iter().zip(&turns) {
+            let turn = world_turn.then_some(turn);
             for &v in entered {
-                expected[v as usize] = u.apply(*frame, before[v as usize], world_turn);
+                expected[v as usize] = u.apply(*frame, before[v as usize], turn);
             }
             for &v in other {
-                expected[v as usize] =
-                    mirror(u.apply(*frame, mirror(before[v as usize]), world_turn));
+                expected[v as usize] = mirror(u.apply(*frame, mirror(before[v as usize]), turn));
             }
         }
         for (v, (got, want)) in after.iter().zip(&expected).enumerate() {
@@ -397,7 +435,8 @@ fn origin_centre_with_local_axes() {
 /// order (Select All, or a list a script set in one go) still has a last
 /// entry, so the choice is fixed and repeatable: the cluster of the last
 /// polygon in the list, here the highest-numbered one, whichever cluster
-/// was clicked before.
+/// was clicked before. (Checked with Move: Rotate's rings show the world
+/// axes under Local's axes, AFS-01.)
 #[test]
 fn local_axes_without_a_pick_order_are_repeatable() {
     let origin_local = ActionContext {
@@ -419,7 +458,7 @@ fn local_axes_without_a_pick_order_are_repeatable() {
             e.dispatch(Command::Selection(SelectionOperation::All))
                 .unwrap();
             assert_eq!(e.scene.selection.faces, [0, 1]);
-            e.dispatch(Command::Activate(Tool::Rotate)).unwrap();
+            e.dispatch(Command::Activate(Tool::Move)).unwrap();
             let pivots = e.live_pivots().unwrap().unwrap();
             same_frame(
                 pivots.handle,
@@ -431,7 +470,7 @@ fn local_axes_without_a_pick_order_are_repeatable() {
     }
     // A script's list counts in the order it gave.
     let mut e = editor(two_clusters(), vec![1, 0], Symmetry::OFF, origin_local);
-    e.dispatch(Command::Activate(Tool::Rotate)).unwrap();
+    e.dispatch(Command::Activate(Tool::Move)).unwrap();
     let pivots = e.live_pivots().unwrap().unwrap();
     close(
         pivots.handle.basis.z_axis,

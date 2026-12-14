@@ -5,8 +5,8 @@
 //!
 //! The cause was Local's axes rule (AC-Q5): a wall's X went on its outward
 //! normal with Y kept up, so the wall facing −X got the opposite Z of the
-//! one facing +X. A-LOCAL (AC-RULES v6) puts Z on the normal and X along
-//! the surface, pointed the same way on both walls.
+//! one facing +X. Since AFS-12 / AFS-15 (2026-12-14) both walls take the
+//! same Selection-style frame and Rotate turns both about the world axes.
 use glam::{DMat3, DQuat, DVec3, dvec3};
 use operandi_core::pivot_service::Role;
 use operandi_core::*;
@@ -39,49 +39,57 @@ fn points(e: &Editor) -> Vec<DVec3> {
     e.scene.active().unwrap().mesh.vertices.to_vec()
 }
 
-/// The three pairs of opposite walls: the outward normal of the first, and
-/// the direction the pair shares that Local's X (the red ring) lies along.
-const PAIRS: [(DVec3, DVec3); 3] = [
-    (DVec3::X, DVec3::Z),
-    (DVec3::Z, DVec3::X),
-    (DVec3::Y, DVec3::X),
-];
+/// The three pairs of opposite walls: the outward normal of the first.
+/// Since AFS-12 / AFS-15 (2026-12-14) both walls of a pair take the same
+/// frame (a square wall's Selection-style frame: Z across it with its
+/// largest part positive), so their turn relative to the first wall is
+/// the identity and Rotate turns both about the world axes.
+const PAIRS: [DVec3; 3] = [DVec3::X, DVec3::Z, DVec3::Y];
 
-/// Each wall's frame: Z out of the wall, X the shared direction, pointed
-/// the same way on both walls, Y = Z × X. The handle is the last-selected
-/// wall's.
+/// Each wall's frame: Z across the wall along +normal (both walls the
+/// same), X along the wall, Y = Z × X; under Rotate both turn about the
+/// world axes (AFS-12: Q = R_wall · R_firstᵀ = identity). The handle sits on
+/// the last-selected wall.
 #[test]
-fn opposite_walls_share_their_x_and_have_z_outward() {
-    for (normal, shared) in PAIRS {
+fn opposite_walls_share_their_frame() {
+    for normal in PAIRS {
         for last in [normal, -normal] {
             let mut e = editor(DVec3::ONE);
             e.scene.selection.faces = vec![facing(&e, -last), facing(&e, last)].into();
-            e.dispatch(Command::Activate(Tool::Rotate)).unwrap();
+            e.dispatch(Command::Activate(Tool::Move)).unwrap();
             let pivots = e.live_pivots().unwrap().unwrap();
             assert_eq!(pivots.primary, None, "Symmetry is off");
             let groups = &pivots.items[0].groups;
             assert_eq!(groups.len(), 2, "two walls, two clusters");
             for group in groups {
-                let out = (group.frame.center * 2.).normalize();
-                close(group.frame.basis.z_axis, out, "Z out of the wall");
-                close(group.frame.basis.x_axis, shared, "X the shared direction");
-                close(group.frame.basis.y_axis, out.cross(shared), "Y = Z × X");
+                close(group.frame.basis.z_axis, normal, "Z along +normal");
+                assert!(group.frame.basis.x_axis.dot(normal).abs() < 1e-9);
+                close(
+                    group.frame.basis.x_axis,
+                    groups[0].frame.basis.x_axis,
+                    "same X",
+                );
                 assert!(group.targets.iter().all(|t| t.role == Role::Primary));
             }
             let handle = e.handle_frame().unwrap();
             close(handle.center, last * 0.5, "on the last-selected wall");
-            close(handle.basis.z_axis, last, "with its frame");
+            e.dispatch(Command::Drop).unwrap();
+            e.dispatch(Command::Activate(Tool::Rotate)).unwrap();
+            let pivots = e.live_pivots().unwrap().unwrap();
+            for group in &pivots.items[0].groups {
+                assert_eq!(group.frame.basis, DMat3::IDENTITY, "world axes");
+            }
         }
     }
 }
 
-/// The acceptance case, typed: Rotate X (the red ring) turns both walls
-/// the same way about the direction they share, each about its own
-/// middle. The cube becomes a sheared box: the two walls stay parallel.
+/// The acceptance case, typed: Rotate X turns both walls the same way
+/// about world X (AFS-12, both walls' turn is the identity), each about its
+/// own middle. The two walls stay parallel (a sheared box, not a wedge).
 /// Whichever wall was picked last.
 #[test]
-fn rotate_about_the_shared_direction_turns_both_walls_the_same_way() {
-    for (normal, shared) in PAIRS {
+fn rotate_turns_both_walls_the_same_way() {
+    for normal in PAIRS {
         for last in [normal, -normal] {
             let mut e = editor(DVec3::ONE);
             let walls = [facing(&e, -last), facing(&e, last)];
@@ -95,7 +103,7 @@ fn rotate_about_the_shared_direction_turns_both_walls_the_same_way() {
             e.dispatch(Command::Drop).unwrap();
             let after = points(&e);
             assert_eq!(during, after, "the preview is the dropped result");
-            let turn = DQuat::from_axis_angle(shared, 25f64.to_radians());
+            let turn = DQuat::from_axis_angle(DVec3::X, 25f64.to_radians());
             let mesh = e.scene.active().unwrap().mesh.clone();
             for (wall, out) in walls.into_iter().zip([-last, last]) {
                 for &v in &mesh.faces[wall as usize].vertices {
@@ -164,11 +172,18 @@ fn everyday_local_frames() {
     assert_eq!(back, DMat3::IDENTITY);
 }
 
-/// Two mirror-image roof slopes that only meet at the ridge (two
-/// clusters): their Y runs along the ridge the same way on both, so
-/// Rotate Y turns both the same way; Z is each slope's own normal.
+/// AFS-12 rule 1: a piece's turn frame R = [X, Z, X × Z] of its own frame.
+fn turn_frame(f: DMat3) -> DMat3 {
+    DMat3::from_cols(f.x_axis, f.z_axis, f.x_axis.cross(f.z_axis))
+}
+
+/// Two mirror-image roof slopes that only meet at the ridge (two pieces).
+/// Each has its own frame (AFS-15, flat: X along the ridge, Z across it
+/// with its largest part positive). AFS-12: Move goes along Q · the first
+/// slope's frame, which is each slope's own; Rotate turns the first slope
+/// about the world axes and the second about Q = R_2 · R_1ᵀ.
 #[test]
-fn mirror_image_slopes_turn_the_same_way_about_the_ridge() {
+fn roof_slopes_turn_relative_to_the_first() {
     let quad = |v: [u32; 4]| Face {
         vertices: v.to_vec(),
         uv: None,
@@ -196,25 +211,38 @@ fn mirror_image_slopes_turn_the_same_way_about_the_ridge() {
     e.synchronize_identities().unwrap();
     e.scene.selection.faces = vec![0, 1].into();
     let before = points(&e);
-    e.dispatch(Command::Activate(Tool::Rotate)).unwrap();
+    // Each slope's own frame: X along the ridge (+Z), Z across it.
+    let own = |n: DVec3| {
+        let z = n.normalize();
+        DMat3::from_cols(DVec3::Z, z.cross(DVec3::Z), z)
+    };
+    let (first, second) = (own(dvec3(2., -1., 0.)), own(dvec3(2., 1., 0.)));
+    e.dispatch(Command::Activate(Tool::Move)).unwrap();
     let pivots = e.live_pivots().unwrap().unwrap();
-    let mesh = e.scene.active().unwrap().mesh.clone();
-    for (group, face) in pivots.items[0].groups.iter().zip([0, 1]) {
-        close(
-            group.frame.basis.z_axis,
-            mesh.normal(face).normalize(),
-            "Z is the slope's normal",
-        );
-        close(group.frame.basis.y_axis, -DVec3::Z, "Y along the ridge");
+    for (group, f) in pivots.items[0].groups.iter().zip([first, second]) {
+        for (a, b) in [
+            (group.frame.basis.x_axis, f.x_axis),
+            (group.frame.basis.y_axis, f.y_axis),
+            (group.frame.basis.z_axis, f.z_axis),
+        ] {
+            close(a, b, "Move frame");
+        }
     }
+    e.dispatch(Command::Drop).unwrap();
+    e.dispatch(Command::Activate(Tool::Rotate)).unwrap();
     let mut p = e.session.live.as_ref().unwrap().params.clone();
     p.delta = dvec3(0., 20., 0.);
     e.dispatch(Command::Preview(p)).unwrap();
     let after = points(&e);
-    let turn = DQuat::from_axis_angle(-DVec3::Z, 20f64.to_radians());
-    for (centre, slope) in [(dvec3(-0.5, 1., 1.5), 0..4), (dvec3(0.5, 1., 1.5), 4..8)] {
+    let q = turn_frame(second) * turn_frame(first).transpose();
+    let turn_y = DQuat::from_axis_angle(DVec3::Y, 20f64.to_radians());
+    for (centre, slope, axes) in [
+        (dvec3(-0.5, 1., 1.5), 0..4, DMat3::IDENTITY),
+        (dvec3(0.5, 1., 1.5), 4..8, q),
+    ] {
         for v in slope {
-            close(after[v], centre + turn * (before[v] - centre), "one turn");
+            let want = centre + axes * (turn_y * (axes.transpose() * (before[v] - centre)));
+            close(after[v], want, "turn");
         }
     }
 }

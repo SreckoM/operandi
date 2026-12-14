@@ -127,7 +127,9 @@ const POINTS: [[f64; 3]; 37] = [
 
 /// ACL-01..04, AC-move-Local-islands: eight islands, every polygon
 /// selected, Move 2.55 along the handle's X. Each island moves 2.55 along
-/// its own X.
+/// its own X: under AFS-12 that is Q_i · the first island's X, which is
+/// each island's own X here, since the first one (the turned square) has
+/// a Selection-style frame.
 #[test]
 fn ac_move_local_islands() {
     let polygons: [&[u32]; 11] = [
@@ -157,12 +159,15 @@ fn ac_move_local_islands() {
         ("L of three quads", 14..=21, top_view(-45.)),
         // Scalene triangle: its major axis.
         ("scalene triangle", 22..=24, major_axis(&pts(22..=24))),
-        // 1×2, long side along Z: its short side, world X.
+        // 1×2, long side along Z: world X. Its own frame (X along Z, Z up)
+        // is the default frame, whose turn is the identity (AFS-12 rule
+        // 1), so it moves along the first island's X.
         ("1x2 along Z", 25..=28, DVec3::X),
         // 2×1 tilted 30° about X: world X, its major axis.
         ("2x1 tilted about X", 29..=32, DVec3::X),
-        // 2×1 turned -60°: its short side, -30°, nearer world X.
-        ("2x1 turned -60", 33..=36, top_view(-30.)),
+        // 2×1 turned -60°: its long side, 60° in the top view, its
+        // largest part positive (was its short side, -30°, AFS-Q13).
+        ("2x1 turned -60", 33..=36, top_view(60.)),
     ];
     let mut e = scene(&POINTS, &polygons, DVec3::ZERO, 0.);
     let (before, after) = moved(&mut e, DVec3::new(2.55, 0., 0.));

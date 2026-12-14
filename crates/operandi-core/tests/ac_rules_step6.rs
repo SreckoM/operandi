@@ -362,15 +362,15 @@ fn polygons(mesh: Mesh, faces: Vec<u32>, symmetry: Symmetry, context: ActionCont
     e
 }
 
-/// S-09 on walls that face each other. P's A-LOCAL frame: Z its normal
-/// (−1, 0, 0); X the level direction along the wall, (0, 0, 1); Y = Z × X
-/// = (0, 1, 0). Move 0.3, 0.2, 0.1 moves P by 0.3·X + 0.2·Y + 0.1·Z =
-/// (−0.1, 0.2, 0.3), and C by the mirror image, (0.1, 0.2, 0.3).
+/// S-09 on walls that face each other. P's Local frame (AFS-15, flat): X
+/// its largest spread, (0, 0, 1); Z across it with its largest part
+/// positive, (1, 0, 0); Y = Z × X = (0, −1, 0). Move 0.3, 0.2, 0.1 moves P
+/// by 0.3·X + 0.2·Y + 0.1·Z = (0.1, −0.2, 0.3), and C by the mirror image,
+/// (−0.1, −0.2, 0.3).
 ///
 /// With C selected last the handle sits on C and shows the mirror image
-/// of P's frame: X (0, 0, 1), Y (0, 1, 0), Z (1, 0, 0), each arrow
-/// pointing the way its value moves C. (C's own right-handed frame has Y
-/// pointing down, against the way a Y value moves it.)
+/// of P's frame: X (0, 0, 1), Y (0, −1, 0), Z (−1, 0, 0), each arrow
+/// pointing the way its value moves C.
 #[test]
 fn local_mirrored_clusters_move_as_mirror_images() {
     let mut e = polygons(
@@ -383,8 +383,8 @@ fn local_mirrored_clusters_move_as_mirror_images() {
     let handle = e.handle_frame().unwrap();
     close(handle.center, dvec3(-1., 0.5, 1.));
     close(handle.basis.x_axis, DVec3::Z);
-    close(handle.basis.y_axis, DVec3::Y);
-    close(handle.basis.z_axis, DVec3::X);
+    close(handle.basis.y_axis, -DVec3::Y);
+    close(handle.basis.z_axis, -DVec3::X);
     assert!(handle.basis.determinant() < 0., "a mirror image");
     // Each cluster keeps its own centre.
     let pivots = e.live_pivots().unwrap().unwrap();
@@ -403,14 +403,14 @@ fn local_mirrored_clusters_move_as_mirror_images() {
     let before = facing_walls().vertices;
     let after = points(&e);
     for v in 0..4 {
-        close(after[v] - before[v], dvec3(-0.1, 0.2, 0.3));
+        close(after[v] - before[v], dvec3(0.1, -0.2, 0.3));
     }
     for v in 4..8 {
-        close(after[v] - before[v], dvec3(0.1, 0.2, 0.3));
+        close(after[v] - before[v], dvec3(-0.1, -0.2, 0.3));
     }
     // The handle rides along with the cluster it sits on.
     let p = e.session.live.as_ref().unwrap().params.clone();
-    close(handle.basis * p.delta, dvec3(0.1, 0.2, 0.3));
+    close(handle.basis * p.delta, dvec3(-0.1, -0.2, 0.3));
 }
 
 /// With P selected last the handle is P's own frame, right-handed.
@@ -427,13 +427,13 @@ fn local_handle_on_the_primary_side_is_that_clusters_own_frame() {
     close(handle.center, dvec3(1., 0.5, 1.));
     same_axes(
         handle.basis,
-        DMat3::from_cols(DVec3::Z, DVec3::Y, -DVec3::X),
+        DMat3::from_cols(DVec3::Z, -DVec3::Y, DVec3::X),
     );
 }
 
 /// A square tube round the X axis, open at both ends: x from `near` to
-/// `far`, 2 up by 3 along Z. Its four polygons' normals cancel, so Local's
-/// Z is its thin direction, along X.
+/// `far`, 2 up by 3 along Z. Not flat, its spread lined up with the item's
+/// axes: Local's default frame (AFS-15), Z along the item's Y.
 fn tube(near: f64, far: f64, first: u32) -> (Vec<DVec3>, Vec<Face>) {
     let ring = [(0., 0.), (2., 0.), (2., 3.), (0., 3.)];
     let points = [near, far]
@@ -449,13 +449,12 @@ fn tube(near: f64, far: f64, first: u32) -> (Vec<DVec3>, Vec<Face>) {
     (points, faces)
 }
 
-/// S-09 where no normal vote points Z: two tubes round the X axis, mirror
-/// images of each other (a band round each arm). Z runs along X for both.
-/// Move Z 0.5 slides the + side's tube out along +X, and the other one
-/// out along −X: mirror images. (The twin frame used to be worked out by
-/// mirroring the cluster's own Z, which sent both tubes the same way.)
+/// S-09 on two tubes round the X axis, mirror images of each other (a
+/// band round each arm). Each takes Local's default frame (AFS-15): Move
+/// X 0.5 (along the item's Z) and Z 0.5 (the item's Y) move both alike,
+/// and Move Y 0.5 (the item's X) slides them apart, mirror images.
 #[test]
-fn local_mirrored_tubes_slide_apart() {
+fn local_mirrored_tubes_move_as_mirror_images() {
     let (mut vertices, mut faces) = tube(1., 2., 0);
     let (more, other) = tube(-1., -2., 8);
     vertices.extend(more);
@@ -471,15 +470,15 @@ fn local_mirrored_tubes_slide_apart() {
     let pivots = e.live_pivots().unwrap().unwrap();
     let groups = &pivots.items[0].groups;
     assert_eq!(groups.len(), 2);
-    close(groups[0].frame.basis.z_axis, DVec3::X);
+    close(groups[0].frame.basis.z_axis, DVec3::Y);
     same_axes(groups[1].twin.basis, groups[0].frame.basis);
-    preview(&mut e, dvec3(0., 0., 0.5));
+    preview(&mut e, dvec3(0.5, 0.5, 0.5));
     let after = points(&e);
     for v in 0..8 {
-        close(after[v] - before[v], dvec3(0.5, 0., 0.));
+        close(after[v] - before[v], dvec3(0.5, 0.5, 0.5));
     }
     for v in 8..16 {
-        close(after[v] - before[v], dvec3(-0.5, 0., 0.));
+        close(after[v] - before[v], dvec3(-0.5, 0.5, 0.5));
     }
 }
 

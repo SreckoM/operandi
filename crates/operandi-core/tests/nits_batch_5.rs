@@ -187,7 +187,9 @@ fn n30_a_piece_across_the_plane_takes_its_plus_half() {
     // selected points strictly on the + side (the plane's points don't
     // count, ACS-Q5 provisional), so a piece across the plane no longer
     // keeps its centre on the plane (N30 superseded, SPECIFICATION_QUESTIONS
-    // ACS-B2).
+    // ACS-B2). AFS-14 (answering AFS-Q11) puts the plane's own selected
+    // points back in: the centre is the mean of the + side points and the
+    // points on the plane, here x = 0 and x = 1.
     let centre = |e: &Editor| {
         e.pivot_request(&e.scene, Tool::Move)
             .frame()
@@ -196,7 +198,7 @@ fn n30_a_piece_across_the_plane_takes_its_plus_half() {
     };
     e.scene.selection.faces = vec![2, 1].into();
     let c = centre(&e);
-    assert!((c.x - 1.).abs() < 1e-9, "{c}");
+    assert!((c.x - 0.5).abs() < 1e-9, "{c}");
     // The two end polygons: the + half whatever the pick order (ACS-01).
     e.scene.selection.faces = vec![0, 3].into();
     let c = centre(&e);

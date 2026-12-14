@@ -40,6 +40,7 @@ fn cases() -> Vec<Value> {
 const Q4: &str = "ACS-Q4: moved item, the reference picked the primary side from the centre's world X; Operandi tests it against the item's plane (ACS-08)";
 const Q5: &str = "ACR-Q09: AC-RULES v6 has every tool's typed values in the one A-SEL frame (the + side's, S-02), which the nine Selection / Selection Border Scale cases now match; this Rotate case was recorded turning about world Y instead";
 const Q7: &str = "ACR-Q29: AC-RULES v6 A-LOCAL puts Z on the cluster's normal for every tool (the Local Scale case ACS-H-local-x-pair-scale was recorded that way); this typed Rotate Y 30 was recorded turning each island about its normal, which is Rotate Z under the sheet";
+const Q13: &str = "AFS-Q13: AFS-12 (typed values, 2026-12-14) gives Local pieces after the first their axes relative to the first piece; this hand drag on the islands (2026-11-19) turned or scaled each island in its own frame";
 /// Cases that depend on an open question (case id, question). A listed
 /// case that passes still counts as a pass.
 ///
@@ -57,7 +58,9 @@ const Q7: &str = "ACR-Q29: AC-RULES v6 A-LOCAL puts Z on the cluster's normal fo
 /// such a polygon counts whole for A-SEL, which is the frame they were
 /// recorded with (ACR-Q10).
 const KNOWN_GAPS: &[(&str, &str)] = &[
+    ("ACS-HL-rotate-local-dragRing", Q13),
     ("ACS-HL-rotate-local-typedRY30", Q7),
+    ("ACS-HL-scale-local-dragX", Q13),
     ("ACS-H-select-x-pair-rotate", Q5),
     ("ACS-P5-move-c0.7_0.25_0.5-x-pair", Q4),
     ("ACS-P5-rotate-c0.7_0.25_0.5-x-pair", Q4),

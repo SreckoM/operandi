@@ -98,6 +98,23 @@ pub fn frame_to_world(axes: DMat3, world: DMat4) -> Option<DMat3> {
     (ok(z) && ok(y)).then(|| DMat3::from_cols(y.cross(z), y, z))
 }
 
+/// The world's axes seen in the item's own space, as an item-space frame
+/// (X by the inverse matrix, Z as a normal by the transpose, squared up),
+/// so `frame_to_world` gives them back. The identity for an unturned item.
+pub fn world_axes_in_item(world: DMat4) -> DMat3 {
+    let linear = DMat3::from_mat4(world);
+    if linear == DMat3::IDENTITY || linear.determinant().abs() <= 1e-300 {
+        return DMat3::IDENTITY;
+    }
+    let x = (linear.inverse() * DVec3::X).normalize_or_zero();
+    let z = (linear.transpose() * DVec3::Z).normalize_or_zero();
+    let y = z.cross(x).normalize_or_zero();
+    if y == DVec3::ZERO || !y.is_finite() {
+        return DMat3::IDENTITY;
+    }
+    DMat3::from_cols(y.cross(z), y, z)
+}
+
 /// World X made square to unit `axis`; world Y, then world Z, when the
 /// one before runs along `axis`.
 fn nearest_world_axis(axis: DVec3) -> DVec3 {

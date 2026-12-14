@@ -96,6 +96,14 @@ pub struct Group {
     /// afterwards, S-04): `frame` itself for one shared centre; a Local
     /// cluster's mirror image, which is its twin's frame (S-09).
     pub twin: ActionFrame,
+    /// AFS-12: the world axes its Rotate values turn about when rotations
+    /// turn about world axes (`Resolved::world_turn`): the identity, or a
+    /// Local piece's turn relative to the first piece
+    /// (`LocalPiece::world_turn`).
+    pub turn: DMat3,
+    /// `turn` for a point brought over from the other side of the
+    /// Symmetry plane: its twin's turn (the mirror image).
+    pub twin_turn: DMat3,
     pub targets: Vec<Target>,
 }
 
@@ -115,6 +123,21 @@ pub struct Target {
     /// then takes the partner's value. `None` otherwise, and when no point
     /// sits at its mirror position (it then reads its own value, ACR-Q42).
     pub partner: Option<u32>,
+}
+
+impl Group {
+    /// The one group of a centre rule with one centre: every point about
+    /// `frame`, turning about the world axes.
+    fn whole(frame: ActionFrame, targets: Vec<Target>) -> Self {
+        Self {
+            id: GroupId::Whole,
+            frame,
+            twin: frame,
+            turn: DMat3::IDENTITY,
+            twin_turn: DMat3::IDENTITY,
+            targets,
+        }
+    }
 }
 
 impl Resolved {
@@ -153,8 +176,9 @@ pub struct PivotRequest<'a> {
 /// typed or dragged on the handle (AFS-Q1), turns about the world axis of
 /// that name through the frame's centre, not about the frame's own turned
 /// axes. Move and Scale keep the frame. Transform's rotation follows the
-/// same rule. Under Local's axes only for a one-cluster selection
-/// (`PivotRequest::turns_about_world`).
+/// same rule. Under Local's axes with several pieces, each piece turns
+/// about the world axes carried into its own frame relative to the first
+/// piece (AFS-12, `LocalPiece::turn`).
 pub fn turns_about_world(context: ActionContext, tool: Tool) -> bool {
     matches!(tool, Tool::Rotate | Tool::Transform)
         && matches!(
@@ -228,32 +252,24 @@ pub fn half_points(mesh: &Mesh, points: &[u32], symmetry: Symmetry) -> Vec<u32> 
     points.to_vec()
 }
 
-/// AFS-05: `half_points` with the points lying on the plane added back
-/// for Automatic's (and None's) centre when the selection is on one side
-/// only: a one-side patch that touches the mirror plane centres on its
-/// whole box. A selection with points on both sides keeps the strict +
-/// half (ACS-01; AFS-Q11 provisional, the spec side measured one-side
-/// patches only). All of `points` when everything is on the plane.
+/// AFS-05 / AFS-14: `half_points` with the selected points lying on the
+/// plane added back, for Automatic's (and None's) centre: a patch from the
+/// plane at x = 0 to x = 1 centres at x = 0.5, whether or not the
+/// selection also reaches across the plane (AFS-14: top-row quads from
+/// x = -0.5 to 1 centre at x = 0.5; the − side's points take the mirrored
+/// centre). All of `points` when everything is on the plane.
 pub fn half_points_with_plane(mesh: &Mesh, points: &[u32], symmetry: Symmetry) -> Vec<u32> {
     let half = half_points(mesh, points, symmetry);
     if symmetry.axis.is_none() || half.len() == points.len() {
         return half;
     }
     let tolerance = match_tolerance(mesh);
-    let side_of = |v: u32| {
+    let on_plane = points.iter().copied().filter(|&v| {
         mesh.vertices
             .get(v as usize)
             .and_then(|&p| symmetry.side(p, tolerance))
-    };
-    let both_sides = points.iter().any(|&v| side_of(v) == Some(Side::Positive))
-        && points.iter().any(|&v| side_of(v) == Some(Side::Negative));
-    if both_sides {
-        return half;
-    }
-    let on_plane = points
-        .iter()
-        .copied()
-        .filter(|&v| side_of(v) == Some(Side::Plane));
+            == Some(Side::Plane)
+    });
     let mut out = half;
     out.extend(on_plane);
     out
@@ -321,66 +337,58 @@ impl PivotRequest<'_> {
     }
 
     /// AFS-01: whether this request's rotations turn about world axes
-    /// ([`turns_about_world`]). Under Local's axes only while the selection
-    /// is one cluster (AFS-Q9, provisional): the recorded Local cases with
-    /// several islands (ACS-HL-rotate-local-dragRing, AC-rotate-Local)
-    /// turn each island in its own frame. `resolved` is this request's
-    /// answer.
-    fn turns_about_world(&self, resolved: &Resolved) -> bool {
-        if self.scene.selection.mode.is_item_selection()
-            || !turns_about_world(self.context, self.tool)
-        {
-            return false;
-        }
-        if self.context.axis != AxisOrientation::Local {
-            return true;
-        }
-        let groups: Vec<&Group> = resolved.groups().map(|(_, g)| g).collect();
-        match groups[..] {
-            [one] if one.id != GroupId::Whole => true,
-            [one] => self.one_local_cluster(one),
-            _ => false,
-        }
-    }
-
-    /// Whether the points of a single-centre group form one Local cluster.
-    fn one_local_cluster(&self, group: &Group) -> bool {
-        let Some(item) = self.scene.active() else {
-            return false;
-        };
-        let points: BTreeSet<u32> = group.targets.iter().map(|t| t.point).collect();
-        crate::local_clusters(&item.mesh, &points, &self.scene.selection)
-            .pieces
-            .len()
-            == 1
+    /// ([`turns_about_world`]). Under Local's axes with several pieces each
+    /// piece turns about its turn relative to the first (AFS-12, carried by
+    /// `Group::turn`).
+    fn turns_about_world(&self) -> bool {
+        !self.scene.selection.mode.is_item_selection() && turns_about_world(self.context, self.tool)
     }
 
     /// AFS-01 applied to a full answer: Rotate's groups and handle take the
-    /// world axes (each about its own centre, so Local clusters still turn
+    /// world axes, or under Local a piece's turn relative to the first
+    /// (AFS-12), each about its own centre, so Local clusters still turn
     /// in place; a point from the other side of the Symmetry plane is
-    /// mirrored over, turned about world axes and mirrored back, the mirror
-    /// image of its twin's turn). Transform keeps its frames for Move and
-    /// Scale and turns about world axes by `world_turn`.
+    /// mirrored over, turned about its twin's axes and mirrored back.
+    /// Transform keeps its frames for Move and Scale and turns about the
+    /// groups' turns by `world_turn`.
     fn with_world_turn(&self, mut resolved: Resolved) -> Resolved {
-        if !self.turns_about_world(&resolved) {
+        if !self.turns_about_world() {
             return resolved;
         }
         resolved.world_turn = true;
-        if self.tool == Tool::Rotate {
-            // S-09: a handle across the Symmetry plane stays the mirror
-            // image (left-handed), so a ring drag there still turns the
-            // cluster under it the way the drag goes.
-            resolved.handle.basis = if resolved.handle.basis.determinant() < 0. {
+        if self.tool != Tool::Rotate {
+            return resolved;
+        }
+        // The handle shows the turn of the group it sits on.
+        let mut handle_basis = None;
+        for item in &resolved.items {
+            for group in &item.groups {
+                if resolved.handle == group.frame {
+                    handle_basis = Some(group.turn);
+                } else if resolved.handle == item.map.mirror_frame(group.twin) {
+                    let twin = ActionFrame {
+                        basis: group.twin_turn,
+                        ..group.twin
+                    };
+                    handle_basis = Some(item.map.mirror_frame(twin).basis);
+                }
+            }
+        }
+        // S-09: a handle across the Symmetry plane stays the mirror image
+        // (left-handed), so a ring drag there still turns the cluster under
+        // it the way the drag goes.
+        resolved.handle.basis = handle_basis.unwrap_or_else(|| {
+            if resolved.handle.basis.determinant() < 0. {
                 let m = |d: DVec3| self.symmetry.mirror_vector(d);
                 DMat3::from_cols(m(DVec3::X), m(DVec3::Y), m(DVec3::Z))
             } else {
                 DMat3::IDENTITY
-            };
-            for item in &mut resolved.items {
-                for group in &mut item.groups {
-                    group.frame.basis = DMat3::IDENTITY;
-                    group.twin.basis = DMat3::IDENTITY;
-                }
+            }
+        });
+        for item in &mut resolved.items {
+            for group in &mut item.groups {
+                group.frame.basis = group.turn;
+                group.twin.basis = group.twin_turn;
             }
         }
         resolved
@@ -666,6 +674,10 @@ impl PivotRequest<'_> {
                         }
                     }
                 };
+                // AFS-12: under Local's axes each piece turns about its
+                // turn relative to the first piece.
+                let several = clusters.pieces.len() > 1;
+                let turn = |piece| piece_turn(piece, world, primary.basis, local_axes, several);
                 let mut groups: Vec<Group> = clusters
                     .pieces
                     .iter()
@@ -674,6 +686,8 @@ impl PivotRequest<'_> {
                         id: GroupId::Cluster(i as u32),
                         frame: frame(piece),
                         twin: frame(piece.mirrored(self.symmetry)),
+                        turn: turn(piece),
+                        twin_turn: turn(piece.mirrored(self.symmetry)),
                         targets: Vec::new(),
                     })
                     .collect();
@@ -698,12 +712,10 @@ impl PivotRequest<'_> {
                 }
                 groups
             } else {
-                vec![Group {
-                    id: GroupId::Whole,
-                    frame: primary,
-                    twin: primary,
-                    targets: points.iter().map(|&v| target(v)).collect(),
-                }]
+                vec![Group::whole(
+                    primary,
+                    points.iter().map(|&v| target(v)).collect(),
+                )]
             };
             resolved.items.push(ItemPivots {
                 item: id,
@@ -712,6 +724,26 @@ impl PivotRequest<'_> {
             });
         }
         Ok(self.with_world_turn(resolved))
+    }
+}
+
+/// AFS-12: the world axes a Local piece's rotations turn about
+/// (`Group::turn`) for an item with world matrix `world`: its turn relative
+/// to the first piece under Local's axes (`LocalPiece::world_turn`), the
+/// world axes under any other axis rule. Straight lines among `several`
+/// pieces keep turning in their own AC-73 frame (AC-T73a: a leaning edge
+/// spins about itself); `tool_axes` is the frame a line's is turned from.
+fn piece_turn(
+    piece: LocalPiece,
+    world: DMat4,
+    tool_axes: DMat3,
+    local_axes: bool,
+    several: bool,
+) -> DMat3 {
+    match piece.line {
+        _ if !local_axes => DMat3::IDENTITY,
+        Some(_) if several => piece.frame(world, tool_axes).basis,
+        _ => piece.world_turn(world),
     }
 }
 

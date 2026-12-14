@@ -169,9 +169,9 @@ impl Editor {
                     // A point from the other side is edited in
                     // its group's twin frame once it has been
                     // mirrored over (S-04, S-09).
-                    let frame = match target.role {
-                        crate::pivot_service::Role::Other => group.twin,
-                        _ => group.frame,
+                    let (frame, turn) = match target.role {
+                        crate::pivot_service::Role::Other => (group.twin, group.twin_turn),
+                        _ => (group.frame, group.turn),
                     };
                     // Section 6 (ACS-13): a point across the
                     // plane from the falloff's side takes its
@@ -188,7 +188,7 @@ impl Editor {
                             prepared.inputs(),
                         )
                     });
-                    let edit = |start: DVec3| point_edit.moved(start, frame, w);
+                    let edit = |start: DVec3| point_edit.moved(start, frame, turn, w);
                     *stored = map.apply_as(target.role, *stored, edit);
                     if collapses {
                         collapsed.push(i);
@@ -252,21 +252,25 @@ struct PointEdit {
     delta: DVec3,
     scale_delta: DVec3,
     /// AFS-01: Transform's rotation turns about world axes through the
-    /// frame's centre; its move and scale still follow the frame (Rotate's
-    /// own groups already carry world axes, `Resolved::world_turn`).
+    /// frame's centre (under Local with several pieces, the piece's turn,
+    /// AFS-12); its move and scale still follow the frame (Rotate's own
+    /// groups already carry the turn, `Resolved::world_turn`).
     world_turn: bool,
 }
 
 impl PointEdit {
     /// Where the point at `start` goes: the transform about `frame`, taken
-    /// by the falloff weight `w`.
-    fn moved(&self, start: DVec3, frame: crate::ActionFrame, w: f64) -> DVec3 {
+    /// by the falloff weight `w`. `turn` is the axes Transform's rotation
+    /// turns about with `world_turn` (`Group::turn`).
+    fn moved(&self, start: DVec3, frame: crate::ActionFrame, turn: glam::DMat3, w: f64) -> DVec3 {
         let v = start;
         let moved = match self.tool {
             Tool::Transform if self.world_turn => {
                 let local = frame.basis.transpose() * (v - frame.center);
                 frame.center
-                    + self.rotation * (frame.basis * (local * self.scale_delta))
+                    + turn
+                        * (self.rotation
+                            * (turn.transpose() * (frame.basis * (local * self.scale_delta))))
                     + frame.basis * self.delta
             }
             Tool::Transform => {

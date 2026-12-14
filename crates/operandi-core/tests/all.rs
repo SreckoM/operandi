@@ -124,6 +124,8 @@ mod add_loop_slide_options;
 mod add_loop_split_options;
 #[path = "afs_ac_frame.rs"]
 mod afs_ac_frame;
+#[path = "afs_local_pieces.rs"]
+mod afs_local_pieces;
 #[path = "afs_typed_rotate.rs"]
 mod afs_typed_rotate;
 #[path = "animation_graph.rs"]
