@@ -528,6 +528,7 @@ impl Widget for DragValue<'_> {
         if drag.drag_started() || drag.drag_stopped() {
             ui.ctx().request_repaint();
         }
+        fold_drag_steps(ui, &response, &drag);
         // Min/max labels (an approved change to UIC-90) under the box,
         // with room taken for them in whatever holds it.
         if let Some((limits, lo_text, hi_text)) = labels {
@@ -544,6 +545,26 @@ impl Widget for DragValue<'_> {
         }
         response | drag.with_new_rect(arrows)
     }
+}
+
+/// One drag of a number field (its box or its arrows) is one undo step:
+/// panels run a command per changed frame, and each was its own step, so
+/// Undo after a drag took back only its last few points (physics force and
+/// emitter settings; field sweep, 2026-12-14). The drag's gesture lives
+/// with the field while it lasts.
+fn fold_drag_steps(ui: &Ui, value: &Response, arrows: &Response) {
+    let dragging = value.dragged() || arrows.dragged();
+    let key = value.id.with("drag-gesture");
+    if !dragging {
+        if value.drag_stopped() || arrows.drag_stopped() {
+            ui.ctx().data_mut(|d| d.remove::<u64>(key));
+        }
+        return;
+    }
+    let gesture = ui
+        .ctx()
+        .data_mut(|d| *d.get_temp_mut_or_insert_with(key, crate::colour_field::next_gesture));
+    crate::colour_field::note_frame_gesture(gesture);
 }
 
 #[cfg(test)]
@@ -748,6 +769,48 @@ mod tests {
                 modifiers: Modifiers::NONE,
             }]);
         }
+    }
+
+    /// Field sweep 2026-12-14: a drag over many frames is one undo
+    /// gesture (the app folds the commands each frame runs into it); the
+    /// next drag is another.
+    #[test]
+    fn one_drag_is_one_undo_gesture() {
+        let mut b = OneBox::new();
+        let at = b.ctx.read_response(b.id).unwrap().rect.center();
+        let drag = |b: &mut OneBox| {
+            let button = |pos, pressed| Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            b.frame(vec![Event::PointerMoved(at), button(at, true)]);
+            let mut seen = Vec::new();
+            for step in 1..=4 {
+                crate::colour_field::begin_frame();
+                let to = at + vec2(10. * step as f32, 0.);
+                b.frame(vec![Event::PointerMoved(to)]);
+                seen.push(crate::colour_field::frame_gesture());
+            }
+            b.frame(vec![button(at + vec2(40., 0.), false)]);
+            seen
+        };
+        let first = drag(&mut b);
+        assert!(b.value > 1., "the drag changed the value");
+        let gesture = first
+            .last()
+            .copied()
+            .flatten()
+            .expect("a gesture while dragging");
+        assert!(
+            first.iter().skip(1).all(|g| *g == Some(gesture)),
+            "{first:?}"
+        );
+        let second = drag(&mut b);
+        assert_ne!(second.last().copied().flatten(), Some(gesture));
+        // Leave no gesture behind for the next test on this thread.
+        crate::colour_field::begin_frame();
     }
 
     #[test]

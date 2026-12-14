@@ -46,3 +46,4 @@ pub(crate) mod painting_uv;
 #[cfg(test)]
 pub(crate) mod painting_uv_tests;
 pub(crate) mod painting_viewer;
+pub(crate) mod pie_brushes;

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "pie.topology",
+  "label": "Topology Tools",
+  "style": "pie",
+  "icons": "both",
+  "iconSize": "small",
+  "controls": [
+    {
+      "command": "operandi.topology.tool \"Topology Pen\"",
+      "label": "Topo Pen",
+      "icon": "topology-pen"
+    },
+    {
+      "command": "operandi.topology.tool \"tool.set prim.pen on\"",
+      "label": "Pen",
+      "icon": "pen"
+    },
+    {
+      "command": "operandi.topology.tool \"Sketch\"",
+      "label": "Topology Sketch",
+      "icon": "sketch"
+    },
+    {
+      "command": "Toggle Show Verts",
+      "label": "Toggle Verts"
+    },
+    {
+      "command": "view.topologyMode",
+      "label": "Topology Mode"
+    },
+    {
+      "command": "tool.set falloff.softSelection on",
+      "label": "Soft Selection"
+    },
+    {
+      "command": "Lazy Selection",
+      "label": "Lazy Selection"
+    },
+    {
+      "command": "operandi.topology.tool \"Bridge\"",
+      "label": "Bridge",
+      "icon": "bridge"
+    }
+  ]
+}

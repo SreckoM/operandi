@@ -76,7 +76,8 @@ You can use either effect on its own or both together. Press **F9** to render.
   until you press **Return** or **Tab**, or click somewhere else; **Esc**
   puts the old value back.
 - **Nudge a value**: drag the small arrows at a field's right end to
-  change it as you drag (**Shift** coarser, **Option** finer), or click
+  change it as you drag (**Shift** coarser, **Option** finer; a percentage
+  snaps to whole percents with **Control** and to tens with **Shift**), or click
   them to step it once: the right arrow up, the left arrow down. A click
   steps a distance by 10 cm, an angle by 5°, a percentage by 5% and a
   plain number by 0.1; whole numbers step by one. Hold **Shift** to step

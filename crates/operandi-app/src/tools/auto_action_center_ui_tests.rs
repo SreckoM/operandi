@@ -114,6 +114,21 @@ fn typing_a_centre_moves_only_the_centre() {
     assert_eq!(p.centre, Some(now));
 }
 
+/// AAX-14 through the panel itself (field sweep, 2026-12-14): typing a
+/// Center row and pressing Enter moved nothing, though `tool.attr` did.
+#[test]
+fn typing_a_centre_row_in_the_panel_moves_the_centre() {
+    let mut a = live(Tool::Move, CenterMode::Automatic);
+    let before = centre(&a);
+    a.fields.insert(format!("{CENTER_KEY}0"), "0.75 m".into());
+    assert!(a.confirm_fields(), "{}", a.status);
+    let now = centre(&a);
+    assert!(
+        (now - DVec3::new(0.75, before.y, before.z)).length() < 1e-9,
+        "{now}"
+    );
+}
+
 /// AAX-14 / ACS-07: the tool then works about the typed centre: Scale
 /// pulls the points toward it.
 #[test]

@@ -16,6 +16,38 @@ pub struct NamedPort {
     pub name: String,
     pub kind: ValueKind,
     pub default: Option<Value>,
+    /// Only the last input or the last output may repeat. A saved record
+    /// then carries that port any number of times, none included: one
+    /// input per variable a formula reads, say. Copies are shown as
+    /// "Name 1", "Name 2" and so on, in callback order.
+    #[serde(default)]
+    pub repeat: bool,
+}
+
+/// How many of `ports` are fixed, and the repeating last port if any.
+fn split(ports: &[NamedPort]) -> (usize, Option<&NamedPort>) {
+    match ports.last() {
+        Some(last) if last.repeat => (ports.len() - 1, Some(last)),
+        _ => (ports.len(), None),
+    }
+}
+
+/// Whether a saved record with `count` ports matches `ports`.
+pub fn fits(ports: &[NamedPort], count: usize) -> bool {
+    match split(ports) {
+        (fixed, Some(_)) => count >= fixed,
+        (fixed, None) => count == fixed,
+    }
+}
+
+/// The declared port at position `index` of a saved record, with the
+/// name the Schematic shows for it.
+pub fn port_at(ports: &[NamedPort], index: usize) -> Option<(&NamedPort, String)> {
+    match split(ports) {
+        (fixed, _) if index < fixed => Some((&ports[index], ports[index].name.clone())),
+        (fixed, Some(last)) => Some((last, format!("{} {}", last.name, index - fixed + 1))),
+        (_, None) => None,
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -49,16 +81,13 @@ pub(super) fn resolve_at(scene: &Scene, catalog: &Catalog, time: Tick) -> Result
                 slot,
             };
             let compatible = declaration.filter(|declaration| {
-                declaration.inputs.len() == record.inputs.len()
-                    && declaration.outputs.len() == record.outputs.len()
-                    && declaration
-                        .outputs
-                        .iter()
-                        .zip(&record.outputs)
-                        .all(|(port, binding)| {
-                            !matches!(binding.mix, DriverMix::Blend { .. })
-                                || port.kind == ValueKind::Number
-                        })
+                fits(&declaration.inputs, record.inputs.len())
+                    && fits(&declaration.outputs, record.outputs.len())
+                    && record.outputs.iter().enumerate().all(|(index, binding)| {
+                        !matches!(binding.mix, DriverMix::Blend { .. })
+                            || port_at(&declaration.outputs, index)
+                                .is_some_and(|(port, _)| port.kind == ValueKind::Number)
+                    })
             });
             if let Some(declaration) = declaration
                 && compatible.is_none()
@@ -123,9 +152,8 @@ fn resolve_record(
             let key = binding
                 .as_ref()
                 .map(|binding| ChannelKey::new(binding.item.0, &binding.key));
-            let port = declaration.map(|entry| &entry.inputs[index]);
-            input_names
-                .push(port.map_or_else(|| format!("Input {}", index + 1), |p| p.name.clone()));
+            let (port, name) = named(declaration.map(|d| &d.inputs[..]), index);
+            input_names.push(name.unwrap_or_else(|| format!("Input {}", index + 1)));
             Input {
                 kind: key.as_ref().map_or_else(
                     || port.map_or(ValueKind::Number, |port| port.kind),
@@ -142,7 +170,7 @@ fn resolve_record(
         .enumerate()
         .map(|(index, binding)| {
             let key = ChannelKey::new(id.item, &binding.channel);
-            let port = declaration.map(|entry| &entry.outputs[index]);
+            let (port, name) = named(declaration.map(|d| &d.outputs[..]), index);
             let (kind, mix) = match binding.mix {
                 DriverMix::Override => (read(&key, port), Mix::Override),
                 DriverMix::Blend { weight } => {
@@ -155,7 +183,7 @@ fn resolve_record(
                     )
                 }
             };
-            output_names.push(port.map_or_else(|| binding.channel.clone(), |p| p.name.clone()));
+            output_names.push(name.unwrap_or_else(|| binding.channel.clone()));
             Output {
                 target: key,
                 kind,
@@ -178,6 +206,13 @@ fn resolve_record(
         },
         sampled,
     )
+}
+
+/// A compatible declaration's port at `index`, if there is a declaration.
+fn named(ports: Option<&[NamedPort]>, index: usize) -> (Option<&NamedPort>, Option<String>) {
+    ports
+        .and_then(|ports| port_at(ports, index))
+        .map_or((None, None), |(port, name)| (Some(port), Some(name)))
 }
 
 pub(super) fn address(key: &ChannelKey) -> ChannelAddress {

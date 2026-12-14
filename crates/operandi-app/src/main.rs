@@ -557,6 +557,9 @@ operandi_state! {
     edge_cache: std::cell::RefCell<EdgeCache>,
     /// Tweak's hover pick, reused while the pointer, view and mesh stay put.
     tweak_hover_cache: std::cell::RefCell<Option<viewport::tweak_view::HoverCache>>,
+    /// Loop Slice's current loop on the model, kept while its options
+    /// stay the same (PF-06, slice_view.rs).
+    loop_slice_highlight: std::cell::RefCell<Option<slice_view::CurrentLoop>>,
     /// Live tool handle frames, computed once per drag (see `BaseMemo`).
     edge_slide_frame_memo: viewport::SymmetryMemo<Option<(DVec3, DVec3, f64)>>,
     vertex_frame_memo: viewport::VertexFrameMemo,
@@ -638,15 +641,27 @@ operandi_state! {
     field_focus_words: bool,
     /// The Tool Properties field being drag-scrubbed, if any (scrub.rs).
     scrub: Option<scrub::Scrub>,
+    /// What each Tool Properties number field holds, from its form row's
+    /// unit, recorded as the row is drawn: the scrub step follows it, so a
+    /// whole-number row scrubs in whole steps whatever its key is called
+    /// (field sweep, 2026-12-14).
+    field_kinds: std::collections::BTreeMap<String, scrub::Kind>,
     /// UIC-56: each linked field group's link mode, by group ("translation",
     /// "rotation", "scale"); per session.
     link_modes: std::collections::BTreeMap<String, link_mode::LinkMode>,
     /// The axis of the X/Y/Z group field `number` is drawing, if it is one
     /// (set around the call by Tool Properties, MN-06b).
     drawing_link: Option<usize>,
+    /// The field `number` is drawing holds whole numbers only (a
+    /// `tool_form::count` field), so it scrubs in whole steps whatever its
+    /// key is called (set around the call by Tool Properties, PF-02).
+    drawing_whole: bool,
     /// FreeHaul stage 2 (UIC-326): the hauls set on the fields' haul icons,
     /// per tool, over the factory table; for this session.
     haul_overrides: operandi_core::haul::overrides::Overrides,
+    /// FreeHaul stage 4 (OH-20): the hauls saved as each tool's default,
+    /// loaded at start (`hauling.json`).
+    haul_saved: operandi_core::haul::saved::Saved,
     /// The tool whose number fields Tool Properties is drawing with haul
     /// icons (set around the draw by `tool_panel`, UIC-326).
     drawing_haul: Option<crate::haul_view::Owner>,
@@ -1211,6 +1226,9 @@ operandi_state! {
     /// haul locks to one work-plane axis (HM-10/11), a Scale axis handle
     /// scales uniformly (HM-30).
     handle_constrain: bool,
+    /// Shift was held as the current drag began: a percent haul snaps to
+    /// tens (PF-12, `percent_snap.rs`).
+    handle_coarse: bool,
     /// The Planar locator's host item for World Coordinates off, memoised
     /// per locator and edit (planar_texture_ui.rs).
     planar_host: std::cell::RefCell<Option<(planar_texture_ui::HostKey, Option<u64>)>>,
@@ -1485,6 +1503,7 @@ impl Operandi {
             camera_props_ui::FilmBackPresets::load(&app.environment.paths().film_back_presets());
         app.value_presets =
             value_presets::ValuePresets::load(&app.environment.paths().value_presets());
+        app.load_saved_hauls();
         app.render_preferences = render_preferences::RenderPreferences::load(
             &app.environment.paths().render_preferences(),
         );
@@ -1895,6 +1914,24 @@ impl Operandi {
         )
     }
     fn confirm_fields(&mut self) -> bool {
+        // A form's publish can run a command that confirms fields first
+        // (`run_ok_inner`), which publishes the same form again, without
+        // end: scrubbing a Guides field overflowed the stack (field sweep,
+        // 2026-12-14). A nested call has nothing to add: the outer one is
+        // already confirming every field.
+        thread_local! {
+            static CONFIRMING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        }
+        struct Done;
+        impl Drop for Done {
+            fn drop(&mut self) {
+                CONFIRMING.set(false);
+            }
+        }
+        if CONFIRMING.replace(true) {
+            return true;
+        }
+        let _done = Done;
         self.confirm_tool_fields()
     }
     /// Feedback produced by an action earlier in this frame, if any. A repeated

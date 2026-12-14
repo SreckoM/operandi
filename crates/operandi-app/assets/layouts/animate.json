@@ -7,11 +7,11 @@
   "keys": {
     "Key Scale": "Shift+R",
     "Key Transforms": "Shift+Y",
+    "operandi.pie.open pie.animate": "Alt+Space",
     "Play/Stop": "Slash",
     "Step Back": "Comma",
     "Step Forward": "Period"
   },
-  "mode_bar_bottom": true,
   "frame": {
     "type": "split",
     "dir": "row",

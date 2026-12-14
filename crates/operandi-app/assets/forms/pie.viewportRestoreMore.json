@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "pie.viewportRestoreMore",
+  "label": "Viewport Restore 2",
+  "style": "pie",
+  "icons": "text",
+  "controls": [
+    {
+      "command": "operandi.panel.kind {UV View}",
+      "label": "UV"
+    },
+    {
+      "command": "operandi.panel.kind {3D View}",
+      "label": "3D Ani"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{turning a viewport into Preview in place}",
+      "label": "Preview"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{turning a viewport into a Preset Browser in place}",
+      "label": "Preset Browser"
+    },
+    {
+      "command": "operandi.viewport.close",
+      "label": "Remove"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{turning a viewport into a Graph Editor in place}",
+      "label": "Graph Editor"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{an empty floating palette}",
+      "label": "New Palette"
+    },
+    {
+      "command": "operandi.panel.kind {3D View}",
+      "label": "3D Model"
+    }
+  ]
+}

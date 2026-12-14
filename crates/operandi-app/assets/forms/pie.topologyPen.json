@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "pie.topologyPen",
+  "label": "Topology Pen",
+  "style": "pie",
+  "icons": "text",
+  "controls": [
+    {
+      "command": "operandi.pie.notBuilt what:{Topology Pen's Backface option}",
+      "label": "Backface"
+    },
+    {
+      "command": "operandi.pie.toolOption tool:{Topology Pen} attr:pen_edge_loop value:toggle",
+      "label": "Edge Loop"
+    },
+    {
+      "command": "operandi.pie.toolOption tool:{Topology Pen} attr:pen_edge_slide value:toggle",
+      "label": "Edge Slide"
+    },
+    {
+      "space": 0
+    },
+    {
+      "form": "pie.topologyPenMode",
+      "label": "Mode"
+    },
+    {
+      "space": 0
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{Topology Pen's Slip UVs option}",
+      "label": "Slip UVs"
+    },
+    {
+      "command": "operandi.pie.toolOption tool:{Topology Pen} attr:pen_inner_snap value:toggle",
+      "label": "Inner Snap"
+    }
+  ]
+}

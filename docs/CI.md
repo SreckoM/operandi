@@ -172,10 +172,13 @@ step, failing tests, and failures that are new since the night before),
 - The first night builds from cold; later nights reuse the worktree's
   build folder.
 - Last, it runs the wiring sweep (`scripts/nightly-wiring-sweep.sh`, about
-  10 minutes): the three `wiring_sweep_*` report tests, then
+  20 minutes): the three `wiring_sweep_*` report tests and the field sweep
+  (`field_sweep`: every number field in Tool Properties, tool panels,
+  dialogs, Mini Properties and each item's Properties tabs is scrubbed,
+  typed into and undone like a hand would), then
   `scripts/wiring-sweep-diff.py` compares with the night before.
-  `latest-wiring-sweep.md` lists controls and Tool Properties settings that
-  newly crash or do nothing, and what got fixed; the full output is in
+  `latest-wiring-sweep.md` lists controls, Tool Properties settings and
+  number fields that newly crash or do nothing, and what got fixed; the full output is in
   `wiring-sweep/<date>/` (pictures kept for 7 nights). A macOS
   notification appears only when something new broke. It never fails the
   night; `OPERANDI_NIGHTLY_WIRING=0` leaves it out.

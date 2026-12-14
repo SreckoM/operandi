@@ -996,6 +996,7 @@ fn tip_section(p: &BrushSettings) -> Vec<tf::Item<BrushSettings>> {
 }
 
 impl ToolFields for SculptFields {
+    const HAUL_PANEL: Option<crate::haul_view::Panel> = Some(crate::haul_view::Panel::Sculpt);
     type P = BrushSettings;
     fn params(app: &Operandi) -> Option<BrushSettings> {
         app.sculpt.active().map(|(_, s)| *s)
@@ -1168,7 +1169,9 @@ impl Operandi {
         let draft = &mut self.sculpt.new_map;
         ui.horizontal(|ui| {
             crate::option_row::label(ui, "Name");
-            ui.text_edit_singleline(&mut draft.name);
+            let r = ui.text_edit_singleline(&mut draft.name);
+            self.toolbox_rects
+                .insert("New Weight Map Name".into(), r.rect);
         });
         ui.checkbox(&mut draft.init, "Init Value");
         use crate::unavailable::Gate;
@@ -1208,10 +1211,15 @@ impl Operandi {
     /// The Sculpt form's New Weight Map… button (escape hatch
     /// `sculpt.newWeightMap`): a menu holding its Name / Value form.
     pub(crate) fn new_weight_map_button(&mut self, ui: &mut Ui) {
-        let r = ui
-            .menu_button("New Weight Map…", |ui| self.new_weight_map_form(ui))
-            .response
-            .on_hover_text("vertMap.new · add a weight map to the active meshes and select it");
+        // #1378: a form, not a list of commands, so a click inside it (the
+        // Name field) must not close it; OK or a click outside does.
+        let config = egui::containers::menu::MenuConfig::new()
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+        let (r, _) = egui::containers::menu::MenuButton::new("New Weight Map…")
+            .config(config)
+            .ui(ui, |ui| self.new_weight_map_form(ui));
+        let r =
+            r.on_hover_text("vertMap.new · add a weight map to the active meshes and select it");
         self.toolbox_rects.insert("New Weight Map".into(), r.rect);
     }
 

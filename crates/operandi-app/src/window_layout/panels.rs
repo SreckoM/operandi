@@ -198,7 +198,7 @@ impl Operandi {
             return;
         }
         let tool = self.editor.session.live.as_ref().map(|l| l.tool);
-        let kind = scrub::Kind::for_field(key, unit, tool);
+        let kind = self.scrub_kind(key, unit, tool);
         let quantity = if crate::live_fields::scale_factor_field(self, key) {
             numeric::Quantity::ScaleFactor
         } else {
@@ -240,6 +240,20 @@ impl Operandi {
             }
         }
     }
+    /// What field `key` holds, for its scrub step and how its text reads
+    /// back. A form row declared whole-number (`Unit::Count`) scrubs in
+    /// whole steps; scrubbing it in 0.01 steps gave fractions the row
+    /// refused, so the drag did nothing (field sweep, 2026-12-14: UV
+    /// Iterations, Curve Steps, Scatter Count and Seed, Edge Relax
+    /// Propagate, falloff Steps and Seed, Number of Points). Other rows go
+    /// by their key and unit (`scrub::Kind::for_field`).
+    pub(crate) fn scrub_kind(&self, key: &str, unit: &str, tool: Option<Tool>) -> scrub::Kind {
+        match self.field_kinds.get(key) {
+            Some(scrub::Kind::Count) => scrub::Kind::Count,
+            // A whole-number field drawn this frame scrubs in whole steps too.
+            _ => scrub::Kind::for_number(key, unit, tool, self.drawing_whole),
+        }
+    }
     /// Drive a drag on `key`'s scrub handle: write each new value into the
     /// field and confirm it like typed text. Returns true while this field
     /// is being scrubbed (including the release frame). `linked` is the
@@ -260,7 +274,7 @@ impl Operandi {
         let tool = self.editor.session.live.as_ref().map(|l| l.tool);
         // UIC-53: a click on a whole-number field's arrows steps it by one,
         // as its own undo step.
-        let kind = scrub::Kind::for_field(key, unit, tool);
+        let kind = self.scrub_kind(key, unit, tool);
         if let Some(step) = scrub::click_step(handle, kind, ui.input(|i| i.modifiers)) {
             let current = self
                 .confirmed_fields
@@ -291,7 +305,7 @@ impl Operandi {
                 .get(key)
                 .cloned()
                 .unwrap_or_else(|| workspace::number_text(value, unit));
-            let kind = scrub::Kind::for_field(key, unit, tool);
+            let kind = self.scrub_kind(key, unit, tool);
             let mut scrub = scrub::Scrub::new(key, kind, value, start_text);
             if let Some((base, axis, _)) = linked {
                 scrub.linked_start = (0..3)
@@ -335,7 +349,14 @@ impl Operandi {
                 if let Some((base, axis, mode)) = linked {
                     self.spread_link(key, base, *axis, unit, *mode);
                 }
-                if self.confirm_fields() {
+                // The drag's steps fold into one (Guides records a step
+                // per change; field sweep, 2026-12-14).
+                let gesture = self.scrub.as_ref().map(|s| s.gesture);
+                let previous = self.editor.history.undo_fold;
+                self.editor.history.undo_fold = gesture.or(previous);
+                let confirmed = self.confirm_fields();
+                self.editor.history.undo_fold = previous;
+                if confirmed {
                     // A tool may clamp what it takes (Bevel Segments at 1);
                     // follow the value it shows so dragging back responds
                     // at once.

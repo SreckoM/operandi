@@ -29,7 +29,10 @@ fn noise_and_image_sections() {
     a.run(Command::SpatialFalloff(Some(Falloff::Noise(
         NoiseFalloff::default(),
     ))));
-    assert_eq!(rows(&a), ["Scale", "Use World Transforms", "Mix Mode"]);
+    assert_eq!(
+        rows(&a),
+        ["Type", "Scale", "Use World Transforms", "Mix Mode"]
+    );
     a.run(Command::SpatialFalloff(Some(Falloff::Image(
         ImageFalloff::default(),
     ))));

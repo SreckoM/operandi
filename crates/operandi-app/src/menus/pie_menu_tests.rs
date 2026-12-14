@@ -158,7 +158,7 @@ fn toggle_entries_show_and_flip_their_state() {
     a.display.settings.drawing.show_verts = true;
     let pie = built_in(pie_menu::TOGGLES);
     let vertices = pie.slot(3).unwrap();
-    assert_eq!(vertices.label, "Vertices");
+    assert_eq!(vertices.label, "Toggle Verts");
     assert_eq!(a.pie_status(&vertices.command).mark, Mark::Toggle(true));
     let undo = a.editor.history.undo.len();
     a.bindings

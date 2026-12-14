@@ -80,7 +80,7 @@ fn apply_one(p: &mut Parameters, key: &str, value: &Value) -> Result<()> {
         "normal_maps" => o.normal_maps = pick(value, key, NORMAL_MAPS)?,
         "lock_stacked" => o.jitter_lock_stacked = boolean(value)?,
         "step_uv" => o.quantize_step_uv = vec2(value)?,
-        "center" => o.radial_center = vec3(value)?,
+        "center" => o.radial_center = Some(vec3(value)?),
         "radial_handle" => o.radial_handle = vec3(value)?,
         _ => return Err(format!("Unknown transform option {key}")),
     }
@@ -179,7 +179,7 @@ mod tests {
         assert!(o.jitter_lock_stacked);
         assert_eq!(o.morph, MorphMode::Keep);
         assert_eq!(o.quantize_step_uv, DVec2::new(0.25, 0.5));
-        assert_eq!(o.radial_center, DVec3::new(1., 2., 3.));
+        assert_eq!(o.radial_center, Some(DVec3::new(1., 2., 3.)));
         assert_eq!(o.radial_handle, DVec3::Y);
     }
 }

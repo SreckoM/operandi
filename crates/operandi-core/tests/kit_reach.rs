@@ -157,6 +157,7 @@ fn reach() -> Vec<Reach> {
             ),
         ),
         include!("kit_reach/worker_runtime.rs"),
+        include!("kit_reach/channel_driver.rs"),
         r(
             "API 4 worker callbacks",
             Planned,

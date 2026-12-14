@@ -1105,6 +1105,35 @@ impl Operandi {
         })
     }
 
+    /// Reads one setting of `T`'s panel without changing anything, as
+    /// `tool.attr <tool> <attr> ?` answers it (pie option slots, spec
+    /// PIE-07). `None` when `T` isn't the active tool's panel; `Err` when
+    /// it has no such setting or the setting is greyed now.
+    pub(crate) fn tool_attr_peek<T: ToolFields>(
+        &self,
+        attr: &str,
+    ) -> Option<std::result::Result<String, String>> {
+        let p = T::params(self)?;
+        let form = T::form(self, &p);
+        let norm = |s: &str| {
+            s.chars()
+                .filter(|c| c.is_alphanumeric())
+                .collect::<String>()
+                .to_ascii_lowercase()
+        };
+        let fields = form.fields();
+        let Some(field) = fields
+            .iter()
+            .find(|f| norm(&f.row.key) == norm(attr) || norm(&f.row.label) == norm(attr))
+        else {
+            return Some(Err(format!("This tool has no setting \"{attr}\"")));
+        };
+        Some(match &field.disabled_tip {
+            Some(why) => Err(why.clone()),
+            None => Ok(script_value(field, &p)),
+        })
+    }
+
     /// Publishes `p`; on success every field shows the accepted values.
     pub(crate) fn publish_form<T: ToolFields>(&mut self, p: T::P, changed: Vec<String>) -> bool {
         match T::publish(self, p) {
@@ -1133,7 +1162,14 @@ impl Operandi {
     /// scrub). False while a field is refused.
     pub(crate) fn confirm_form<T: ToolFields>(&mut self) -> bool {
         match self.form_candidate::<T>() {
-            Ok((p, changed)) if !changed.is_empty() => self.publish_form::<T>(p, changed),
+            Ok((p, changed)) if !changed.is_empty() => {
+                let own = self.own_commands::<T>(&p, &changed);
+                let ok = self.publish_form::<T>(p.clone(), changed);
+                for command in own {
+                    command(self, &p);
+                }
+                ok
+            }
             Ok(_) => T::settled(self),
             Err((key, e)) => {
                 self.status = T::refusal_status(&e);
@@ -1141,6 +1177,20 @@ impl Operandi {
                 false
             }
         }
+    }
+
+    /// The own commands (`Field::command`) of the `changed` fields. A row
+    /// with one acts through it: `tool.attr` ran it, but typing or
+    /// scrubbing the row only published the tool's parameters, so the
+    /// Automatic Action Center's Center rows showed the old centre and
+    /// nothing moved (field sweep, 2026-12-14; AAX-14).
+    fn own_commands<T: ToolFields>(&self, p: &T::P, changed: &[String]) -> Vec<OwnCommand<T::P>> {
+        let form = T::form(self, p);
+        form.fields()
+            .into_iter()
+            .filter(|f| changed.contains(&f.row.key))
+            .filter_map(|f| f.command.clone())
+            .collect()
     }
 
     /// Publishes an option change together with any pending draft text.
@@ -1264,17 +1314,36 @@ impl Operandi {
     /// MP-02: whether the active `T` tool marks any field for the short
     /// (Mini Properties) view.
     pub(crate) fn tool_has_mini<T: ToolFields>(&self) -> bool {
-        T::params(self).is_some_and(|p| T::form(self, &p).fields().iter().any(|f| f.mini))
+        T::params(self).is_some_and(|p| T::form(self, &p).fields().iter().any(|f| self.in_mini(f)))
     }
 
-    /// MP-02: the short view, only the fields marked `mini`, in order
+    /// MP-02, PF-03: field `f` shows in the short view: its form marks it
+    /// `mini`, or the tool's list or hauls name it (`mini_fields.rs`).
+    pub(crate) fn in_mini<P>(&self, f: &Field<P>) -> bool {
+        f.mini || self.mini_lists(&f.row.key)
+    }
+
+    /// The keys of the active `T` tool's short-view fields, in order.
+    #[cfg(test)]
+    pub(crate) fn tool_mini_keys<T: ToolFields>(&self) -> Vec<String> {
+        T::params(self).map_or_else(Vec::new, |p| {
+            T::form(self, &p)
+                .fields()
+                .iter()
+                .filter(|f| self.in_mini(f))
+                .map(|f| f.row.key.clone())
+                .collect()
+        })
+    }
+
+    /// MP-02: the short view, only the fields `in_mini`, in order
     /// (sections flattened). Edits go the same way as the full panel's.
     pub(crate) fn tool_panel_mini<T: ToolFields>(&mut self, ui: &mut Ui) {
-        fn keep<P>(items: Vec<Item<P>>, out: &mut Vec<Item<P>>) {
+        fn keep<P>(items: Vec<Item<P>>, out: &mut Vec<Item<P>>, mini: &dyn Fn(&Field<P>) -> bool) {
             for item in items {
                 match item {
-                    Item::Field(f) if f.mini => out.push(Item::Field(f)),
-                    Item::Section { items, .. } => keep(items, out),
+                    Item::Field(f) if mini(&f) => out.push(Item::Field(f)),
+                    Item::Section { items, .. } => keep(items, out, mini),
                     _ => {}
                 }
             }
@@ -1290,7 +1359,7 @@ impl Operandi {
         let form = T::form(self, &p);
         let haul = self.haul_cell_owner::<T>(&form);
         let mut items = Vec::new();
-        keep(form.items, &mut items);
+        keep(form.items, &mut items, &|f| self.in_mini(f));
         let mut out = Outcome::default();
         self.draw_with_haul_cells(ui, haul, &items, &p, &mut out);
         self.apply_form_outcome::<T>(ui.ctx(), out);
@@ -1481,13 +1550,24 @@ impl Operandi {
             (Bind::Number { get, .. }, _) => {
                 let mut v = get(p);
                 let limits = match f.row.kind {
-                    crate::form::Kind::Number { min, max, .. } => (min, max),
+                    crate::form::Kind::Number { unit, min, max } => {
+                        self.field_kinds.insert(key.to_owned(), unit.scrub());
+                        (min, max)
+                    }
                     _ => (f64::NEG_INFINITY, f64::INFINITY),
                 };
                 // UIC-56/57: an X/Y/Z group's link button and Enter keys.
                 self.drawing_link = f.link_axis;
+                self.drawing_whole = matches!(
+                    f.row.kind,
+                    Kind::Number {
+                        unit: Unit::Count,
+                        ..
+                    }
+                );
                 self.number(ui, key, label, &mut v, f.suffix, limits);
                 self.drawing_link = None;
+                self.drawing_whole = false;
             }
             (Bind::Text { get, .. }, _) => {
                 self.text_field(ui, key, label, &get(p));

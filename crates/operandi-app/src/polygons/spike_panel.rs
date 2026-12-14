@@ -7,6 +7,7 @@ use crate::*;
 pub(crate) struct SpikeFields;
 
 impl ToolFields for SpikeFields {
+    const HAUL_PANEL: Option<crate::haul_view::Panel> = Some(crate::haul_view::Panel::Spike);
     type P = f64;
     fn params(app: &Operandi) -> Option<f64> {
         app.editor.session.spike.as_ref().map(|s| s.requested)

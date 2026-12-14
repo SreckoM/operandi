@@ -260,6 +260,7 @@ const EDGE_FACING: &str =
 pub(crate) struct BridgeFields;
 
 impl ToolFields for BridgeFields {
+    const HAUL_PANEL: Option<crate::haul_view::Panel> = Some(crate::haul_view::Panel::Bridge);
     type P = BridgeParameters;
     fn params(app: &Operandi) -> Option<BridgeParameters> {
         app.editor.session.bridge.as_ref().map(|s| s.requested)

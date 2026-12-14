@@ -16,7 +16,8 @@
 //! The drag records no undo step of its own while it runs. A live tool's
 //! session is already one undo step; for Move/Rotate/Scale/Transform (whose
 //! viewport drags are each an undo step) the release records one step,
-//! exactly like a handle drag.
+//! exactly like a handle drag. A field that records a step per change
+//! outside a tool session (Guides) folds the drag's steps into one.
 use eframe::egui::{
     Color32, CursorIcon, Modifiers, Painter, Rect, Response, Sense, Shape, Stroke, Ui, pos2,
 };
@@ -98,6 +99,18 @@ impl Kind {
         }
     }
 
+    /// `for_field`, except that a field known to hold whole numbers only
+    /// (`whole`: a `tool_form::count` field) is always a count. Keying on
+    /// names alone missed new whole-number fields, whose drag then gave
+    /// fractions the field refused (PF-02: the Random falloff's Seed).
+    pub(crate) fn for_number(key: &str, unit: &str, tool: Option<Tool>, whole: bool) -> Self {
+        if whole {
+            Self::Count
+        } else {
+            Self::for_field(key, unit, tool)
+        }
+    }
+
     /// How the field's text is read back.
     pub(crate) fn quantity(self) -> operandi_core::numeric::Quantity {
         use operandi_core::numeric::Quantity;
@@ -132,11 +145,14 @@ impl Kind {
     }
 
     /// The grid a scrubbed change snaps to, so the field shows clean numbers.
+    /// A percentage with Ctrl or Shift held lands on whole percents or
+    /// tens (PF-12, `percent_snap.rs`).
     fn grid(self, modifiers: Modifiers) -> f64 {
-        if self == Self::Count {
-            1.
-        } else {
-            self.step(modifiers)
+        match self {
+            Self::Count => 1.,
+            Self::Percent => super::percent_snap::step(modifiers.ctrl, modifiers.shift)
+                .unwrap_or_else(|| self.step(modifiers)),
+            _ => self.step(modifiers),
         }
     }
 }
@@ -161,6 +177,10 @@ pub(crate) struct Scrub {
     /// A linked X/Y/Z group's other rows and their texts when the drag
     /// began (UIC-56, #218), put back if Escape cancels it.
     pub(crate) linked_start: Vec<(String, String)>,
+    /// The undo gesture the drag's changes fold into: a field that records
+    /// an undo step per change (Guides, outside a tool session) still
+    /// undoes the whole drag at once (`History::undo_fold`).
+    pub(crate) gesture: u64,
 }
 
 impl Scrub {
@@ -175,6 +195,7 @@ impl Scrub {
             cancelled: false,
             held: None,
             linked_start: Vec::new(),
+            gesture: crate::colour_field::next_gesture(),
         }
     }
 
@@ -353,6 +374,15 @@ pub(crate) fn driver(arrows: Response, body: Option<&Response>) -> Response {
 mod tests {
 
     #[test]
+    fn a_whole_number_field_scrubs_in_whole_steps_whatever_its_key() {
+        // PF-02: the Random falloff's Seed is a `tool_form::count` field
+        // whose key no name rule knew, so its drag did nothing.
+        let key = "falloff0_random_seed";
+        assert_eq!(Kind::for_number(key, "", None, true), Kind::Count);
+        assert_eq!(Kind::for_number("ell_top", "", None, false), Kind::Scalar);
+    }
+
+    #[test]
     fn split_puts_the_arrows_inside_the_right_end() {
         // UIC-53/113: Tool Properties, Item Transform and every
         // numeric_tab::DragValue cut their cell with `split`.
@@ -407,6 +437,16 @@ mod tests {
         );
         assert_eq!(Kind::for_field("sst_scale", " %", None), Kind::Percent);
         assert_eq!(Kind::for_field("ell_top", "", None), Kind::Scalar);
+    }
+
+    /// PF-12: a percentage scrubbed with Ctrl moves in whole percents,
+    /// with Shift in tens.
+    #[test]
+    fn ctrl_and_shift_snap_percent_scrubs_to_ones_and_tens() {
+        let mut s = Scrub::new("sst_scale", Kind::Percent, 50., "50 %".into());
+        assert_eq!(s.advance(3., Modifiers::CTRL), 2.);
+        let mut s = Scrub::new("sst_scale", Kind::Percent, 50., "50 %".into());
+        assert_eq!(s.advance(3., Modifiers::SHIFT), 20.);
     }
 
     #[test]

@@ -98,8 +98,12 @@ impl Operandi {
                     .live
                     .as_ref()
                     .is_some_and(|l| l.tool == Tool::VertexSlide);
+            // PF-11a: Radial Align's centre gizmo, X red, Y green, Z blue.
+            let radial_arrow = super::radial_align_handles::radial_arrow_axis(axis);
             let color = if normal_arrow && !(hovered || dragging) {
                 palette::handles()[1]
+            } else if let Some(a) = radial_arrow.filter(|_| !(hovered || dragging)) {
+                palette::handles()[a]
             } else {
                 self.handle_color(
                     axis,
@@ -126,7 +130,7 @@ impl Operandi {
                         palette::handles()[2]
                     };
                     self.draw_scale_center(painter, end, rim, fade);
-                } else if (axis >= 3 && !edge_arrow && !normal_arrow)
+                } else if (axis >= 3 && !edge_arrow && !normal_arrow && radial_arrow.is_none())
                     || scale_look
                     || self.editor.session.live.as_ref().is_some_and(|l| {
                         l.tool == Tool::Scale

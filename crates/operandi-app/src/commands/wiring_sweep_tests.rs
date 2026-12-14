@@ -35,7 +35,7 @@ pub(crate) const SIZE: Vec2 = vec2(1600., 1000.);
 
 /// Lines the sweep never presses: they leave the test process (quit) or
 /// reach the network or another program.
-const SKIP: &[(&str, &str)] = &[
+pub(super) const SKIP: &[(&str, &str)] = &[
     ("app.quit", "quits the app"),
     ("Quit", "quits the app"),
     ("Check for Updates", "asks the network"),
@@ -47,7 +47,7 @@ const SKIP: &[(&str, &str)] = &[
 
 /// Every line a control runs, with where it was found ("menu.view: Show
 /// Falloffs"), plus every registry command no control runs ("registry").
-fn every_line(a: &Operandi) -> BTreeMap<String, Vec<String>> {
+pub(super) fn every_line(a: &Operandi) -> BTreeMap<String, Vec<String>> {
     let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
     fn walk(form_id: &str, controls: &[cf::Control], found: &mut BTreeMap<String, Vec<String>>) {
         for c in controls {
@@ -208,7 +208,7 @@ fn snap(a: &mut Operandi, ctx: &Context, line: &str) -> Snap {
 
 /// The view and preference state commands change without the window
 /// necessarily showing it (a 3D view's grid, the handle style...).
-fn settings(a: &Operandi) -> Vec<String> {
+pub(super) fn settings(a: &Operandi) -> Vec<String> {
     vec![
         format!("{:?}", a.display),
         format!("{:?}", a.displays),
@@ -265,7 +265,7 @@ fn ui_lines(a: &mut Operandi, ctx: &Context) -> (Vec<String>, String) {
     (lines, sent.join(" "))
 }
 
-fn context() -> Context {
+pub(super) fn context() -> Context {
     let ctx = Context::default();
     theme::install(&ctx);
     ctx.enable_accesskit();
@@ -393,7 +393,7 @@ fn press(line: &str, setup: Setup) -> Try {
     }
 }
 
-fn panic_text(e: &Box<dyn std::any::Any + Send>) -> String {
+pub(super) fn panic_text(e: &Box<dyn std::any::Any + Send>) -> String {
     e.downcast_ref::<String>()
         .cloned()
         .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
@@ -502,7 +502,7 @@ fn judge(line: &str, found_on: Vec<String>) -> LineReport {
 // ---------------------------------------------------------------------
 // The control sweep
 
-fn out_dir() -> PathBuf {
+pub(super) fn out_dir() -> PathBuf {
     let dir = std::env::var_os("OPERANDI_WIRING_OUT").map_or_else(
         || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../development/wiring-sweep"),
         PathBuf::from,
@@ -512,7 +512,10 @@ fn out_dir() -> PathBuf {
 }
 
 /// Runs `work` over `items` on every core, each thread with its own apps.
-fn spread<T: Send + Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+pub(super) fn spread<T: Send + Sync, R: Send>(
+    items: &[T],
+    work: impl Fn(&T) -> R + Sync,
+) -> Vec<R> {
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     let next = std::sync::atomic::AtomicUsize::new(0);
     let results = std::sync::Mutex::new(Vec::new());
@@ -541,7 +544,7 @@ fn spread<T: Send + Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -
     results.into_iter().map(|(_, r)| r).collect()
 }
 
-fn quiet_panics() {
+pub(super) fn quiet_panics() {
     std::panic::set_hook(Box::new(|_| {}));
 }
 
@@ -671,7 +674,7 @@ fn other_value(row: &form::Row, now: &str) -> Option<String> {
 /// A 2 m box cut 4 x 4 x 4, with a 2 x 2 patch of its top polygons
 /// selected: enough polygons, edges and neighbours that most settings have
 /// something to change (one lone quad hides Segments, Smoothing, Merge...).
-fn patch_app() -> Operandi {
+pub(super) fn patch_app() -> Operandi {
     let mut a = Operandi::empty();
     a.run(Command::NewMesh);
     a.activate(Tool::Box);

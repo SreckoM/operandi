@@ -349,6 +349,14 @@ fn number(
     let name = format!("{} arrows", row.label);
     drag.widget_info(|| WidgetInfo::labeled(WidgetType::Slider, enabled, &name));
     if drag.drag_started() {
+        // A dialog opens with its first field ready for typing (Set
+        // Position); dragging its arrows then changed the value behind a
+        // draft that still showed, and Enter put it back. A drag ends the
+        // typing (field sweep, 2026-12-14).
+        if edit.has_focus() {
+            edit.surrender_focus();
+            fields.drafts.remove(&row.key);
+        }
         fields.scrub = Some(crate::scrub::Scrub::new(
             &row.key,
             unit.scrub(),

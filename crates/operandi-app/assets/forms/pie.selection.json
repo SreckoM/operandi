@@ -3,15 +3,18 @@
   "id": "pie.selection",
   "label": "Selection & Transforms",
   "style": "pie",
-  "icons": "text",
+  "icons": "both",
+  "iconSize": "large",
   "controls": [
     {
       "command": "Edges",
-      "label": "Edges"
+      "label": "Edges",
+      "icon": "edge"
     },
     {
       "command": "Polygons",
-      "label": "Polygons"
+      "label": "Polygons",
+      "icon": "polygon"
     },
     {
       "command": "Items",
@@ -19,23 +22,28 @@
     },
     {
       "command": "Move",
-      "label": "Move"
+      "label": "Move",
+      "icon": "move"
     },
     {
       "command": "Rotate",
-      "label": "Rotate"
+      "label": "Rotate",
+      "icon": "rotate"
     },
     {
       "command": "Scale",
-      "label": "Scale"
+      "label": "Scale",
+      "icon": "scale"
     },
     {
       "command": "Transform",
-      "label": "Transform"
+      "label": "Transform",
+      "icon": "transform"
     },
     {
       "command": "Vertices",
-      "label": "Vertices"
+      "label": "Vertices",
+      "icon": "vertex"
     }
   ]
 }

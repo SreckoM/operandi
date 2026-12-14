@@ -21,7 +21,7 @@ With nothing selected, they work on the whole mesh. In Edge mode **D** is **Edge
 
 ## Toggle a smooth surface
 
-Press **Tab** for **Subdivision** or **Shift+Tab** for **Catmull-Clark**.
+Press **Tab** for **Catmull-Clark** or **Shift+Tab** for **Subdivision**.
 These shortcuts change the polygon type while keeping the original points
 and edges. Press again to turn smooth polygons back into face polygons.
 

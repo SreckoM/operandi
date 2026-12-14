@@ -278,6 +278,10 @@ pub(super) struct Layouts {
     pub(crate) mode_bar_hidden: Vec<crate::window_layout::mode_bar_overflow::ModeBarPart>,
     #[cfg(test)]
     pub(crate) mode_bar_overflow_rect: Option<Rect>,
+    /// Mode bar buttons and their menu entries last drawn, by name
+    /// (tests; drawn before `toolbox_rects` is rebuilt each frame).
+    #[cfg(test)]
+    pub(crate) mode_bar_rects: std::collections::BTreeMap<String, Rect>,
     /// Each part drawn in the open overflow menu, with the room it took
     /// (tests).
     #[cfg(test)]
@@ -398,6 +402,11 @@ struct StateFile {
     locks: BTreeMap<String, LayoutLocks>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     tab_order: BTreeMap<String, Vec<String>>,
+    /// Set once saved layouts with the mode bar at the bottom (the old
+    /// Model and Animate default) were moved to the top, its default again
+    /// since Jason, 2026-12-14. A file without it gets that move once.
+    #[serde(default, skip_serializing_if = "is_false")]
+    mode_bar_top_default: bool,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -527,6 +536,8 @@ impl Layouts {
             mode_bar_hidden: Vec::new(),
             #[cfg(test)]
             mode_bar_overflow_rect: None,
+            #[cfg(test)]
+            mode_bar_rects: Default::default(),
             #[cfg(test)]
             mode_bar_menu_parts: Vec::new(),
             mode_bar_drag: None,
@@ -701,6 +712,9 @@ impl Operandi {
             .ok()
             .and_then(|t| serde_json::from_str::<StateFile>(&t).ok())
             .filter(|s| s.version == STATE_VERSION);
+        if !state.as_ref().is_some_and(|s| s.mode_bar_top_default) {
+            self.move_saved_mode_bars_up(&folder);
+        }
         if let Some(state) = &state {
             self.layouts.apply_state_order(&state.order);
             if let Some(stars) = &state.stars {
@@ -770,6 +784,40 @@ impl Operandi {
         self.apply_layout_locks();
         // The open layout's own keys over the global map (LAY-20).
         self.refresh_bindings();
+    }
+
+    /// Jason, 2026-12-14: the mode bar is back at the top by default. Once
+    /// per data folder, every saved layout file that has it at the bottom
+    /// (copies of the old Model and Animate layouts) moves it up, on disk
+    /// and in the list. The grip still docks it at the bottom (UIC-71).
+    fn move_saved_mode_bars_up(&mut self, folder: &Path) {
+        let Ok(entries) = std::fs::read_dir(folder) else {
+            return;
+        };
+        for path in entries.filter_map(|e| e.ok().map(|e| e.path())) {
+            if path.extension().is_none_or(|x| x != "json") {
+                continue;
+            }
+            let Some(mut doc) = std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|t| read_layout(&t).ok())
+                .filter(|d| d.mode_bar_bottom)
+            else {
+                continue;
+            };
+            doc.mode_bar_bottom = false;
+            let temp = path.with_extension("json.tmp");
+            if std::fs::write(&temp, doc.to_json()).is_ok() {
+                let _ = std::fs::rename(&temp, &path);
+            }
+            if let Some(user) = self
+                .layouts
+                .find_mut(&doc.name)
+                .and_then(|e| e.user.as_mut())
+            {
+                user.mode_bar_bottom = false;
+            }
+        }
     }
 
     /// At launch, where the old layout.json used to load: the first run
@@ -914,6 +962,7 @@ impl Operandi {
             mru: l.mru.clone(),
             locks: l.locks.clone(),
             tab_order: l.tab_order.clone(),
+            mode_bar_top_default: true,
         })
         .unwrap_or_default();
         if state != self.layouts.state_saved {

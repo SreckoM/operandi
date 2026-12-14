@@ -135,14 +135,18 @@ report a problem.
     same way scripts do.
 19. **Message line**: short messages from Operandi, such as what just
     happened.
-20. **Mode bar**: the bar along the bottom that holds parts 21 to 23. Drag
-    its grip to dock it at the top of the window instead. When the window
+20. **Mode bar**: the bar along the top, under the tool set bar, that
+    holds parts 21 to 23. Drag its grip to dock it at the bottom of the
+    window instead. When the window
     is too narrow for the whole bar, the buttons that don't fit move into
     a **»** button at its end: click it for a menu with the rest, one
     button per line, which work just as they do in the bar.
 21. **Selection modes**: choose what you click on in the 3D view: points
     (**Vertices**, key **1**), **Edges** (**2**) or **Polygons** (**3**).
-    **Center** and **Pivot** select item frames. See [Centers and Pivots](../modeling/center-pivot.md).
+    The button to the right of **Materials** selects item frames: it shows
+    **Center** or **Pivot**, whichever you used last. Right-click it, hold
+    it down or click its **▾** to switch between them. See
+    [Centers and Pivots](../modeling/center-pivot.md).
 22. **Modeling aids**: settings that change how every tool behaves: where
     it pivots (**Action Center**), how its effect fades (**Falloff**),
     mirroring (**Symmetry**), sticking to a surface (**Mesh Constraint**),

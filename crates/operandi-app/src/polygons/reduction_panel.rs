@@ -144,6 +144,7 @@ impl Operandi {
 pub(crate) struct ReductionFields;
 
 impl ToolFields for ReductionFields {
+    const HAUL_PANEL: Option<crate::haul_view::Panel> = Some(crate::haul_view::Panel::Reduction);
     type P = ReductionParameters;
     fn params(app: &Operandi) -> Option<ReductionParameters> {
         app.editor.session.reduction.as_ref().map(|s| s.parameters)

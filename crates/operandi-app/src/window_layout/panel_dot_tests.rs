@@ -2282,6 +2282,9 @@ fn docking_side_column_collapse_restores_its_width() {
         let root = data_root();
         let ctx = Context::default();
         let mut a = launch(&root, &ctx);
+        // The bottom bar's row holds the message line here; the bar ships
+        // at the top (Jason, 2026-12-14).
+        a.dock_mode_bar(true);
         idle(&mut a, &ctx);
         let before: Vec<Rect> = [Pane::Toolbox, Pane::ToolProperties, Pane::Items]
             .into_iter()
@@ -2417,6 +2420,9 @@ fn top_bar_collapses_to_a_thin_line() {
     let root = data_root();
     let ctx = Context::default();
     let mut a = launch(&root, &ctx);
+    // With the mode bar at the bottom (it ships at the top since Jason,
+    // 2026-12-14).
+    a.dock_mode_bar(true);
     idle(&mut a, &ctx);
     assert!(a.layouts.mode_bar_bottom);
     let logo = a.layouts.logo_rect.unwrap();

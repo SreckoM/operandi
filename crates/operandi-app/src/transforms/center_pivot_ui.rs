@@ -28,18 +28,14 @@ impl Operandi {
         }
     }
 
-    pub(crate) fn item_frame_mode_buttons(&mut self, ui: &mut Ui) {
-        for (mode, label) in [(Mode::Center, "Center"), (Mode::Pivot, "Pivot")] {
-            // UIC-22..24: text-only mode buttons with a lit active state.
-            // UIC-04/06: the effective binding and the mode's help topic.
-            let selected = self.editor.scene.selection.mode == mode;
-            let response = ui
-                .selectable_label(selected, format!("{label}{}", self.shortcut(label)))
-                .on_hover_text(format!("{label} selection mode{}", self.shortcut(label)));
-            self.help_region(response.rect, label);
-            if response.clicked() && !selected {
-                self.execute_from(operandi_core::command_record::Source::Button, label);
-            }
+    /// A click on Center or Pivot. Like Vertices, Edges and Polygons
+    /// (`run_button_action`), a second click on the lit button turns the
+    /// mode off and goes back to Items (#960).
+    pub(crate) fn click_item_frame_mode(&mut self, mode: Mode, label: &str) {
+        if self.editor.scene.selection.mode == mode {
+            self.run(Command::Mode(Mode::Item));
+        } else {
+            self.execute_from(operandi_core::command_record::Source::Button, label);
         }
     }
 
@@ -112,5 +108,29 @@ impl Operandi {
             }
             _ => self.set_position = Some(PositionDialog::Frame(dialog)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_second_click_on_center_or_pivot_goes_back_to_items() {
+        for (mode, label) in [(Mode::Center, "Center"), (Mode::Pivot, "Pivot")] {
+            let mut a = Operandi::empty();
+            a.click_item_frame_mode(mode, label);
+            assert_eq!(a.editor.scene.selection.mode, mode, "{}", a.status);
+            a.click_item_frame_mode(mode, label);
+            assert_eq!(a.editor.scene.selection.mode, Mode::Item, "{label}");
+        }
+    }
+
+    #[test]
+    fn center_and_pivot_switch_straight_to_each_other() {
+        let mut a = Operandi::empty();
+        a.click_item_frame_mode(Mode::Center, "Center");
+        a.click_item_frame_mode(Mode::Pivot, "Pivot");
+        assert_eq!(a.editor.scene.selection.mode, Mode::Pivot, "{}", a.status);
     }
 }

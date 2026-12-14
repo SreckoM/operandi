@@ -10,7 +10,8 @@ own **Falloffs** row, so a falloff shapes only the steps it's plugged into.
 1. In the **Mesh Stack**, click the arrow on the step's row to show its
    **Falloffs** row.
 2. Click **(Add Falloff)** under it.
-3. Under **New**, pick **Linear**, **Radial**, **Cylinder** or **Noise**.
+3. Under **New**, pick **Linear**, **Radial**, **Cylinder** or **Noise**
+   (a [Noise falloff](../deform/noise-falloff.md) has a **Noise Type** menu).
 
 The new falloff is fitted to the step's shape: a Linear falloff runs along
 a primitive's axis, from full at its top to nothing at its base. It is

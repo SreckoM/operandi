@@ -861,6 +861,9 @@ impl Operandi {
             && self.handle_hit(pos, r).is_none()
             && !self.haul_on_tool_control(pos, r)
             && let Some(kind) = {
+                // Shift is part of the Cmd+Shift stand-in for a right
+                // drag here, not percent snapping (PF-12).
+                self.handle_coarse = false;
                 let click = self.haul_click(which, modifiers);
                 self.begin_haul(which, pos, r, click)
             }

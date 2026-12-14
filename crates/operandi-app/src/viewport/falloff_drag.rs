@@ -109,12 +109,20 @@ impl Operandi {
             let own = operandi_core::falloff::own_space(
                 self.editor.scene.world_matrix(item.id).unwrap_or_default(),
             );
+            // PF-01: only the points the tool moves get a tint.
+            let acting = stack.acting_points(base, item.id);
             let weights: Vec<f32> = item
                 .mesh
                 .vertices
                 .iter()
                 .enumerate()
                 .map(|(i, &v)| {
+                    if acting
+                        .as_ref()
+                        .is_some_and(|on| !on.get(i).copied().unwrap_or(false))
+                    {
+                        return 0.;
+                    }
                     let p = self.editor.scene.world_point(item.id, v);
                     let own = own.transform_point3(v);
                     (stack.weight_at_local(p, own, i as u32, inputs) as f32).clamp(0., 1.)

@@ -64,6 +64,25 @@ pub(crate) struct State {
     pub icon_target: Option<(String, usize)>,
 }
 
+/// The command a not-yet-built slot runs (spec PIE-T6).
+pub(crate) const NOT_BUILT: &str = "operandi.pie.notBuilt";
+
+/// Why a not-yet-built slot is greyed: "Not built yet: <what>".
+pub(crate) fn not_built_reason(rest: &str) -> String {
+    let what = rest.trim();
+    let what = what
+        .get(..5)
+        .filter(|h| h.eq_ignore_ascii_case("what:"))
+        .map_or(what, |_| &what[5..])
+        .trim()
+        .trim_matches(|c| matches!(c, '"' | '{' | '}'));
+    if what.is_empty() {
+        "Not built yet".to_owned()
+    } else {
+        format!("Not built yet: {what}")
+    }
+}
+
 /// The pie that form `form` describes.
 pub(crate) fn pie_from_form(store: &FormStore, form: &Form) -> Pie {
     Pie {
@@ -74,6 +93,7 @@ pub(crate) fn pie_from_form(store: &FormStore, form: &Form) -> Pie {
             form.label.clone()
         },
         icons: form.icons,
+        icon_size: form.icon_size,
         entries: form
             .controls
             .iter()
@@ -680,4 +700,10 @@ pub(crate) fn register(r: &mut crate::command_handlers::Commands) {
         ],
         |a, c| a.pie_command(c.entry.name, c.rest),
     );
+    // A not-yet-built slot only says so (PIE-T6).
+    crate::command_handlers::on_words(r, &[NOT_BUILT], |a, c| {
+        let why = not_built_reason(c.rest);
+        a.last_failure = Some(why.clone());
+        a.status = why;
+    });
 }

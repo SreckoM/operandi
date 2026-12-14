@@ -60,7 +60,7 @@ enum Drag {
     },
     Zoom {
         last: Pos2,
-        time: bool,
+        axes: ZoomAxes,
     },
     /// Shift+right / Shift+middle: scale time or value around `at`.
     Scale {
@@ -91,6 +91,15 @@ enum Drag {
         index: usize,
         to: f64,
     },
+}
+
+/// Which axes a zoom drag scales (GE-20).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ZoomAxes {
+    Time,
+    Value,
+    /// The 3D view's own zoom chord (#1015): time and value together.
+    Both,
 }
 
 /// Which part of the Box Scale box a drag holds (GE-44).
@@ -1149,6 +1158,9 @@ impl Operandi {
             // GE-20: box zoom.
             return Drag::BoxZoom { from: p, to: p };
         }
+        if primary && let Some(drag) = self.graph_preset_view_drag(p, mods) {
+            return drag;
+        }
         if let Some(b) = boxed
             && let Some(part) = box_part(box_rect(&map, b), p)
         {
@@ -1174,7 +1186,11 @@ impl Operandi {
                 // Alt+Shift+middle zooms values, Alt+Shift+right times.
                 Drag::Zoom {
                     last: p,
-                    time: !middle,
+                    axes: if middle {
+                        ZoomAxes::Value
+                    } else {
+                        ZoomAxes::Time
+                    },
                 }
             } else {
                 Drag::Pan { last: p }
@@ -1219,6 +1235,26 @@ impl Operandi {
         Drag::Box { from: p, to: p }
     }
 
+    /// #1015: the left-button pan and zoom chords of the user's 3D
+    /// navigation preset (Preferences > Input) pan and zoom the graph too,
+    /// so "Operandi (native)" users get Alt+Shift+left pan and
+    /// Alt+Ctrl+left zoom. Only left-button chords are taken: the middle
+    /// and right buttons keep their GE-20/GE-40 graph meanings.
+    fn graph_preset_view_drag(&self, p: Pos2, mods: Modifiers) -> Option<Drag> {
+        match self
+            .input_preferences
+            .navigation
+            .navigation(PointerButton::Primary, mods)?
+        {
+            crate::input::NavigationKind::Pan => Some(Drag::Pan { last: p }),
+            crate::input::NavigationKind::Zoom => Some(Drag::Zoom {
+                last: p,
+                axes: ZoomAxes::Both,
+            }),
+            _ => None,
+        }
+    }
+
     /// A drag in progress: the pointer's place, or the view for pan and
     /// zoom drags.
     fn graph_drag_move(&mut self, p: Pos2, map: Map) {
@@ -1239,28 +1275,26 @@ impl Operandi {
                 self.graph.view = Some([map.f0 + df, map.f1 + df, map.v0 + dv, map.v1 + dv]);
                 *last = p;
             }
-            Some(Drag::Zoom { last, time }) => {
+            Some(Drag::Zoom { last, axes }) => {
                 let d = (p.x - last.x) as f64;
                 let k = (1.0 - d * 0.005).clamp(0.5, 2.0);
                 let (cf, cv) = (
                     map.f((map.rect.left() + map.rect.right()) / 2.),
                     map.v(map.rect.center().y),
                 );
-                self.graph.view = Some(if *time {
-                    [
-                        cf - (cf - map.f0) * k,
-                        cf + (map.f1 - cf) * k,
-                        map.v0,
-                        map.v1,
-                    ]
+                let time = matches!(axes, ZoomAxes::Time | ZoomAxes::Both);
+                let value = matches!(axes, ZoomAxes::Value | ZoomAxes::Both);
+                let (f0, f1) = if time {
+                    (cf - (cf - map.f0) * k, cf + (map.f1 - cf) * k)
                 } else {
-                    [
-                        map.f0,
-                        map.f1,
-                        cv - (cv - map.v0) * k,
-                        cv + (map.v1 - cv) * k,
-                    ]
-                });
+                    (map.f0, map.f1)
+                };
+                let (v0, v1) = if value {
+                    (cv - (cv - map.v0) * k, cv + (map.v1 - cv) * k)
+                } else {
+                    (map.v0, map.v1)
+                };
+                self.graph.view = Some([f0, f1, v0, v1]);
                 *last = p;
             }
             _ => {}

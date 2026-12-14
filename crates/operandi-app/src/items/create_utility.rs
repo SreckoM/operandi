@@ -44,9 +44,15 @@ fn utility_vec(
 }
 
 impl ToolFields for UtilityFields {
+    const HAUL_PANEL: Option<crate::haul_view::Panel> = Some(crate::haul_view::Panel::Utility);
     type P = Utility;
     fn params(app: &Operandi) -> Option<Utility> {
-        app.utility
+        // The Guides rows show the scene's guide, so Undo shows in them
+        // (they kept the last typed value; field sweep, 2026-12-14).
+        match app.utility {
+            Some(Utility::Guides(edit)) => Some(Utility::Guides(app.guide_in_scene(edit))),
+            u => u,
+        }
     }
     fn form(app: &Operandi, u: &Utility) -> ToolForm<Utility> {
         use Utility as U;

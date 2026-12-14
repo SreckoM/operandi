@@ -6,8 +6,8 @@ New MeshBlend
   Solid Sketch
   Topology Pen
 > Subdivision
-  Toggle Subdivision	Tab
-  Toggle Catmull-Clark	Shift+Tab
+  Toggle Subdivision	Shift+Tab
+  Toggle Catmull-Clark	Tab
   Freeze
 > Polygon
   Smooth Shift
@@ -78,8 +78,8 @@ New MeshBlend
   Solid Sketch
   Topology Pen
 > Subdivision
-  Toggle Subdivision	Tab
-  Toggle Catmull-Clark	Shift+Tab
+  Toggle Subdivision	Shift+Tab
+  Toggle Catmull-Clark	Tab
   Freeze
 > Polygon
   Smooth Shift
@@ -150,8 +150,8 @@ New MeshBlend
   Solid Sketch
   Topology Pen
 > Subdivision
-  Toggle Subdivision	Tab
-  Toggle Catmull-Clark	Shift+Tab
+  Toggle Subdivision	Shift+Tab
+  Toggle Catmull-Clark	Tab
   Freeze
 > Polygon
   Smooth Shift
@@ -222,8 +222,8 @@ New MeshBlend
   Solid Sketch
   Topology Pen
 > Subdivision
-  Toggle Subdivision	Tab
-  Toggle Catmull-Clark	Shift+Tab
+  Toggle Subdivision	Shift+Tab
+  Toggle Catmull-Clark	Tab
   Freeze
 > Polygon
   Smooth Shift
@@ -294,8 +294,8 @@ New MeshBlend
   Solid Sketch
   Topology Pen
 > Subdivision
-  Toggle Subdivision	Tab
-  Toggle Catmull-Clark	Shift+Tab
+  Toggle Subdivision	Shift+Tab
+  Toggle Catmull-Clark	Tab
   Freeze
 > Polygon
   Smooth Shift
@@ -366,8 +366,8 @@ New MeshBlend
   Solid Sketch
   Topology Pen
 > Subdivision
-  Toggle Subdivision	Tab
-  Toggle Catmull-Clark	Shift+Tab
+  Toggle Subdivision	Shift+Tab
+  Toggle Catmull-Clark	Tab
   Freeze
 > Polygon
   Smooth Shift
@@ -438,8 +438,8 @@ New MeshBlend (greyed: Finish the open dialog, menu or drag first)
   Solid Sketch (greyed: Finish the open dialog, menu or drag first)
   Topology Pen (greyed: Finish the open dialog, menu or drag first)
 > Subdivision
-  Toggle Subdivision	Tab (greyed: Finish the open dialog, menu or drag first)
-  Toggle Catmull-Clark	Shift+Tab (greyed: Finish the open dialog, menu or drag first)
+  Toggle Subdivision	Shift+Tab (greyed: Finish the open dialog, menu or drag first)
+  Toggle Catmull-Clark	Tab (greyed: Finish the open dialog, menu or drag first)
   Freeze (greyed: Finish the open dialog, menu or drag first)
 > Polygon
   Smooth Shift (greyed: Finish the open dialog, menu or drag first)
@@ -510,8 +510,8 @@ New MeshBlend
   Solid Sketch
   Topology Pen
 > Subdivision
-  Toggle Subdivision	Tab
-  Toggle Catmull-Clark	Shift+Tab
+  Toggle Subdivision	Shift+Tab
+  Toggle Catmull-Clark	Tab
   Freeze
 > Polygon
   Smooth Shift

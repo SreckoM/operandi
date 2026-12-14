@@ -1068,6 +1068,7 @@ pub(crate) struct SketchP {
 }
 
 impl ToolFields for SolidSketchFields {
+    const HAUL_PANEL: Option<crate::haul_view::Panel> = Some(crate::haul_view::Panel::SolidSketch);
     type P = SketchP;
     fn params(app: &Operandi) -> Option<SketchP> {
         let s = app.editor.session.solid_sketch.as_ref()?;

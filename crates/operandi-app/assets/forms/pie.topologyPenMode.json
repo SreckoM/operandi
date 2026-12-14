@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "pie.topologyPenMode",
+  "label": "Mode",
+  "style": "pie",
+  "icons": "text",
+  "controls": [
+    {
+      "command": "operandi.pie.toolOption tool:{Topology Pen} attr:pen_mode value:Move",
+      "label": "Move"
+    },
+    {
+      "command": "operandi.pie.toolOption tool:{Topology Pen} attr:pen_mode value:Duplicate",
+      "label": "Duplicate"
+    },
+    {
+      "command": "operandi.pie.toolOption tool:{Topology Pen} attr:pen_mode value:Remove",
+      "label": "Remove"
+    },
+    {
+      "command": "operandi.pie.toolOption tool:{Topology Pen} attr:pen_mode value:Split",
+      "label": "Split"
+    },
+    {
+      "command": "operandi.pie.toolOption tool:{Topology Pen} attr:pen_mode value:{Add Loop}",
+      "label": "Add Loop"
+    },
+    {
+      "space": 0
+    },
+    {
+      "space": 0
+    },
+    {
+      "space": 0
+    }
+  ]
+}

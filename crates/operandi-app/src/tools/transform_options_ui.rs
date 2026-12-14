@@ -93,46 +93,51 @@ impl Operandi {
                     );
                 }
             }
-            Tool::RadialAlign => radial_handle_rows(f),
+            Tool::RadialAlign => radial_handle_rows(f, p.hands_on.radial_center.is_some()),
             _ => {}
         }
     }
 }
 
-/// Radial Align's Center and Radial Handle X/Y/Z (TX-07): stored and
-/// greyed. Typing them didn't change the reference's result; they place
-/// its on-screen handles, which ours don't have yet.
-fn radial_handle_rows(f: &mut ToolForm<LiveP>) {
-    type Get = fn(&LiveP) -> DVec3;
-    type Set = fn(&mut LiveP, usize, f64) -> std::result::Result<(), String>;
-    let rows: [(&str, &str, Get, Set); 2] = [
-        (
-            "radial_center",
-            "Center",
-            |p| p.params.hands_on.radial_center,
-            |p, a, v| {
-                p.params.hands_on.radial_center[a] = v;
-                Ok(())
-            },
-        ),
-        (
-            "radial_handle",
-            "Radial Handle",
-            |p| p.params.hands_on.radial_handle,
-            |p, a, v| {
-                p.params.hands_on.radial_handle[a] = v;
-                Ok(())
-            },
-        ),
-    ];
-    for (key, label, get, set) in rows {
-        for field in tf::vector(key, label, form::Unit::Distance, get, set) {
-            f.field(
-                field
-                    .tip("Where the on-screen handle sits; it doesn't change the result")
-                    .enabled_if(false, NOT_MEASURED),
-            );
-        }
+/// Radial Align's Center and Radial Handle X/Y/Z (TX-07): where its
+/// on-screen handles sit. Typing them didn't change the reference's
+/// result. Center fills in when a click in the view places the handles
+/// (PF-11a) and then moves the centre gizmo; Radial Handle stays stored
+/// only (the edge point follows Radius and Start Angle).
+fn radial_handle_rows(f: &mut ToolForm<LiveP>, placed: bool) {
+    let center = tf::vector(
+        "radial_center",
+        "Center",
+        form::Unit::Distance,
+        |p: &LiveP| p.params.hands_on.radial_center.unwrap_or_default(),
+        |p, a, v| {
+            p.params.hands_on.radial_center.get_or_insert_default()[a] = v;
+            Ok(())
+        },
+    );
+    for field in center {
+        f.field(
+            field
+                .tip("Where the centre handle sits; it doesn't change the result")
+                .enabled_if(placed, "Click in the view to place the handles"),
+        );
+    }
+    let handle = tf::vector(
+        "radial_handle",
+        "Radial Handle",
+        form::Unit::Distance,
+        |p: &LiveP| p.params.hands_on.radial_handle,
+        |p, a, v| {
+            p.params.hands_on.radial_handle[a] = v;
+            Ok(())
+        },
+    );
+    for field in handle {
+        f.field(
+            field
+                .tip("Where the on-screen handle sits; it doesn't change the result")
+                .enabled_if(false, NOT_MEASURED),
+        );
     }
 }
 

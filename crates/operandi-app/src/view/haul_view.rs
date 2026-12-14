@@ -18,8 +18,7 @@
 //! A button the user gave a value beats the tool's built-in drag for it
 //! (`begin_user_haul`), never its handles or navigation, and a click
 //! without a drag still does the old click's job.
-use crate::form::{Kind, Unit};
-use crate::tool_form::{Bind, ToolFields};
+use crate::form::Unit;
 use crate::*;
 use operandi_core::haul::{self, Axis, Button, Rate, Slot, Tracker, feel};
 
@@ -57,6 +56,38 @@ pub(crate) struct Locked {
     rate: Rate,
     /// The last value the tool took (the field may clamp).
     shown: f64,
+    /// A percentage: Ctrl and Shift snap it instead of slowing it (PF-12).
+    percent: bool,
+}
+
+impl Locked {
+    /// The value after `distance` pixels of pointer travel, `speed` of
+    /// which count; a percentage with a snap `step` lands on it (PF-12)
+    /// and takes the whole travel, as Ctrl snaps it instead of slowing it.
+    fn target(&self, distance: f32, speed: f32, step: Option<f64>) -> f64 {
+        if self.percent
+            && let Some(step) = step
+        {
+            let value = self.start + haul::change(distance, self.rate);
+            return crate::controls::percent_snap::snap(value, step);
+        }
+        self.start + haul::change(distance * speed, self.rate)
+    }
+}
+
+/// One pointer move of a haul: the distance along the locked axis, the
+/// share of it that counts (Ctrl's slow-down) and the percent snap step.
+#[derive(Clone, Copy)]
+struct Travel {
+    distance: f32,
+    speed: f32,
+    percent_step: Option<f64>,
+}
+
+impl Travel {
+    fn value(self, locked: &Locked) -> f64 {
+        locked.target(self.distance, self.speed, self.percent_step)
+    }
 }
 
 /// Whose values a haul drives: the live editor tool, or a create tool
@@ -73,6 +104,11 @@ pub(crate) enum Owner {
         row: &'static haul::Row,
         gesture: u64,
     },
+    /// A tool whose Tool Properties have their own panel and no editor
+    /// [`Tool`] (Bridge, Spike, the brushes ...), or a section shown
+    /// under any tool's rows (the falloff, Constrain to Background).
+    /// Jason 2026-12-14: any number on a tool can take a haul.
+    Panel(Panel),
 }
 impl Owner {
     /// The factory row, if the table has one.
@@ -81,6 +117,7 @@ impl Owner {
             Owner::Tool(t) => haul::row(t),
             Owner::Session(s) => haul::session_row(s),
             Owner::Op { row, .. } => Some(row),
+            Owner::Panel(_) => None,
         }
     }
     /// The owner's stable id for the user's hauls (`haul::overrides`):
@@ -90,6 +127,7 @@ impl Owner {
             Owner::Tool(t) => format!("Tool:{t:?}"),
             Owner::Session(s) => format!("Session:{s:?}"),
             Owner::Op { row, .. } => format!("Op:{}", row.tool),
+            Owner::Panel(p) => format!("Panel:{p:?}"),
         }
     }
 }
@@ -113,14 +151,17 @@ pub(crate) struct HaulDrag {
     /// How much of the pointer's travel counts: Ctrl (held at the press)
     /// makes a right drag ten times finer (DT-22).
     speed: f32,
+    /// The step percentages snap to: Ctrl (1 %) or Shift (10 %) held at the
+    /// press (PF-12, `percent_snap.rs`).
+    percent_step: Option<f64>,
 }
 
 /// A field's number, unit and greying, as the haul needs them.
-struct FieldInfo {
-    value: f64,
-    unit: Unit,
-    label: String,
-    greyed: Option<String>,
+pub(crate) struct FieldInfo {
+    pub(crate) value: f64,
+    pub(crate) unit: Unit,
+    pub(crate) label: String,
+    pub(crate) greyed: Option<String>,
 }
 
 /// Mac stand-ins for the buttons a trackpad lacks (DL-Q04, provisional):
@@ -158,9 +199,29 @@ pub(crate) enum Panel {
     Cone,
     Ellipsoid,
     Shape,
+    Bridge,
+    Spike,
+    Reduction,
+    EdgeInsert,
+    Draw,
+    Pen,
+    SolidSketch,
+    Sculpt,
+    Utility,
+    /// Sections under any tool's rows.
+    Falloff,
+    Background,
 }
+impl Panel {
+    /// A section under the tool's own rows rather than a tool's panel.
+    pub(crate) fn is_section(self) -> bool {
+        matches!(self, Panel::Falloff | Panel::Background)
+    }
+}
+
 pub(crate) fn panel(owner: Owner) -> Panel {
     let tool = match owner {
+        Owner::Panel(p) => return p,
         Owner::Tool(tool) => tool,
         Owner::Session(haul::Session::Cone) => return Panel::Cone,
         Owner::Session(haul::Session::Ellipsoid) => return Panel::Ellipsoid,
@@ -177,106 +238,18 @@ pub(crate) fn panel(owner: Owner) -> Panel {
     }
 }
 
-fn field_info<T: ToolFields>(app: &Operandi, key: &str) -> Option<FieldInfo> {
-    let p = T::params(app)?;
-    let form = T::form(app, &p);
-    let field = form.fields().into_iter().find(|f| f.row.key == key)?;
-    let (Bind::Number { get, .. }, Kind::Number { unit, .. }) = (&field.bind, &field.row.kind)
-    else {
-        return None;
-    };
-    Some(FieldInfo {
-        value: get(&p),
-        unit: *unit,
-        label: field.row.label.clone(),
-        greyed: field.disabled_tip.clone(),
-    })
-}
-
-/// Write `value` through field `key`'s own setter and publish it. Returns
-/// the value the tool then shows.
-fn field_set<T: ToolFields>(app: &mut Operandi, key: &str, value: f64) -> Result<f64> {
-    let p = T::params(app).ok_or("The tool isn't active")?;
-    let form = T::form(app, &p);
-    let field = form
-        .fields()
-        .into_iter()
-        .find(|f| f.row.key == key)
-        .ok_or_else(|| format!("{key} isn't on this tool's panel"))?;
-    let Bind::Number { get, set } = &field.bind else {
-        return Err(format!("{key} isn't a number"));
-    };
-    let mut q = p.clone();
-    set(&mut q, value)?;
-    T::publish(app, q)?;
-    T::published(app);
-    let p = T::params(app).ok_or("The tool isn't active")?;
-    Ok(get(&p))
-}
-
-/// Write several values through their fields' own setters on one copy of
-/// the tool's values, then publish once (FreeHaul: one update per frame).
-/// A setter that refuses leaves that value as it was. Returns what each
-/// field then shows, in order.
-fn fields_set<T: ToolFields>(app: &mut Operandi, values: &[(String, f64)]) -> Result<Vec<f64>> {
-    let p = T::params(app).ok_or("The tool isn't active")?;
-    let form = T::form(app, &p);
-    let fields = form.fields();
-    let number = |key: &str| {
-        fields.iter().find_map(|f| match &f.bind {
-            Bind::Number { get, set } if f.row.key == key => Some((get.clone(), set.clone())),
-            _ => None,
-        })
-    };
-    let binds: Vec<_> = values.iter().map(|(key, _)| number(key)).collect();
-    let mut q = p.clone();
-    for ((_, value), bind) in values.iter().zip(&binds) {
-        if let Some((_, set)) = bind {
-            let _ = set(&mut q, *value);
-        }
-    }
-    T::publish(app, q)?;
-    T::published(app);
-    let p = T::params(app).ok_or("The tool isn't active")?;
-    Ok(values
-        .iter()
-        .zip(&binds)
-        .map(|((_, value), bind)| bind.as_ref().map_or(*value, |(get, _)| get(&p)))
-        .collect())
-}
-
 impl Operandi {
     fn haul_field(&self, owner: Owner, key: &str) -> Option<FieldInfo> {
         if let Owner::Op { op, .. } = owner {
             return self.op_haul_field(op, key);
         }
-        match panel(owner) {
-            Panel::Live => field_info::<crate::live_fields::LiveFields>(self, key),
-            Panel::Primitive => field_info::<crate::primitive_panel::PrimitiveFields>(self, key),
-            Panel::Surface => field_info::<crate::smooth_shift_panel::SurfaceFields>(self, key),
-            Panel::Cone => field_info::<crate::cone_panel::ConeFields>(self, key),
-            Panel::Ellipsoid => field_info::<crate::ellipsoid_panel::EllipsoidFields>(self, key),
-            Panel::Shape => field_info::<crate::shape_panel::ShapeFields>(self, key),
-        }
+        self.panel_haul_field(panel(owner), key)
     }
     fn haul_set(&mut self, owner: Owner, key: &str, value: f64) -> Result<f64> {
         if let Owner::Op { op, gesture, .. } = owner {
             return self.op_haul_set(op, gesture, key, value);
         }
-        match panel(owner) {
-            Panel::Cone => field_set::<crate::cone_panel::ConeFields>(self, key, value),
-            Panel::Ellipsoid => {
-                field_set::<crate::ellipsoid_panel::EllipsoidFields>(self, key, value)
-            }
-            Panel::Shape => field_set::<crate::shape_panel::ShapeFields>(self, key, value),
-            Panel::Live => field_set::<crate::live_fields::LiveFields>(self, key, value),
-            Panel::Primitive => {
-                field_set::<crate::primitive_panel::PrimitiveFields>(self, key, value)
-            }
-            Panel::Surface => {
-                field_set::<crate::smooth_shift_panel::SurfaceFields>(self, key, value)
-            }
-        }
+        self.panel_haul_set(panel(owner), key, value)
     }
 
     /// Several values at once, one publish (`fields_set`); a Mesh Stack op
@@ -288,14 +261,7 @@ impl Operandi {
                 .map(|(key, v)| self.op_haul_set(op, gesture, key, *v).unwrap_or(*v))
                 .collect());
         }
-        match panel(owner) {
-            Panel::Cone => fields_set::<crate::cone_panel::ConeFields>(self, values),
-            Panel::Ellipsoid => fields_set::<crate::ellipsoid_panel::EllipsoidFields>(self, values),
-            Panel::Shape => fields_set::<crate::shape_panel::ShapeFields>(self, values),
-            Panel::Live => fields_set::<crate::live_fields::LiveFields>(self, values),
-            Panel::Primitive => fields_set::<crate::primitive_panel::PrimitiveFields>(self, values),
-            Panel::Surface => fields_set::<crate::smooth_shift_panel::SurfaceFields>(self, values),
-        }
+        self.panel_haul_set_many(panel(owner), values)
     }
 
     /// What `slot` drives for `owner`: the factory row with the user's
@@ -343,9 +309,22 @@ impl Operandi {
     /// The tool whose Tool Properties a haul icon belongs to (UIC-326):
     /// the live tool, else the armed create session, whatever its hauls.
     pub(crate) fn haul_panel_owner(&self) -> Option<Owner> {
-        match self.editor.session.live.as_ref() {
-            Some(live) => Some(Owner::Tool(live.tool)),
-            None => self.haul_session_any().map(Owner::Session),
+        use crate::window_layout::panels::ToolPanel as T;
+        let own = |p| Some(Owner::Panel(p));
+        match self.tool_panel_kind() {
+            T::Bridge => own(Panel::Bridge),
+            T::Spike => own(Panel::Spike),
+            T::Reduction => own(Panel::Reduction),
+            T::EdgeInsert => own(Panel::EdgeInsert),
+            T::Draw => own(Panel::Draw),
+            T::Pen => own(Panel::Pen),
+            T::SolidSketch => own(Panel::SolidSketch),
+            T::Sculpt => own(Panel::Sculpt),
+            T::Utility => own(Panel::Utility),
+            _ => match self.editor.session.live.as_ref() {
+                Some(live) => Some(Owner::Tool(live.tool)),
+                None => self.haul_session_any().map(Owner::Session),
+            },
         }
     }
 
@@ -393,6 +372,34 @@ impl Operandi {
             .map(Owner::Tool)
             .or_else(|| self.haul_session(button).map(Owner::Session))
             .or_else(|| self.haul_op(button))
+            .or_else(|| self.haul_panel(button))
+    }
+
+    /// A tool panel or section the user's hauls claim `button` for (Jason
+    /// 2026-12-14: any number on a tool): the tool's own panel when no
+    /// editor tool or create session owns Tool Properties, then the
+    /// falloff and Constrain to Background sections. These have no
+    /// factory hauls, so only the user's choices claim.
+    fn haul_panel(&self, button: Button) -> Option<Owner> {
+        let own = match self.haul_panel_owner() {
+            Some(Owner::Panel(p)) => Some(p),
+            _ => None,
+        };
+        let sections = [
+            self.editor
+                .spatial_falloff
+                .is_some()
+                .then_some(Panel::Falloff),
+            self.editor
+                .background_constraint
+                .is_some()
+                .then_some(Panel::Background),
+        ];
+        std::iter::once(own)
+            .chain(sections)
+            .flatten()
+            .map(Owner::Panel)
+            .find(|o| self.haul_claims(*o, button))
     }
 
     /// The owner, when the user (not the factory table) gave `button` a
@@ -535,6 +542,10 @@ impl Operandi {
             metres_per_pixel: self.camera.distance / (r.height() as f64 * 0.9),
             started: false,
             speed,
+            percent_step: crate::controls::percent_snap::step(
+                self.handle_constrain,
+                self.handle_coarse,
+            ),
         })))
     }
 
@@ -625,6 +636,7 @@ impl Operandi {
                 continue;
             }
             locked.push(Locked {
+                percent: info.unit == Unit::Percent || key == "loop_slice_position",
                 rate: self.haul_rate(&key, info.unit, drag.metres_per_pixel),
                 key,
                 label: info.label,
@@ -651,7 +663,11 @@ impl Operandi {
             drag.locked = Some(self.haul_lock(drag, axis));
         }
         let owner = drag.owner;
-        let travel = distance * drag.speed;
+        let travel = Travel {
+            distance,
+            speed: drag.speed,
+            percent_step: drag.percent_step,
+        };
         let Some(locked) = drag.locked.as_mut() else {
             return;
         };
@@ -664,8 +680,8 @@ impl Operandi {
 
     /// One value: written alone, so a value past the field's limit can
     /// step back to the limit.
-    fn haul_one(&mut self, owner: Owner, locked: &mut Locked, travel: f32) {
-        let value = locked.start + haul::change(travel, locked.rate);
+    fn haul_one(&mut self, owner: Owner, locked: &mut Locked, travel: Travel) {
+        let value = travel.value(locked);
         if (value - locked.shown).abs() < 1e-12 {
             return;
         }
@@ -700,10 +716,10 @@ impl Operandi {
     /// Several values (UIC-326): all written on one copy of the tool's
     /// values and published once. A field that clamps or refuses keeps
     /// its last value; a combined result the tool refuses drops the frame.
-    fn haul_many(&mut self, owner: Owner, locked: &mut [Locked], travel: f32) {
+    fn haul_many(&mut self, owner: Owner, locked: &mut [Locked], travel: Travel) {
         let values: Vec<(String, f64)> = locked
             .iter()
-            .map(|l| (l.key.clone(), l.start + haul::change(travel, l.rate)))
+            .map(|l| (l.key.clone(), travel.value(l)))
             .collect();
         if values
             .iter()
@@ -791,5 +807,32 @@ trait StartPos {
 impl StartPos for Tracker {
     fn start_pos(&self) -> Pos2 {
         pos2(self.start[0], self.start[1])
+    }
+}
+
+#[cfg(test)]
+mod percent_snap_tests {
+    use super::*;
+
+    fn locked(percent: bool) -> Locked {
+        Locked {
+            key: "k".into(),
+            label: "K".into(),
+            start: 37.4,
+            rate: Rate::PerPixel(0.5),
+            shown: 37.4,
+            percent,
+        }
+    }
+
+    /// PF-12 (Jason 2026-12-14): Ctrl snaps a percentage to whole percents
+    /// and Shift to tens, at full speed; a distance keeps Ctrl's slow-down.
+    #[test]
+    fn percent_hauls_snap_and_distances_slow() {
+        let fine = Some(1.);
+        assert_eq!(locked(true).target(10., 0.1, fine), 42.);
+        assert_eq!(locked(true).target(10., 1., Some(10.)), 40.);
+        assert!((locked(true).target(10., 1., None) - 42.4).abs() < 1e-9);
+        assert!((locked(false).target(10., 0.1, fine) - 37.9).abs() < 1e-9);
     }
 }

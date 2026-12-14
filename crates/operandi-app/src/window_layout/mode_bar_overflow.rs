@@ -15,7 +15,8 @@ use egui::containers::PopupCloseBehavior;
 pub(crate) enum ModeBarPart {
     /// Vertices, Edges, Polygons (MB-01..15).
     Components,
-    /// Materials (polygon tag) mode and its tag type (Note 04).
+    /// Materials (polygon tag) mode and its tag type (Note 04), then the
+    /// nested Center / Pivot button to its right (Jason, 2026-12-14).
     Tags,
     ActionCenter,
     Falloff,
@@ -53,7 +54,7 @@ impl ModeBarPart {
     pub(crate) fn name(self) -> &'static str {
         match self {
             ModeBarPart::Components => "Selection Modes",
-            ModeBarPart::Tags => "Materials Mode",
+            ModeBarPart::Tags => "Materials, Center and Pivot",
             ModeBarPart::ActionCenter => "Action Center",
             ModeBarPart::Falloff => "Falloff",
             ModeBarPart::Symmetry => "Symmetry",
@@ -201,9 +202,11 @@ impl Operandi {
                     let response = self.component_button(ui, button);
                     self.variant_click(ui, button, &response);
                 }
-                self.item_frame_mode_buttons(ui);
             }
-            ModeBarPart::Tags => self.tag_mode_controls(ui),
+            ModeBarPart::Tags => {
+                self.tag_mode_controls(ui);
+                self.center_pivot_button(ui);
+            }
             ModeBarPart::ActionCenter => self.action_center_button(ui),
             ModeBarPart::Falloff => self.falloff_button(ui),
             ModeBarPart::Symmetry => self.symmetry_menu(ui),

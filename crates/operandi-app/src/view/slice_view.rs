@@ -16,13 +16,29 @@ const SLICE_BASE: u64 = 1 << 62;
 /// Screen distance (points) at which a press grabs a point, handle or bar.
 pub(crate) const GRAB: f32 = 8.;
 
+/// Line width (points) of the current Loop Slice loop drawn on the model.
+const CURRENT_LOOP_WIDTH: f32 = 2.;
+
+/// Loop Slice's current loop on the model (PF-06), with what it was cut
+/// from: the options, Symmetry and the base item (id, points, polygons;
+/// the base stays put for the whole session).
+pub(crate) struct CurrentLoop {
+    key: (
+        operandi_core::LoopSlice,
+        operandi_core::Symmetry,
+        u64,
+        usize,
+        usize,
+    ),
+    segments: Vec<(DVec3, DVec3)>,
+}
+
 /// A Slice tool drag in progress.
 #[derive(Clone)]
 pub enum SliceDrag {
-    /// Loop Slice: slice `index` along the slider bar.
-    LoopSlider {
-        index: usize,
-    },
+    /// Loop Slice: the current slice along the slider bar (PF-06: Symmetry
+    /// can renumber it mid-drag, so the drag follows `current`).
+    LoopSlider,
     /// Loop Slice: one of the bar's end dots (`right` or left).
     LoopBarEnd {
         right: bool,
@@ -269,6 +285,12 @@ impl Operandi {
         }
         let drag = match (tool, button) {
             (Tool::LoopSlice, PointerButton::Primary) => self.loop_slice_press(p, pos, r, mods),
+            // PF-06: a middle click on the bar makes the nearest slice
+            // current; elsewhere the middle button hauls (Current).
+            (Tool::LoopSlice, PointerButton::Middle) if self.loop_slice_bar_hit(&p, pos, r) => {
+                self.loop_slice_pick_current(p, pos, r);
+                None
+            }
             (Tool::EdgeSlice, PointerButton::Primary) => self.edge_slice_press(p, pos, r, mods),
             (Tool::PolygonSlice, PointerButton::Primary) => {
                 self.polygon_slice_press(p, pos, r, mods)
@@ -329,15 +351,13 @@ impl Operandi {
                 LoopSliceEdit::Move => {
                     let (index, _) = nearest?;
                     o.set_position(index, t);
-                    let index = o.current;
                     self.slice_publish(p);
-                    return Some(SliceDrag::LoopSlider { index });
+                    return Some(SliceDrag::LoopSlider);
                 }
                 LoopSliceEdit::Add => {
                     o.add(t);
-                    let index = o.current;
                     self.slice_publish(p);
-                    return Some(SliceDrag::LoopSlider { index });
+                    return Some(SliceDrag::LoopSlider);
                 }
                 LoopSliceEdit::Remove => {
                     if let Some((index, distance)) = nearest
@@ -355,6 +375,27 @@ impl Operandi {
         }
         self.loop_slice_pick_ring(p, pos, r, mods);
         None
+    }
+
+    /// The slice nearest `pos` along the bar becomes current, without
+    /// moving (PF-06): it draws in the current colour and Current and
+    /// Position show it.
+    pub(crate) fn loop_slice_pick_current(&mut self, mut p: Parameters, pos: Pos2, r: Rect) {
+        let o = &mut p.slice.loop_slice;
+        let (left, right) = bar_ends(o, r);
+        let t = ((pos.x - left.x) / (right.x - left.x).max(1.)) as f64;
+        let nearest = o
+            .positions
+            .iter()
+            .enumerate()
+            .min_by(|a, b| (a.1 - t).abs().total_cmp(&(b.1 - t).abs()))
+            .map(|(i, _)| i);
+        if let Some(index) = nearest
+            && index != o.current
+        {
+            o.current = index;
+            self.slice_publish(p);
+        }
     }
 
     /// A click on an edge picks the ring (Shift adds one; provisional,
@@ -704,11 +745,14 @@ impl Operandi {
         };
         match drag {
             SliceDrag::Path(_) | SliceDrag::Contour { .. } => {}
-            SliceDrag::LoopSlider { index } => {
+            SliceDrag::LoopSlider => {
                 let o = &mut p.slice.loop_slice;
                 let (left, right) = bar_ends(o, r);
                 let t = ((pos.x - left.x) / (right.x - left.x).max(1.)) as f64;
-                o.set_position(*index, t);
+                // The slice being dragged is the current one: Symmetry can
+                // renumber it when it crosses the middle (PF-06).
+                let index = o.current;
+                o.set_position(index, t);
             }
             SliceDrag::LoopBarEnd { right } => {
                 let o = &mut p.slice.loop_slice;
@@ -803,6 +847,55 @@ impl Operandi {
     }
 
     /// Overlays of the active Slice tool.
+    /// Loop Slice's current loop, in world space: cut once per change of
+    /// options and kept (PF-06).
+    fn current_loop_world(&self, p: &Parameters) -> Vec<(DVec3, DVec3)> {
+        let Some(live) = self.editor.session.live.as_ref() else {
+            return Vec::new();
+        };
+        let Some(item) = live.base.active() else {
+            return Vec::new();
+        };
+        let symmetry = self.editor.active_symmetry();
+        let key = (
+            p.slice.loop_slice.clone(),
+            symmetry,
+            item.id,
+            item.mesh.vertices.len(),
+            item.mesh.faces.len(),
+        );
+        let mut cache = self.loop_slice_highlight.borrow_mut();
+        if cache.as_ref().is_none_or(|c| c.key != key) {
+            let local =
+                operandi_core::slice::loop_slice_current_loop(&live.base, &p.slice, symmetry)
+                    .unwrap_or_default();
+            let world = live.base.world_matrix(item.id).unwrap_or_default();
+            let segments = local
+                .into_iter()
+                .map(|(a, b)| (world.transform_point3(a), world.transform_point3(b)))
+                .collect();
+            *cache = Some(CurrentLoop { key, segments });
+        }
+        cache
+            .as_ref()
+            .map(|c| c.segments.clone())
+            .unwrap_or_default()
+    }
+
+    /// Jason 2026-12-14 (PF-06): the loop the bar's orange marker points at
+    /// shows on the model in the same orange; the other loops keep their
+    /// usual colour.
+    fn draw_current_loop(&self, painter: &egui::Painter, r: Rect, p: &Parameters, color: Color32) {
+        let stroke = Stroke::new(CURRENT_LOOP_WIDTH, color);
+        for (a, b) in self.current_loop_world(p) {
+            if let (Some((a, _)), Some((b, _))) =
+                (self.camera.project(a, r), self.camera.project(b, r))
+            {
+                painter.line_segment([a, b], stroke);
+            }
+        }
+    }
+
     pub(crate) fn draw_slice(&self, painter: &egui::Painter, r: Rect) {
         let Some(tool) = self.slice_tool() else {
             return;
@@ -822,7 +915,13 @@ impl Operandi {
                 for end in [left, right] {
                     painter.circle_filled(end, 4., bar);
                 }
-                for (i, &t) in o.positions.iter().enumerate() {
+                self.draw_current_loop(painter, r, &p, point);
+                // The current slice draws last, on top of any it overlaps.
+                let order = (0..o.positions.len())
+                    .filter(|&i| i != o.current)
+                    .chain((o.current < o.positions.len()).then_some(o.current));
+                for i in order {
+                    let t = o.positions[i];
                     let x = left.x + (right.x - left.x) * t as f32;
                     let tip = pos2(x, left.y + 2.);
                     let color = if i == o.current { point } else { bar };

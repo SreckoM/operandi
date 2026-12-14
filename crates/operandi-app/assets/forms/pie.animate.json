@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "pie.animate",
+  "label": "Animate",
+  "style": "pie",
+  "icons": "text",
+  "controls": [
+    {
+      "command": "Key Selected Items",
+      "label": "Key Animated Items"
+    },
+    {
+      "command": "operandi.key.apply",
+      "label": "Apply Changes"
+    },
+    {
+      "command": "Next Key",
+      "label": "Next Key"
+    },
+    {
+      "command": "operandi.view.playblast scale:0.5",
+      "label": "Preview GL 1/2"
+    },
+    {
+      "command": "Play/Stop",
+      "label": "Play"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{a floating view through the render camera}",
+      "label": "Camera View"
+    },
+    {
+      "command": "Previous Key",
+      "label": "Previous Key"
+    },
+    {
+      "command": "operandi.key.discard",
+      "label": "Discard Changes"
+    }
+  ]
+}

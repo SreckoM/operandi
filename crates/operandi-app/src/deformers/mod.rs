@@ -17,6 +17,8 @@ pub(crate) mod falloff_batch5_tests;
 pub(crate) mod falloff_batch6_tests;
 #[cfg(test)]
 pub(crate) mod falloff_noise_scale_tests;
+#[cfg(test)]
+pub(crate) mod falloff_noise_type_tests;
 pub(crate) mod falloff_panel;
 #[cfg(test)]
 pub(crate) mod falloff_panel_tests;
@@ -26,5 +28,7 @@ pub(crate) mod soft_move_falloff_tests;
 pub(crate) mod surface_tool_states_live_tests;
 #[cfg(test)]
 pub(crate) mod tweak_tests;
+#[cfg(test)]
+pub(crate) mod weight_map_menus_tests;
 #[cfg(test)]
 pub(crate) mod weights_distortion_tests;

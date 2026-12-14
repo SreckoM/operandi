@@ -5,6 +5,7 @@
 #[cfg(test)]
 pub(crate) mod absolute_scaling_tests;
 pub(crate) mod absolute_scaling_ui;
+pub(crate) mod center_pivot_button;
 pub(crate) mod center_pivot_ui;
 pub(crate) mod scale_offset_dialog;
 #[cfg(test)]

@@ -210,6 +210,21 @@ fn animate_dialogs_use_the_shared_command_dialog() {
             built.contains(" start:"),
             "{kind}: the fields go into the line: {built}"
         );
+        // Field sweep 2026-12-14: frame rows are whole-number fields, so
+        // they drag; the line still carries plain frame numbers.
+        let start = form.rows.iter().find(|r| r.key == "start").unwrap();
+        assert!(
+            matches!(
+                start.kind,
+                crate::form::Kind::Number {
+                    unit: crate::form::Unit::Count,
+                    ..
+                }
+            ),
+            "{kind}: {:?}",
+            start.kind
+        );
+        assert!(!built.contains(" start:0."), "{kind}: {built}");
         a.anim_ui.dialog = None;
     }
     // Time Settings edits live (its rows apply at once), so it keeps its own panel.

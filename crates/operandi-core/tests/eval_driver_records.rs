@@ -52,6 +52,7 @@ fn declaration(label: &str, inputs: &[&str], outputs: &[&str]) -> Declaration {
         name: (*name).into(),
         kind: ValueKind::Number,
         default: None,
+        repeat: false,
     };
     Declaration {
         label: label.into(),

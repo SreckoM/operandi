@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "pie.shadingStyles",
+  "label": "Shading",
+  "style": "pie",
+  "icons": "text",
+  "controls": [
+    {
+      "command": "Toggle Show Verts",
+      "label": "Toggle Verts"
+    },
+    {
+      "command": "Shading Wireframe",
+      "label": "Wireframe"
+    },
+    {
+      "command": "Shading Vertex Map",
+      "label": "Vertex Map"
+    },
+    {
+      "command": "Shading Shaded",
+      "label": "Shaded"
+    },
+    {
+      "command": "Shading Texture",
+      "label": "Texture"
+    },
+    {
+      "command": "Shading Default",
+      "label": "Default"
+    },
+    {
+      "command": "Shading Gooch",
+      "label": "Gooch Tone"
+    },
+    {
+      "command": "Shading Reflection",
+      "label": "Reflection"
+    }
+  ]
+}

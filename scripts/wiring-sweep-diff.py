@@ -4,8 +4,8 @@
     python3 scripts/wiring-sweep-diff.py <tonight's folder> [<previous folder>]
 
 Each folder is what the wiring sweep tests write (wiring_sweep_tests.rs):
-controls.json, tool-properties.json and, when the pictures ran,
-pictures.json. The report (Markdown) goes to stdout. Exit code 0 means
+controls.json, tool-properties.json, field-sweep.json (field_sweep_tests.rs)
+and, when the pictures ran, pictures.json. The report (Markdown) goes to stdout. Exit code 0 means
 nothing new broke, 3 means a control or tool setting newly crashes or
 newly does nothing, 2 means tonight's results are missing.
 
@@ -59,6 +59,33 @@ def tool_settings(folder):
     return {f"{r['tool']} / {r['label']} (`{r['key']}`)": r["result"] for r in data}
 
 
+def field_results(folder):
+    """{"panel / field (key)": "ok" or its problems} from the field sweep."""
+    data = load(folder, "field-sweep.json")
+    if data is None:
+        return None
+    out = {}
+    for r in data:
+        key = f" (`{r['key']}`)" if r.get("key") else ""
+        name = f"{r['opener'] or 'no tool'} / {r['label'] or '(no label)'}{key}"
+        out[name] = "; ".join(r["problems"]) or "ok"
+    return out
+
+
+def compare_fields(now, before):
+    """Returns (broken, fixed) lists of (name, before, now) for fields."""
+    broken, fixed = [], []
+    for name, result in sorted(now.items()):
+        was = before.get(name, "(new field)")
+        if (result == "ok") == (was == "ok"):
+            continue
+        if result != "ok":
+            broken.append((name, was, result))
+        elif was != "(new field)":
+            fixed.append((name, was, result))
+    return broken, fixed
+
+
 def pictures(folder):
     """{line: picture file}"""
     data = load(folder, "pictures.json") or []
@@ -106,6 +133,7 @@ def report(tonight, previous):
     """(markdown, exit code)"""
     now_c = controls(tonight)
     now_t = tool_settings(tonight)
+    now_f = field_results(tonight)
     title = os.path.basename(os.path.normpath(tonight))
     if now_c is None and now_t is None:
         return (f"# Wiring sweep {title}: didn't run\n\nNo results in `{tonight}`; "
@@ -115,6 +143,7 @@ def report(tonight, previous):
     # everything in it would look new.
     before_c = controls(previous) if previous else None
     before_t = tool_settings(previous) if previous else None
+    before_f = field_results(previous) if previous else None
     now_c = now_c or {}
     now_t = now_t or {}
     shots = pictures(tonight)
@@ -124,9 +153,12 @@ def report(tonight, previous):
         broken, odd, fixed = compare(now_c, before_c)
     if before_t is not None:
         t_broken, t_fixed = compare_tools(now_t, before_t)
+    f_broken, f_fixed = [], []
+    if now_f is not None and before_f is not None:
+        f_broken, f_fixed = compare_fields(now_f, before_f)
     before_c = before_c or {}
     before_t = before_t or {}
-    new = len(broken) + len(t_broken)
+    new = len(broken) + len(t_broken) + len(f_broken)
 
     md = []
     if first:
@@ -138,7 +170,7 @@ def report(tonight, previous):
     md.append("")
     against = os.path.basename(os.path.normpath(previous)) if previous else "nothing"
     md.append(f"Compared with {against}. Full lists: `controls.md` and "
-              f"`tool-properties.md` in `{tonight}`.")
+              f"`tool-properties.md` and `field-sweep.md` in `{tonight}`.")
     md.append("")
 
     def section(heading, rows, with_pictures=False):
@@ -153,8 +185,9 @@ def report(tonight, previous):
 
     section("New: controls that crash or do nothing", broken, True)
     section("New: tool settings that crash or change nothing", t_broken)
+    section("New: number fields that don't scrub, type or undo", f_broken)
     section("New, worth a look (control works, but its look or undo disagrees)", odd, True)
-    section("Fixed since last time", fixed + t_fixed)
+    section("Fixed since last time", fixed + t_fixed + f_fixed)
 
     md.append("## Totals")
     md.append("")
@@ -170,6 +203,15 @@ def report(tonight, previous):
     for v in sorted(set(t_now) | set(t_before)):
         md.append(f"| {v} | {t_before.get(v, '-')} | {t_now.get(v, 0)} |")
     md.append("")
+    if now_f is not None:
+        f_bad = sum(1 for v in now_f.values() if v != "ok")
+        was = (f"{sum(1 for v in before_f.values() if v != 'ok')}"
+               if before_f is not None else "-")
+        md.append("| Number fields | Last time | Tonight |")
+        md.append("|---|---|---|")
+        md.append(f"| swept | {len(before_f) if before_f is not None else '-'} | {len(now_f)} |")
+        md.append(f"| with problems | {was} | {f_bad} |")
+        md.append("")
     return "\n".join(md), (EXIT_NEW if new else 0)
 
 
@@ -201,6 +243,18 @@ def self_test():
         assert "bevel / Shift" in md.split("Fixed since")[1], md
         md, code = report(b, b)
         assert code == 0 and "nothing new broke" in md, md
+        def fields(folder, rows):
+            with open(os.path.join(folder, "field-sweep.json"), "w") as f:
+                json.dump([{"opener": o, "label": l, "key": None, "problems": p}
+                           for (o, l), p in rows.items()], f)
+        fields(a, {("tool.set bevel", "Round"): [], ("tool.set x", "Seed"): ["scrub: nothing"]})
+        fields(b, {("tool.set bevel", "Round"): ["scrub: nothing"], ("tool.set x", "Seed"): []})
+        md, code = report(b, a)
+        assert "4 new problem(s)" in md, md
+        assert "`tool.set bevel / Round`: ok -> **scrub: nothing**" in md, md
+        assert "tool.set x / Seed" in md.split("Fixed since")[1], md
+        os.remove(os.path.join(a, "field-sweep.json"))
+        os.remove(os.path.join(b, "field-sweep.json"))
         md, code = report(b, None)
         assert code == 0 and "first run" in md, md
         os.remove(os.path.join(a, "tool-properties.json"))

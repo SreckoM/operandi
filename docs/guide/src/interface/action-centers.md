@@ -177,6 +177,8 @@ With whole items selected (**Items** mode), **Move**, **Rotate**, **Scale** and 
 
 When the center is not the item's own pivot, the item goes round it. Choose **Origin** and drag a **Rotate** ring: every selected item swings around the world origin (or the fixed work plane's center) and turns by the same angle as it goes. Choose **Pivot** and the same drag turns each item where it stands.
 
+The center is placed when you start the tool. A **Move** or **Transform** drag carries the handle along with the items, so with **Origin** the handle leaves the origin with your first drag and the next drag carries on from where it is. Drop the tool and start it again to put the handle back on the Action Center.
+
 With several items selected, each one uses its own center and its own axes. Under **Parent**, two items with different parents each go round their own parent. Under **Local** or **Pivot**, each turns about itself along its own axes, however it has been rotated. The one handle sits on the item you selected last and shows that item's center and axes.
 
 A press in the view works as it does on a mesh. Under **(none)** and **Automatic** it places the center, and the placed center is one center for every selected item, so they all go round it together. Under **Automatic** a drag only moves the center, as on a mesh. Under **Element** it picks the polygon, edge or point under the pointer.

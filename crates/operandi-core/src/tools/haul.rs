@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
 pub mod overrides;
+pub mod saved;
 
 /// Provisional feel numbers, all in one place. Jason hasn't tried them at
 /// the mouse yet (QUESTIONS.md section C).

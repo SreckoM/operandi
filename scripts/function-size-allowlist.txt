@@ -13,7 +13,7 @@
 156 crates/operandi-app/src/controls/colour_field.rs show
 172 crates/operandi-app/src/create_tools/primitive_input.rs update_primitive
 151 crates/operandi-app/src/create_tools/solid_sketch_ui.rs form
-325 crates/operandi-app/src/deformers/deform_panel.rs deform_finish_form
+202 crates/operandi-app/src/deformers/deform_panel.rs deform_finish_form
 154 crates/operandi-app/src/edges/edge_panel.rs edge_bevel_property
 162 crates/operandi-app/src/files/image_viewer_ui.rs viewer_picture
 157 crates/operandi-app/src/graphics/frame_stats.rs step_drag_bench
@@ -71,8 +71,7 @@
 188 crates/operandi-app/src/view/duplicate_view.rs duplicate_drag
 350 crates/operandi-app/src/view/snapping.rs snapping_popover_ui
 266 crates/operandi-app/src/view/viewport_properties/rows.rs panel_tabs
-353 crates/operandi-app/src/viewport/handles.rs all_handles
-159 crates/operandi-app/src/viewport/handles.rs handle_axis
+314 crates/operandi-app/src/viewport/handles.rs all_handles
 154 crates/operandi-app/src/window_layout/form/command_form.rs add_form
 164 crates/operandi-app/src/window_layout/form/dialog.rs contents
 164 crates/operandi-app/src/window_layout/form_editor.rs form_properties
@@ -190,7 +189,6 @@
 163 crates/operandi-core/src/slicing/slice.rs edge_slice_geometry
 161 crates/operandi-core/src/slicing/slice.rs loop_slice_cut
 154 crates/operandi-core/src/subdivision/patches.rs new
-232 crates/operandi-core/src/tools/tool_card.rs card
 194 crates/operandi-core/src/uv/uv_charts.rs charts
 189 crates/operandi-core/src/uv/uv_ops.rs script_command
 163 crates/operandi-core/src/uv/uv_peel.rs peel_mesh

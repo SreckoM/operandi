@@ -21,7 +21,15 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = RIG_CLAY_VERSION;
+const CURRENT_VERSION: u32 = NOISE_TYPE_VERSION;
+
+/// Version 131: a Noise falloff's Type (falloff_noise_type.rs). Only a
+/// type other than Smooth needs it; an older build would read Smooth.
+const NOISE_TYPE_VERSION: u32 = 131;
+
+fn has_noise_types(scene: &Scene) -> bool {
+    crate::deformers::falloff_noise_type::scene_has_noise_types(scene)
+}
 
 /// Version 130: stable polygon identities and Auto Rig Clay regions.
 const RIG_CLAY_VERSION: u32 = 130;
@@ -1452,7 +1460,8 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 32] = [
+    let checks: [(VersionCheck, u32); 33] = [
+        (has_noise_types, NOISE_TYPE_VERSION),
         (has_rig_clay, RIG_CLAY_VERSION),
         (has_rig_schemes, RIG_SCHEMES_VERSION),
         (has_rig_modules, RIG_MODULES_VERSION),
@@ -2240,6 +2249,11 @@ fn check_newer_render_rows(doc: &Document) -> Result<()> {
 
 /// [`check_newer_features`] for versions 120 and later.
 fn check_features_from_120(doc: &Document) -> Result<()> {
+    if doc.version < NOISE_TYPE_VERSION && has_noise_types(&doc.scene) {
+        return Err(format!(
+            "Noise falloff types require native version {NOISE_TYPE_VERSION}"
+        ));
+    }
     if doc.version < RIG_CLAY_VERSION && has_rig_clay(&doc.scene) {
         return Err(format!(
             "Rig Clay requires native version {RIG_CLAY_VERSION}"

@@ -34,6 +34,15 @@ impl Operandi {
 
     /// Tool Properties changed the edit: the scene takes it (one undo step),
     /// or a new Current Guide loads that guide.
+    /// `edit` with its guide as the scene has it now (after an Undo).
+    pub(crate) fn guide_in_scene(&self, edit: GuideEdit) -> GuideEdit {
+        let current = edit.current.min(COUNT - 1);
+        GuideEdit {
+            current,
+            guide: self.editor.scene.guides.guides[current],
+        }
+    }
+
     pub(crate) fn publish_guide(&mut self, edit: GuideEdit) {
         let mut guides = self.editor.scene.guides.clone();
         let edit = if edit.current != guides.current {
@@ -330,6 +339,29 @@ mod tests {
             .expect("the guide is a target");
         assert!((hit.hit.point.y - 3.).abs() < 1e-6, "{}", hit.hit.point);
         assert!((hit.hit.point.x - 1.).abs() < 0.05, "{}", hit.hit.point);
+    }
+
+    /// Field sweep 2026-12-14: typing a guide's End X confirmed the field,
+    /// which set the guides, which confirmed the field again, without end
+    /// (a stack overflow). It now takes the value as one undo step, and
+    /// after Undo the row shows the scene's guide again.
+    #[test]
+    fn typing_a_guide_row_takes_once_and_undoes() {
+        use crate::tool_form::ToolFields;
+        let (mut a, _) = app();
+        a.utility_by_name("guides");
+        let steps = a.editor.history.undo.len();
+        a.fields.insert("gd_end0".into(), "2.5".into());
+        assert!(a.confirm_fields(), "{}", a.status);
+        let current = a.editor.scene.guides.current;
+        assert_eq!(a.editor.scene.guides.guides[current].end.x, 2.5);
+        assert_eq!(a.editor.history.undo.len(), steps + 1);
+        a.run(Command::Undo);
+        let Some(Utility::Guides(shown)) = crate::create_utility::UtilityFields::params(&a) else {
+            panic!("the Guides tool is still on");
+        };
+        assert_eq!(shown.guide, a.editor.scene.guides.guides[current]);
+        assert_ne!(shown.guide.end.x, 2.5);
     }
 
     /// GD-3: guides save with the scene (native version 59) and reopen.

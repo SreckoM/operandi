@@ -289,7 +289,7 @@ fn bend_form(f: &mut ToolForm<Parameters>) {
 fn deform_finish_form(tool: Tool, p: &Parameters, f: &mut ToolForm<Parameters>) {
     use crate::form::Unit;
     use crate::live_fields::{check, pick, vec3, whole};
-    use operandi_core::{LinearMode, RadialMode};
+    use operandi_core::LinearMode;
     // UVT-135: on UVs only U and V take part, so the Z rows are greyed.
     let in_uv = p.uv.is_some();
     let flat = |f: &mut ToolForm<Parameters>, fields: Vec<crate::tool_form::Field<Parameters>>| {
@@ -390,130 +390,7 @@ fn deform_finish_form(tool: Tool, p: &Parameters, f: &mut ToolForm<Parameters>) 
             );
             f.note("Each point snaps to the nearest multiple of Step from the world origin; a Step of 0 leaves that axis alone. Drag right for a bigger step.");
         }
-        Tool::RadialAlign => {
-            let mode = p.radial_align.mode;
-            f.field(pick(
-                "radial_mode",
-                "Mode",
-                &RadialMode::ALL.map(|m| (m, m.label())),
-                |p| p.radial_align.mode,
-                |p, m| p.radial_align.mode = m,
-            ))
-            .field(
-                whole(
-                    "radial_sides",
-                    "Sides",
-                    (3., 1000.),
-                    "Sides must be a whole number from 3 to 1000",
-                    |p| p.radial_align.sides as f64,
-                    |p, n| p.radial_align.sides = n,
-                )
-                .enabled_if(mode == RadialMode::NSided, "Only N-Sided has Sides"),
-            )
-            .field(
-                tf::number(
-                    "radial_rotate",
-                    "Rotate",
-                    Unit::Angle,
-                    |p: &Parameters| p.radial_align.rotate,
-                    |p, v| {
-                        p.radial_align.rotate = v;
-                        Ok(())
-                    },
-                )
-                .enabled_if(mode == RadialMode::NSided, "Only N-Sided turns its corners"),
-            )
-            .field(
-                tf::number(
-                    "radial_radius",
-                    "Radius",
-                    Unit::Distance,
-                    |p: &Parameters| p.radial_align.radius,
-                    |p, v| {
-                        if v < 0. {
-                            return Err("Radius can't be negative (0 measures it)".into());
-                        }
-                        p.radial_align.radius = v;
-                        Ok(())
-                    },
-                )
-                .tip("0 uses the points' average distance from their centre"),
-            )
-            .field(tf::number(
-                "radial_start",
-                "Start Angle",
-                Unit::Angle,
-                |p: &Parameters| p.radial_align.start_angle,
-                |p, v| {
-                    p.radial_align.start_angle = v;
-                    Ok(())
-                },
-            ))
-            .field(
-                tf::number(
-                    "radial_central",
-                    "Central Angle",
-                    Unit::Angle,
-                    |p: &Parameters| p.radial_align.central_angle,
-                    |p, v| {
-                        p.radial_align.central_angle = v;
-                        Ok(())
-                    },
-                )
-                .enabled_if(
-                    mode == RadialMode::Arc,
-                    "Only Arc uses Central Angle (DP-10)",
-                ),
-            )
-            .field(tf::percent(
-                "radial_weight",
-                "Weight",
-                " %",
-                |p: &Parameters| p.radial_align.weight,
-                |p, v| {
-                    p.radial_align.weight = v / 100.;
-                    Ok(())
-                },
-            ))
-            .field(
-                whole(
-                    "radial_smoothing",
-                    "Smoothing Iterations",
-                    (0., 10_000.),
-                    "Smoothing Iterations must be a whole number from 0 to 10000",
-                    |p| p.radial_align.smoothing_iterations as f64,
-                    |p, n| p.radial_align.smoothing_iterations = n,
-                )
-                .tip("Polygon selections: relax the points inside the border"),
-            )
-            .field(
-                check(
-                    "radial_flatten",
-                    "Flatten",
-                    |p| p.radial_align.flatten,
-                    |p, on| p.radial_align.flatten = on,
-                )
-                .tip("Polygon selections: put the inner points on the circle's plane first"),
-            )
-            .field(
-                tf::number(
-                    "radial_exponent",
-                    "Exponent",
-                    Unit::Scalar,
-                    |p: &Parameters| p.radial_align.exponent,
-                    |p, v| {
-                        if !(-4. ..=4.).contains(&v) {
-                            return Err("Exponent must be between -4 and 4".into());
-                        }
-                        p.radial_align.exponent = v;
-                        Ok(())
-                    },
-                )
-                .enabled_if(mode != RadialMode::NSided, "N-Sided has straight sides")
-                .tip("Positive squares the circle off, negative pinches it in"),
-            )
-            .note("Drag left or right to change Weight.");
-        }
+        Tool::RadialAlign => radial_align_form(p, f),
         _ => {
             let curve = p.linear_align.mode == LinearMode::Curve;
             f.field(pick(
@@ -612,4 +489,133 @@ fn deform_finish_form(tool: Tool, p: &Parameters, f: &mut ToolForm<Parameters>) 
             f.note("Drag left or right to change Weight. Works on open runs; a closed loop has no ends.");
         }
     }
+}
+
+/// Radial Align's rows (split from `deform_finish_form`).
+fn radial_align_form(p: &Parameters, f: &mut ToolForm<Parameters>) {
+    use crate::form::Unit;
+    use crate::live_fields::{check, pick, whole};
+    use operandi_core::RadialMode;
+    let mode = p.radial_align.mode;
+    f.field(pick(
+        "radial_mode",
+        "Mode",
+        &RadialMode::ALL.map(|m| (m, m.label())),
+        |p| p.radial_align.mode,
+        |p, m| p.radial_align.mode = m,
+    ))
+    .field(
+        whole(
+            "radial_sides",
+            "Sides",
+            (3., 1000.),
+            "Sides must be a whole number from 3 to 1000",
+            |p| p.radial_align.sides as f64,
+            |p, n| p.radial_align.sides = n,
+        )
+        .enabled_if(mode == RadialMode::NSided, "Only N-Sided has Sides"),
+    )
+    .field(
+        tf::number(
+            "radial_rotate",
+            "Rotate",
+            Unit::Angle,
+            |p: &Parameters| p.radial_align.rotate,
+            |p, v| {
+                p.radial_align.rotate = v;
+                Ok(())
+            },
+        )
+        .enabled_if(mode == RadialMode::NSided, "Only N-Sided turns its corners"),
+    )
+    .field(
+        tf::number(
+            "radial_radius",
+            "Radius",
+            Unit::Distance,
+            |p: &Parameters| p.radial_align.radius,
+            |p, v| {
+                if v < 0. {
+                    return Err("Radius can't be negative (0 measures it)".into());
+                }
+                p.radial_align.radius = v;
+                Ok(())
+            },
+        )
+        .tip("0 uses the points' average distance from their centre"),
+    )
+    .field(tf::number(
+        "radial_start",
+        "Start Angle",
+        Unit::Angle,
+        |p: &Parameters| p.radial_align.start_angle,
+        |p, v| {
+            p.radial_align.start_angle = v;
+            Ok(())
+        },
+    ))
+    .field(
+        tf::number(
+            "radial_central",
+            "Central Angle",
+            Unit::Angle,
+            |p: &Parameters| p.radial_align.central_angle,
+            |p, v| {
+                p.radial_align.central_angle = v;
+                Ok(())
+            },
+        )
+        .enabled_if(
+            mode == RadialMode::Arc,
+            "Only Arc uses Central Angle (DP-10)",
+        ),
+    )
+    .field(tf::percent(
+        "radial_weight",
+        "Weight",
+        " %",
+        |p: &Parameters| p.radial_align.weight,
+        |p, v| {
+            p.radial_align.weight = v / 100.;
+            Ok(())
+        },
+    ))
+    .field(
+        whole(
+            "radial_smoothing",
+            "Smoothing Iterations",
+            (0., 10_000.),
+            "Smoothing Iterations must be a whole number from 0 to 10000",
+            |p| p.radial_align.smoothing_iterations as f64,
+            |p, n| p.radial_align.smoothing_iterations = n,
+        )
+        .tip("Polygon selections: relax the points inside the border"),
+    )
+    .field(
+        check(
+            "radial_flatten",
+            "Flatten",
+            |p| p.radial_align.flatten,
+            |p, on| p.radial_align.flatten = on,
+        )
+        .tip("Polygon selections: put the inner points on the circle's plane first"),
+    )
+    .field(
+        tf::number(
+            "radial_exponent",
+            "Exponent",
+            Unit::Scalar,
+            |p: &Parameters| p.radial_align.exponent,
+            |p, v| {
+                if !(-4. ..=4.).contains(&v) {
+                    return Err("Exponent must be between -4 and 4".into());
+                }
+                p.radial_align.exponent = v;
+                Ok(())
+            },
+        )
+        .enabled_if(mode != RadialMode::NSided, "N-Sided has straight sides")
+        .tip("Positive squares the circle off, negative pinches it in"),
+    )
+    .note("Click in the view to place the handles. Drag left or right to change Radius, up or down for Start Angle.");
 }

@@ -185,6 +185,8 @@ pub(super) const COMMANDS: &[Entry] = &[
                 "show verts",
                 "grid",
                 "background gradient",
+                "texture locators",
+                "locators",
                 "inactive invisible",
                 "inactive same as active",
                 "show weightmaps",

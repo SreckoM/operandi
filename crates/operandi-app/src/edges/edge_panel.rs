@@ -29,6 +29,7 @@ use operandi_core::EdgeInsertOptions;
 pub(crate) struct EdgeInsertFields;
 
 impl ToolFields for EdgeInsertFields {
+    const HAUL_PANEL: Option<crate::haul_view::Panel> = Some(crate::haul_view::Panel::EdgeInsert);
     type P = InsertSettings;
     fn params(app: &Operandi) -> Option<InsertSettings> {
         app.edge_click.map(|t| app.insert_settings(t).clone())

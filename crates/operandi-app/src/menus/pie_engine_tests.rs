@@ -66,7 +66,17 @@ fn shipped_pies_are_forms_with_their_slots() {
         let form = a.forms.shipped(id).unwrap_or_else(|| panic!("{id}"));
         assert_eq!(form.style, Style::Pie, "{id}");
         assert_eq!(form.controls.len(), pie_menu::SLOTS, "{id}");
-        assert_eq!(form.icons, IconMode::Text, "{id}: labels only, as before");
+        // Spec PIE-02 / PIE-16 (PIE-E3): Selection and Modeling show icon
+        // and label, large; the rest labels only.
+        let both = [pie_menu::SELECTION, pie_menu::MODELING, pie_menu::TOPOLOGY].contains(&id);
+        let mode = if both {
+            IconMode::Both
+        } else if id == crate::pie_menu::BRUSHES {
+            IconMode::Icon
+        } else {
+            IconMode::Text
+        };
+        assert_eq!(form.icons, mode, "{id}");
     }
     assert_eq!(
         labels(&a, pie_menu::VIEW),
@@ -84,14 +94,14 @@ fn shipped_pies_are_forms_with_their_slots() {
     assert_eq!(
         labels(&a, pie_menu::TOGGLES),
         some(&[
-            "Lights",
-            "Cameras",
-            "Wireframe",
-            "Vertices",
-            "Grid",
-            "Background",
-            "",
-            ""
+            "Toggle Lights",
+            "Toggle Cameras",
+            "Toggle Wireframe",
+            "Toggle Verts",
+            "Toggle Grid Work Plane",
+            "Toggle Background Shading",
+            "Toggle Texture Locators",
+            "Toggle Locators"
         ])
     );
     assert_eq!(
@@ -99,12 +109,12 @@ fn shipped_pies_are_forms_with_their_slots() {
         some(&[
             "Automatic",
             "Selection",
-            "Selection Auto Axis",
+            "Select Auto Axis",
             "Element",
             "Screen",
             "Origin",
             "Local",
-            ""
+            "Pivot"
         ])
     );
     assert_eq!(
@@ -113,11 +123,11 @@ fn shipped_pies_are_forms_with_their_slots() {
             "Extrude",
             "Bevel",
             "Edge Extend",
-            "",
+            "Edge Knife",
             "Loop Slice",
             "Smooth Shift",
             "Smooth",
-            ""
+            "Soft Drag"
         ])
     );
     // UIC-313: the centre shows the pie's name.

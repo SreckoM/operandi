@@ -7,33 +7,35 @@
   "controls": [
     {
       "command": "Toggle Lights",
-      "label": "Lights"
+      "label": "Toggle Lights"
     },
     {
       "command": "Toggle Cameras",
-      "label": "Cameras"
+      "label": "Toggle Cameras"
     },
     {
       "command": "Toggle Wireframe Overlay",
-      "label": "Wireframe"
+      "label": "Toggle Wireframe"
     },
     {
       "command": "Toggle Show Verts",
-      "label": "Vertices"
+      "label": "Toggle Verts"
     },
     {
       "command": "Toggle Grid",
-      "label": "Grid"
+      "label": "Toggle Grid Work Plane"
     },
     {
-      "command": "Toggle Background Gradient",
-      "label": "Background"
+      "command": "Toggle Inactive Same As Active",
+      "label": "Toggle Background Shading"
     },
     {
-      "space": 0
+      "command": "Toggle Texture Locators",
+      "label": "Toggle Texture Locators"
     },
     {
-      "space": 0
+      "command": "Toggle Locators",
+      "label": "Toggle Locators"
     }
   ]
 }

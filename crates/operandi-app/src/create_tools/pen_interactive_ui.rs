@@ -92,6 +92,7 @@ pub(crate) struct PenP {
 }
 
 impl ToolFields for PenFields {
+    const HAUL_PANEL: Option<crate::haul_view::Panel> = Some(crate::haul_view::Panel::Pen);
     type P = PenP;
     fn params(app: &Operandi) -> Option<PenP> {
         let draft = app.editor.session.pen_draft.as_ref()?;

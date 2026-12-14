@@ -1859,6 +1859,7 @@ pub(crate) struct DrawP {
 }
 
 impl ToolFields for DrawFields {
+    const HAUL_PANEL: Option<crate::haul_view::Panel> = Some(crate::haul_view::Panel::Draw);
     type P = DrawP;
     fn params(app: &Operandi) -> Option<DrawP> {
         let tool = app.draw.clone()?;

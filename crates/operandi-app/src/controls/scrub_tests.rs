@@ -300,3 +300,29 @@ fn falloff_field_scrub_records_one_step_and_can_be_cancelled() {
     assert_eq!(a.editor.spatial_falloff, after);
     assert!(!a.editor.recorded_since(mark));
 }
+
+/// Field sweep 2026-12-14 (Pixel Fondue: "Random seed not draggable"): a
+/// row its form declares whole-number scrubs in whole steps even when its
+/// key isn't in `scrub::Kind::for_field`'s list; in 0.01 steps every value
+/// was a fraction the row refused, so the drag did nothing.
+#[test]
+fn whole_number_rows_scrub_in_whole_steps_whatever_their_key() {
+    let ctx = Context::default();
+    let mut a = box_app();
+    a.editor.scene.selection.mode = Mode::Polygon;
+    a.editor.scene.selection.faces = vec![5].into();
+    a.execute("falloff.random");
+    let key = "falloff0_random_seed";
+    let at = start_scrub(&mut a, &ctx, key);
+    let start: f64 = a.fields[key].trim().parse().unwrap();
+    move_to(&mut a, &ctx, at + vec2(25., 0.), Modifiers::NONE);
+    release(&mut a, &ctx, at + vec2(25., 0.));
+    // 25 points at one whole step per 5.
+    assert_eq!(
+        a.fields[key].trim(),
+        format!("{}", start + 5.),
+        "{}",
+        a.status
+    );
+    assert_eq!(a.scrub_kind(key, "", None), scrub::Kind::Count);
+}

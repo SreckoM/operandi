@@ -188,3 +188,25 @@ fn tool_properties_lists_what_a_drag_would_haul() {
     assert_eq!(slot_text(MIDDLE_UP), "Middle button, up and down");
     assert_eq!(slot_text(Slot::IMPLICIT), "Left button, sideways");
 }
+
+/// UIC-326 (Jason 2026-12-14): a channel row's haul menu entry assigns,
+/// and its own ticked entry clears.
+#[test]
+fn the_haul_menu_assigns_and_its_ticked_entry_clears() {
+    use crate::anim::channels_list_haul::channel_menu_pick;
+    let one = CellMark::One(MIDDLE_UP);
+    assert_eq!(
+        channel_menu_pick(one, true, Slot::IMPLICIT),
+        HaulAsk::Assign(Slot::IMPLICIT)
+    );
+    assert_eq!(channel_menu_pick(one, true, MIDDLE_UP), HaulAsk::ClearThis);
+    // The implicit mark isn't the row's own: picking it makes it so.
+    assert_eq!(
+        channel_menu_pick(CellMark::One(Slot::IMPLICIT), false, Slot::IMPLICIT),
+        HaulAsk::Assign(Slot::IMPLICIT)
+    );
+    assert_eq!(
+        channel_menu_pick(CellMark::Mixed, true, MIDDLE_UP),
+        HaulAsk::Assign(MIDDLE_UP)
+    );
+}

@@ -57,6 +57,13 @@ pub fn take_gang() -> Option<GangDrag> {
     })
 }
 
+/// A number field's drag changed its value this frame as part of drag
+/// `gesture`: the app folds the commands it runs into one undo step, as
+/// for a colour drag.
+pub fn note_frame_gesture(gesture: u64) {
+    FRAME_CHANGE.with(|c| c.set(Some((gesture, None))));
+}
+
 /// A fresh gesture id for one undoable change.
 pub fn next_gesture() -> u64 {
     NEXT_GESTURE.with(|n| {

@@ -48,6 +48,7 @@ build-skeleton BuildSkeleton
 cage-deformer CageDeformer
 camera Camera
 center-all CenterAll
+center-mode CenterMode
 center-x CenterX
 center-y CenterY
 center-z CenterZ
@@ -303,6 +304,7 @@ pen Pen
 pen-instance PenInstance
 pen-replicate PenReplicate
 pen-slice PenSlice
+pivot-mode PivotMode
 planar-rotate-snap PlanarRotateSnap
 planar-rotate-snap-axis PlanarRotateSnapAxis
 play Play

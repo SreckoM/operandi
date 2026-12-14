@@ -78,6 +78,9 @@ impl Operandi {
             all.retain(|h| h.0 != 0);
             all.extend(self.vertex_slide_edge_handles(r));
         }
+        // PF-11a: Radial Align's centre gizmo and edge point, once a click
+        // has set the centre (radial_align_handles.rs).
+        all.extend(self.radial_align_handles(r));
         let all = match self.axis_rotate_axis() {
             Some(axis) => all.into_iter().filter(|h| h.0 == axis).collect(),
             None => all,
@@ -399,46 +402,7 @@ impl Operandi {
                     axis,
                     a,
                     a + arrow,
-                    if l.tool == Tool::Chamfer {
-                        "Offset".into()
-                    } else if l.tool.is_smooth_shift() {
-                        if axis == 0 { "Offset" } else { "Scale" }.into()
-                    } else if l.tool == Tool::Bevel {
-                        if axis == 0 { "Shift" } else { "Inset" }.into()
-                    } else if l.tool == Tool::EdgeExtrude {
-                        if axis == 0 { "Extrude" } else { "Width" }.into()
-                    } else if l.tool == Tool::EdgeSlide {
-                        "Slide".into()
-                    } else if l.tool == Tool::EdgeCrease {
-                        "Weight".into()
-                    } else if l.tool == Tool::EdgeBevel {
-                        if axis == 1 {
-                            "Mitering Offset"
-                        } else if l.params.edge_bevel.mode == operandi_core::EdgeBevelMode::Width {
-                            "Width"
-                        } else {
-                            "Inset"
-                        }
-                        .into()
-                    } else if matches!(l.tool, Tool::EdgeChamfer | Tool::EdgeRelax) {
-                        "Offset".into()
-                    } else if l.tool == Tool::VertexBevel {
-                        "Inset".into()
-                    } else if l.tool == Tool::VertexExtrude {
-                        if axis == 0 { "Extrude" } else { "Width" }.into()
-                    } else if l.tool == Tool::VertexMerge {
-                        "Distance".into()
-                    } else if l.tool == Tool::VertexSlide {
-                        "Slide".into()
-                    } else if l.tool == Tool::Inset {
-                        "Inset".into()
-                    } else if l.tool == Tool::SmartInset {
-                        "Offset".into()
-                    } else if l.tool == Tool::Shift {
-                        "Shift".into()
-                    } else {
-                        ["X", "Y", "Z"][axis].into()
-                    },
+                    axis_handle_label(l.tool, &l.params, axis),
                 ));
             }
         }
@@ -526,26 +490,7 @@ impl Operandi {
                 // The Bevels: the selection's average normal; the handle
                 // element's own normal when the normals cancel out.
                 HandleAxes::SelectionNormal => {
-                    let points = l.tool.card().handles.anchor == HandleAnchor::Vertex;
-                    let of = if points {
-                        operandi_core::NormalOf::Points
-                    } else {
-                        operandi_core::NormalOf::Edges
-                    };
-                    let normal = self.bevel_normal(of).unwrap_or_else(|| {
-                        if points {
-                            self.vertex_frame().map_or(DVec3::Z, |f| f.1)
-                        } else {
-                            self.edge_handle_frame().map_or(DVec3::Z, |f| f.1)
-                        }
-                    });
-                    if axis == 0 || points {
-                        return normal;
-                    }
-                    // Edge Bevel's Support Edges handle: into the first
-                    // edge's polygon, square to the bevel arrow.
-                    let side = self.edge_handle_frame().map_or(DVec3::X, |f| f.2);
-                    return side.reject_from(normal).normalize_or(side);
+                    return self.selection_normal_axis(l.tool, axis);
                 }
             }
         }
@@ -1146,6 +1091,47 @@ impl Operandi {
     }
     /// The selection's average normal (`operandi_core::selection_normal`)
     /// for the live tool's base, once per drag: the Bevels' gizmo direction.
+    /// Handle `axis` of a tool whose handles follow the selection's
+    /// average normal (the Bevels): the handle element's own normal when
+    /// the normals cancel out (split from `handle_axis`).
+    fn selection_normal_axis(&self, tool: Tool, axis: usize) -> DVec3 {
+        // PF-11c: Push's arrow follows the selection's own elements'
+        // normals, whatever the mode.
+        if tool == Tool::Push {
+            let of = match self
+                .editor
+                .session
+                .live
+                .as_ref()
+                .map(|l| l.base.selection.mode)
+            {
+                Some(Mode::Polygon) => operandi_core::NormalOf::Polygons,
+                Some(Mode::Edge) => operandi_core::NormalOf::Edges,
+                _ => operandi_core::NormalOf::Points,
+            };
+            return self.bevel_normal(of).unwrap_or(DVec3::Z);
+        }
+        let points = tool.card().handles.anchor == HandleAnchor::Vertex;
+        let of = if points {
+            operandi_core::NormalOf::Points
+        } else {
+            operandi_core::NormalOf::Edges
+        };
+        let normal = self.bevel_normal(of).unwrap_or_else(|| {
+            if points {
+                self.vertex_frame().map_or(DVec3::Z, |f| f.1)
+            } else {
+                self.edge_handle_frame().map_or(DVec3::Z, |f| f.1)
+            }
+        });
+        if axis == 0 || points {
+            return normal;
+        }
+        // Edge Bevel's Support Edges handle: into the first edge's polygon,
+        // square to the bevel arrow.
+        let side = self.edge_handle_frame().map_or(DVec3::X, |f| f.2);
+        side.reject_from(normal).normalize_or(side)
+    }
     fn bevel_normal(&self, of: operandi_core::NormalOf) -> Option<DVec3> {
         let l = self.editor.session.live.as_ref()?;
         let key = (self.editor.active_symmetry(), of);
@@ -1181,5 +1167,52 @@ impl Operandi {
             .get_with(&l.base, (symmetry, pick), || {
                 operandi_core::edge_handle_frame(&l.base, symmetry, pick)
             })
+    }
+}
+
+/// The name shown on numbered axis handle `axis` of `tool` (split from
+/// `all_handles`).
+fn axis_handle_label(tool: Tool, params: &Parameters, axis: usize) -> String {
+    if tool == Tool::Chamfer {
+        "Offset".into()
+    } else if tool.is_smooth_shift() {
+        if axis == 0 { "Offset" } else { "Scale" }.into()
+    } else if tool == Tool::Bevel {
+        if axis == 0 { "Shift" } else { "Inset" }.into()
+    } else if tool == Tool::EdgeExtrude {
+        if axis == 0 { "Extrude" } else { "Width" }.into()
+    } else if tool == Tool::EdgeSlide {
+        "Slide".into()
+    } else if tool == Tool::EdgeCrease {
+        "Weight".into()
+    } else if tool == Tool::EdgeBevel {
+        if axis == 1 {
+            "Mitering Offset"
+        } else if params.edge_bevel.mode == operandi_core::EdgeBevelMode::Width {
+            "Width"
+        } else {
+            "Inset"
+        }
+        .into()
+    } else if matches!(tool, Tool::EdgeChamfer | Tool::EdgeRelax) {
+        "Offset".into()
+    } else if tool == Tool::VertexBevel {
+        "Inset".into()
+    } else if tool == Tool::VertexExtrude {
+        if axis == 0 { "Extrude" } else { "Width" }.into()
+    } else if tool == Tool::VertexMerge {
+        "Distance".into()
+    } else if tool == Tool::VertexSlide {
+        "Slide".into()
+    } else if tool == Tool::Inset {
+        "Inset".into()
+    } else if tool == Tool::SmartInset {
+        "Offset".into()
+    } else if tool == Tool::Shift {
+        "Shift".into()
+    } else if tool == Tool::Push {
+        "Distance".into()
+    } else {
+        ["X", "Y", "Z"][axis].into()
     }
 }

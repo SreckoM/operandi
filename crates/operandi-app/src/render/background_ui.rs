@@ -185,6 +185,7 @@ fn publish_background(app: &mut Operandi, p: BackgroundConstraint) -> Result<()>
 pub(crate) struct BackgroundFields;
 
 impl ToolFields for BackgroundFields {
+    const HAUL_PANEL: Option<crate::haul_view::Panel> = Some(crate::haul_view::Panel::Background);
     type P = BackgroundConstraint;
     fn params(app: &Operandi) -> Option<BackgroundConstraint> {
         app.editor.background_constraint

@@ -3,13 +3,13 @@
 
 **File > Export > STEP (.step)…** and **IGES (.iges)…** write your visible meshes as surfaces a CAD program can open, for 3D printing services, product design and engineering hand-off.
 
-A Subdivision surface (the smooth surface you get with **Tab**) is made of small curved patches, and each one is written into the file as an exact NURBS surface. Nothing is approximated: the CAD program gets the same surface you see in the viewport, at any zoom.
+A Subdivision surface (the smooth surface you get with **Shift+Tab**) is made of small curved patches, and each one is written into the file as an exact NURBS surface. Nothing is approximated: the CAD program gets the same surface you see in the viewport, at any zoom.
 
 ## What goes in the file
 
 - **Subdivision (Tab) polygons** become curved B-spline faces, about four per cage polygon (one per corner). Neighbouring faces share their edges exactly, so there are no gaps. Edge weights and creases come along, because they are already part of the patches.
 - **Face polygons** become flat faces. A polygon whose corners don't lie in one plane is split into flat triangles first; the export report says how many.
-- **Catmull-Clark (Shift+Tab) polygons** have no exact NURBS form, so they come out as flat facets of their render-level surface. Use **Tab** for anything you want exact in CAD.
+- **Catmull-Clark (Tab) polygons** have no exact NURBS form, so they come out as flat facets of their render-level surface. Use **Shift+Tab** (Subdivision) for anything you want exact in CAD.
 - Lines and curves, hidden items, cameras, lights and backdrops are left out.
 
 ## Solids and surfaces

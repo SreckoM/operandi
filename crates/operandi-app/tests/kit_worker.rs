@@ -574,6 +574,7 @@ fn kit_worker_runs_a_typed_channel_driver_as_one_batch() {
     fs::write(&path, manifest).unwrap();
     let package = WorkerPackage::read(root).unwrap();
     assert_eq!(package.drivers()[0].outputs.len(), 2);
+    assert!(package.drivers()[2].inputs[0].repeat);
     let mut worker = start(package);
     let mut request = serde_json::from_str::<Recording>(RECORDING)
         .unwrap()

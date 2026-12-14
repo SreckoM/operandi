@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "pie.quickLaunch",
+  "label": "Quick Launch",
+  "style": "pie",
+  "icons": "text",
+  "controls": [
+    {
+      "command": "operandi.panel.popover panel:toolbox",
+      "label": "Tools"
+    },
+    {
+      "space": 0
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{the lists column (Items and Properties) as one popover}",
+      "label": "Lists"
+    },
+    {
+      "space": 0
+    },
+    {
+      "command": "operandi.panel.popover panel:shaderTree",
+      "label": "Shader Tree"
+    },
+    {
+      "space": 0
+    },
+    {
+      "command": "layout.window hash:presetBrowser",
+      "label": "Presets"
+    },
+    {
+      "space": 0
+    }
+  ]
+}

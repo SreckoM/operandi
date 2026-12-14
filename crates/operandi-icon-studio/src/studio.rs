@@ -22,6 +22,7 @@
 //! so the studio's camera, lights, sky and materials always win and an
 //! icon can't drift from the shared look by editing its own copy.
 mod channels;
+mod frame_modes;
 
 use glam::DVec3;
 use operandi_core::shader_tree::{
@@ -1490,10 +1491,16 @@ pub enum Sample {
     ExportUsdz,
     /// Cage Deformer: a clay ball pulled by the new wire cage round it, one corner selected and drawn out.
     CageDeformer,
+    /// Center selection mode: a clay cube with its centre (origin) drawn
+    /// apart from it as a selected ring round a dot.
+    CenterMode,
+    /// Pivot selection mode: a clay cube with a selected diamond (the
+    /// pivot) and an ink line back to its centre.
+    PivotMode,
 }
 
 impl Sample {
-    pub const ALL: [Sample; 601] = [
+    pub const ALL: [Sample; 603] = [
         Sample::Cube,
         Sample::SelectedFace,
         Sample::Sphere,
@@ -2095,6 +2102,8 @@ impl Sample {
         Sample::ExportObj,
         Sample::ExportUsdz,
         Sample::CageDeformer,
+        Sample::CenterMode,
+        Sample::PivotMode,
     ];
 
     /// File stem and icon slug.

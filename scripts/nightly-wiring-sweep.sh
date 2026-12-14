@@ -1,7 +1,8 @@
 #!/bin/sh
 # The nightly wiring sweep (Jason, 2026-12-04): presses every control and
-# tries every Tool Properties setting, headless (wiring_sweep_tests.rs),
-# then compares with the night before. Report only: it never fails the
+# tries every Tool Properties setting, headless (wiring_sweep_tests.rs);
+# then scrubs, types into and undoes every number field (field_sweep_tests.rs,
+# Jason 2026-12-14); then compares with the night before. Report only: it never fails the
 # nightly. scripts/nightly.sh runs it last, in its own worktree; it can also
 # be run by hand from any checkout:
 #
@@ -48,9 +49,9 @@ note() { # title, message: a macOS notification (best effort)
 PY=$(command -v python3 || true)
 [ -n "$PY" ] || PY=development/python/python/bin/python3
 
-# The pictures read controls.json, so the three run one after another.
+# The pictures read controls.json, so the steps run one after another.
 STEPS_FAILED=""
-for step in wiring_sweep_controls wiring_sweep_tool_properties wiring_sweep_pictures; do
+for step in wiring_sweep_controls wiring_sweep_tool_properties wiring_sweep_pictures field_sweep; do
     if ! "$CARGO_BIN" test --locked -p operandi-app "$step" -- --ignored --nocapture \
         >"$DIR/$step.log" 2>&1; then
         STEPS_FAILED="$STEPS_FAILED $step"

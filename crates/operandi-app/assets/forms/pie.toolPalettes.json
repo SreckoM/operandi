@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "pie.toolPalettes",
+  "label": "Tool Palettes",
+  "style": "pie",
+  "icons": "text",
+  "controls": [
+    {
+      "command": "layout.window hash:toolbox",
+      "label": "Model Toolbar"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{a palette of the sculpt and paint tools}",
+      "label": "Sculpt & Paint Toolbar"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{a palette of the animate tools}",
+      "label": "Animate Toolbar"
+    },
+    {
+      "command": "Tool Properties",
+      "label": "Tool Properties"
+    },
+    {
+      "command": "layout.window hash:properties",
+      "label": "Item Properties"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{a Display & Assembly Properties panel}",
+      "label": "Display & Assembly Properties"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{a palette of the curve tools}",
+      "label": "Curves"
+    },
+    {
+      "command": "Snaps and Precision",
+      "label": "Snaps"
+    }
+  ]
+}

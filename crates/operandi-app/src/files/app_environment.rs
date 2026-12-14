@@ -346,6 +346,10 @@ impl AppPaths {
     pub fn film_back_presets(&self) -> PathBuf {
         self.data_root.join("film-back-presets.json")
     }
+    /// Each tool's saved haul defaults (FreeHaul stage 4, tool_form_haul.rs).
+    pub fn hauling(&self) -> PathBuf {
+        self.data_root.join("hauling.json")
+    }
     /// Saved values behind numeric fields' preset arrows (value_presets.rs).
     pub fn value_presets(&self) -> PathBuf {
         self.data_root.join("value-presets.json")

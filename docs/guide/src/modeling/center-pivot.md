@@ -5,7 +5,7 @@ Edit a mesh's origin or the point it turns around while its geometry stays in pl
 
 ## Move or turn a center or pivot
 
-1. Choose **Center** or **Pivot** from the mode bar or the **Select** menu. **Center** shows a circle at each item's origin. **Pivot** shows a diamond and a line back to the origin.
+1. Choose **Center** or **Pivot** from the mode bar or the **Select** menu. In the mode bar they share one button, to the right of **Materials**: it shows the one you used last, and right-clicking it, holding it down or clicking its **▾** lists both. **Center** shows a circle at each item's origin. **Pivot** shows a diamond and a line back to the origin. Click the lit button again to go back to **Items**, as with **Vertices**, **Edges** and **Polygons**.
 2. Pick a marker or an item in the view or in **Items**. Shift-click to add to the selection.
 3. Use **Move**, **Rotate** or **Transform**. The current **Action Center**, **Snapping** and **Work Plane** steer the drag. Press **Esc** to cancel or release to keep the change.
 

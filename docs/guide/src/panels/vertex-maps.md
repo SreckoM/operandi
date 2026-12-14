@@ -16,7 +16,9 @@ Maps**, **Normal Maps** and **Other Maps**. Add it to a panel group with
 ## Common tasks
 
 - **Select a weight map**: click it. Vertex Map falloffs and the weight
-  tools use it.
+  tools use it. You can also pick it without this panel: open the mode
+  bar's **Falloff** menu and choose a map under **Weight Map** at the
+  bottom.
 - **See painted weights on the surface**: select a weight map, then choose
   **Vertex Map** from the 3D viewport’s **Display** menu. This shading
   style colours the surface from the weights and updates as you paint or

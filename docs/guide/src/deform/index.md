@@ -10,6 +10,9 @@ blends smoothly into place.
 
 - A Deform tool starts with its own falloff and puts your own falloff back
   when you drop it.
+- The **Falloff** menu lists the falloff types, then **Invert**, which
+  turns the weights round on top of the falloff in use, then **Add** (to
+  stack another falloff) and **Clear Falloffs**.
 - The falloff's settings appear under the tool's own in **Tool
   Properties**, and its handles in the 3D view.
 - Type a falloff value and press **Enter**, or drag the arrows at the
@@ -44,6 +47,10 @@ blends smoothly into place.
 
 The **Move Tools** section:
 
+- With **View > Show Falloffs** on, coloured dots show each point's
+  weight. Only the points the tool moves get one: with a selection, that's
+  the selected points (and those a **Soft Selection**, **Coplanar** or
+  **Element** falloff reaches).
 | Tool | What it does |
 |---|---|
 | [Element Move](element-move.md) | Drag one point, edge or polygon. |

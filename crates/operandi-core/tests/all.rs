@@ -356,6 +356,8 @@ mod env_texture_locator;
 mod environments;
 #[path = "eval_build.rs"]
 mod eval_build;
+#[path = "eval_driver_modifiers.rs"]
+mod eval_driver_modifiers;
 #[path = "eval_driver_records.rs"]
 mod eval_driver_records;
 #[path = "eval_drivers.rs"]
@@ -381,6 +383,8 @@ mod falloff_batch3;
 mod falloff_curve;
 #[path = "falloff_more_tools.rs"]
 mod falloff_more_tools;
+#[path = "falloff_noise_type.rs"]
+mod falloff_noise_type;
 #[path = "falloff_path.rs"]
 mod falloff_path;
 #[path = "falloff_pattern.rs"]
