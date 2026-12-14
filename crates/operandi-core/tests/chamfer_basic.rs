@@ -110,3 +110,43 @@ fn chamfer_edit_ring_through_the_editor_is_one_undo_step() {
     e.dispatch(Command::Undo).unwrap();
     assert_eq!(e.scene.active().unwrap().mesh, mesh);
 }
+
+/// Jason, 2026-12-14: a left drag lowers Offset below 0 to narrow the
+/// chamfer (relative, rule 2); narrowing it to nothing or past that is
+/// refused (Q-CE-07, provisional), and under the Automatic action centre
+/// the tool still starts (it ignores the action centre).
+#[test]
+fn chamfer_edit_narrows_but_not_through_itself() {
+    let (mesh, cap, walls, ring) = beveled_cube();
+    let mut outer = walls.clone();
+    outer.push(cap);
+    let p = |offset| ChamferParameters {
+        offset,
+        ..Default::default()
+    };
+    let narrowed = chamfer_geometry(&mesh, &outer, p(-0.1)).unwrap();
+    narrowed.validate().unwrap();
+    let width = |m: &Mesh| {
+        let f = &m.faces[ring[0] as usize].vertices;
+        (0..4)
+            .map(|i| m.vertices[f[i] as usize].distance(m.vertices[f[(i + 1) % 4] as usize]))
+            .fold(f64::MAX, f64::min)
+    };
+    assert!(width(&narrowed) < width(&mesh));
+    for offset in [-0.2, -0.3, -2.] {
+        let error = chamfer_geometry(&mesh, &outer, p(offset)).unwrap_err();
+        assert!(error.contains("narrows"), "{offset}: {error}");
+    }
+
+    let mut e = Editor::default();
+    e.scene.new_mesh().unwrap();
+    e.scene.active_mut().unwrap().mesh = mesh.into();
+    e.scene.selection.mode = Mode::Polygon;
+    e.scene.selection.faces = outer.into_iter().collect();
+    e.action_context = ActionContext {
+        center: CenterMode::Automatic,
+        ..Default::default()
+    };
+    e.synchronize_identities().unwrap();
+    e.dispatch(Command::Activate(Tool::Chamfer)).unwrap();
+}
