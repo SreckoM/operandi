@@ -1,4 +1,4 @@
-//! The gizmo's move cross (UIC-327, Jason 2026-12-14) through the real
+//! The gizmo's move cross (UIC-328, Jason 2026-12-14) through the real
 //! pointer path: a cyan cross on the centre square of every transform
 //! tool under Automatic and (none); an arm moves the centre along its
 //! axis, the square keeps its own job, and the model never moves.

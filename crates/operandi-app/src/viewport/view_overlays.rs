@@ -566,7 +566,7 @@ impl Operandi {
         // TP-19: the falloff's Size boxes sit on top of the tool's
         // handles, as they win the press where both are (FO-41).
         self.draw_falloff_size_boxes(painter, r);
-        // UIC-327: the move cross beside the handle's centre square.
+        // UIC-328: the move cross beside the handle's centre square.
         if let Some(tip) = self.draw_center_grip(
             painter,
             r,

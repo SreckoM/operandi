@@ -38,7 +38,7 @@ impl Operandi {
             && !self.free_handle_hit(pos, r)
             && let Some(axis) = self.center_grip_hit(pos, r)
         {
-            // UIC-327: the move cross's arms move the handle itself; the
+            // UIC-328: the move cross's arms move the handle itself; the
             // centre square keeps its own press.
             self.begin_center_grip(axis, pos, r)
         } else if modifiers.is_none()

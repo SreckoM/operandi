@@ -46,7 +46,7 @@ pub enum GestureKind {
     CenterDrag {
         height_from: glam::DVec3,
     },
-    /// UIC-327: dragging the gizmo's move cross, which moves only the
+    /// UIC-328: dragging the gizmo's move cross, which moves only the
     /// centre, along an axis or freely (center_grip.rs).
     CenterGrip(crate::viewport::center_grip::GripDrag),
     /// Dragging a camera or light handle (CL-14).

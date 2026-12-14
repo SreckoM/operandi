@@ -1,4 +1,4 @@
-//! The gizmo's move cross (UIC-327, Jason 2026-12-14): a small cyan 3D
+//! The gizmo's move cross (UIC-328, Jason 2026-12-14): a small cyan 3D
 //! cross centred on the transform handle's centre square, on Move,
 //! Rotate, Scale and Transform, shown only under the Action Centers whose
 //! centre the user can move (Automatic and (none)). Each arm lies along
@@ -25,7 +25,7 @@ use super::*;
 /// its own press.
 const ARM_GAP_PIXELS: f32 = 1.;
 /// Each arm's length past the square, in pixels at Handle Scale 1, when
-/// its axis is seen side-on (UIC-327: "just a tiny bit", but long enough
+/// its axis is seen side-on (UIC-328: "just a tiny bit", but long enough
 /// to grab). Arms shorten as their axis turns toward the camera, like the
 /// arrows.
 const ARM_PIXELS: f32 = 9.;
