@@ -193,6 +193,8 @@ Readings and open points:
 - Merge's weighted distance rule isn't derived (FOM-08), so Merge still
   refuses a falloff, with Smart Inset, Chamfer Edit, Poly Haul and Tear.
 
+- **PF-07, Falloff menu Invert.** The Falloff menu's types end with Coplanar; then a divider, Invert (stacks an Invert layer on the falloff in use, greyed with none), a divider, Add and Clear Falloffs. Add's list still offers Invert too (FO-21). Decided by the tester review (2026-12-14).
+
 ## Selection — 2026-11-02 (provisional readings)
 
 Built from specifications/selection-2026-11-02.
@@ -664,6 +666,7 @@ Not built:
   (EW-10).
 
 - **SDV-02, active mesh scope.** The maintainer clarified that with no selection, Tab toggles every polygon of the active mesh only. Both subdivision shortcuts use the same scope. Empty meshes, line elements and stack results outside Edit Base Mesh are skipped.
+- **PF-10, Tab is Catmull-Clark (approved departure, Jason 2026-12-14).** The factory keys are swapped: Tab toggles Catmull-Clark and Shift+Tab toggles Subdivision, the reverse of the reference. Only the factory map changed; a key the user set themselves still wins. *Decided; not a research question.*
 
 ## Edge weights (edge-weights-2026-11-05), provisional
 
@@ -11399,6 +11402,8 @@ The menu provisionally runs Flip U, Rotate Polygons and Mirror about U = 0.5.
 ## Inactive Meshes pie (Ctrl+6, 2026-12-09, provisional)
 
 - **PIE-INACTIVE-Q1** Ctrl+6 opens a pie for the view's inactive meshes: Invisible (N), Wireframe (E), Flat Shaded (SE), Show Weightmaps (S), Same as Active (W). Provisional: Flat Shaded draws with the Solid style (flat, unlit); Wireframe and Flat Shaded turn Make Inactive Invisible and Inactive Same As Active off so the pick shows; Invisible and Same as Active are independent toggles. Open: should the style slots restore the previous state when picked again, and does Flat Shaded mean Solid or lit Shaded?
+
+- **PF-08, Viewport Toggles pie Background Shading (answered, Jason 2026-12-14).** The Ctrl+1 pie's "Toggle Background Shading" slot runs Toggle Inactive Same As Active: it flips that one display option and leaves the inactive meshes' own style and the gradient backdrop (Viewport Properties) alone.
 
 ## Make Polygon from a chain of edges — 2026-12-08 (Sylvain, provisional)
 

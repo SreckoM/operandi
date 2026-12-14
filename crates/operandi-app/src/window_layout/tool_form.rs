@@ -1505,8 +1505,16 @@ impl Operandi {
                 };
                 // UIC-56/57: an X/Y/Z group's link button and Enter keys.
                 self.drawing_link = f.link_axis;
+                self.drawing_whole = matches!(
+                    f.row.kind,
+                    Kind::Number {
+                        unit: Unit::Count,
+                        ..
+                    }
+                );
                 self.number(ui, key, label, &mut v, f.suffix, limits);
                 self.drawing_link = None;
+                self.drawing_whole = false;
             }
             (Bind::Text { get, .. }, _) => {
                 self.text_field(ui, key, label, &get(p));

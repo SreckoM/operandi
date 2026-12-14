@@ -1457,22 +1457,22 @@ impl Operandi {
                         (
                             "Subdivision Level",
                             &mut next.subdivision_level,
-                            "Tab polygons. Above level 1 the surface is provisional (SDV-Q01).",
+                            "Subdivision polygons. Above level 1 the surface is provisional (SDV-Q01).",
                         ),
                         (
                             "Catmull-Clark Level",
                             &mut next.catmull_clark_level,
-                            "Shift+Tab polygons",
+                            "Catmull-Clark polygons",
                         ),
                         (
                             "Subdivision Render Level",
                             &mut next.subdivision_render_level,
-                            "Tab polygons in Cycles renders",
+                            "Subdivision polygons in Cycles renders",
                         ),
                         (
                             "Catmull-Clark Render Level",
                             &mut next.catmull_clark_render_level,
-                            "Shift+Tab polygons in Cycles renders",
+                            "Catmull-Clark polygons in Cycles renders",
                         ),
                     ] {
                         ui.horizontal(|ui| {

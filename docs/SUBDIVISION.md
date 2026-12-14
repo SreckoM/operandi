@@ -6,8 +6,9 @@ Core: `crates/operandi-core/src/subdivision.rs`; drawing:
 
 ## What works
 
-- **Tab / Shift+Tab** (input map "Toggle Subdivision" / "Toggle
-  Catmull-Clark", also Geometry > Subdivision) flip the selected polygons,
+- **Shift+Tab / Tab** (input map "Toggle Subdivision" / "Toggle
+  Catmull-Clark", also Geometry > Subdivision; the factory keys were
+  swapped on 2026-12-14, PF-10, so Tab is Catmull-Clark) flip the selected polygons,
   or every polygon of the active mesh when none are selected, as
   SDV-01/02. One undo step each.
 - **Catmull-Clark** follows the standard Catmull-Clark rules on closed and
@@ -59,12 +60,12 @@ Core: `crates/operandi-core/src/subdivision.rs`; drawing:
 
 ## GUI checklist (QA app: Operandi Subdivision QA)
 
-1. Make a cube, hover the viewport and press Shift+Tab: it turns into a
+1. Make a cube, hover the viewport and press Tab: it turns into a
    smooth rounded shape with the cube's edges still drawn around it.
-2. Press Tab: back to a cube. Press Tab again: smooth again, a little
+2. Press Shift+Tab: back to a cube. Press Shift+Tab again: smooth again, a little
    rounder (Subdivision). At level 3 a cube has 218 points after
    Freeze (Catmull-Clark: 386).
-3. Polygon mode, select one face, Shift+Tab: only that face changes kind.
+3. Polygon mode, select one face, Tab: only that face changes kind.
 4. Item properties > Subdivision: change the levels and Boundary Rule; the
    surface updates. Undo steps back through each change.
 5. Freeze: the surface becomes real polygons (96 for a level-2 cube).
@@ -72,10 +73,10 @@ Core: `crates/operandi-core/src/subdivision.rs`; drawing:
 6. Save, close and reopen: polygon kinds and levels come back.
 7. Click in a numeric field and press Tab: the field moves focus as before
    and nothing changes kind.
-8. Edge weights: cube, Shift+Tab, Edge mode, select one edge, right-click >
+8. Edge weights: cube, Tab, Edge mode, select one edge, right-click >
    Edge Weight. Drag the handle right: the edge turns red and the surface
    pulls toward it. Type 100 %: the edge goes sharp. Type -50 %: no change
    from 0 %. Drop; one Undo removes it.
-9. Same with Tab (Subdivision kind): weighted edges sharpen the same way.
-10. Polygon mode: select three faces of a cube, Tab; the rest Shift+Tab.
+9. Same with Shift+Tab (Subdivision kind): weighted edges sharpen the same way.
+10. Polygon mode: select three faces of a cube, Shift+Tab; the rest Tab.
     No gap opens along the seam.

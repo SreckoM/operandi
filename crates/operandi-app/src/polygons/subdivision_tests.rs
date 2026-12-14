@@ -38,11 +38,12 @@ fn tab_and_shift_tab_over_the_viewport_toggle_and_draw() {
     if let Event::Key { modifiers, .. } = &mut shift_tab {
         *modifiers = Modifiers::SHIFT;
     }
+    // PF-10 (Jason, 2026-12-14): Tab is Catmull-Clark.
     draw(
         &mut a,
         &ctx,
         size,
-        vec![Event::PointerMoved(viewport), shift_tab],
+        vec![Event::PointerMoved(viewport), key(Key::Tab)],
     );
     assert_eq!(kinds(&a), vec![PolygonRepresentation::CatmullClark; 6]);
     // The smooth surface draws (and its evaluation is cached).
@@ -50,7 +51,7 @@ fn tab_and_shift_tab_over_the_viewport_toggle_and_draw() {
     let item = a.editor.scene.active().unwrap().clone();
     let surface = a.subdivision_cache.get(&item).unwrap();
     assert_eq!(surface.mesh.faces.len(), 96);
-    // Tab turns smooth polygons back to Face.
+    // Tab again turns smooth polygons back to Face.
     draw(
         &mut a,
         &ctx,
@@ -58,6 +59,14 @@ fn tab_and_shift_tab_over_the_viewport_toggle_and_draw() {
         vec![Event::PointerMoved(viewport), key(Key::Tab)],
     );
     assert!(kinds(&a).is_empty(), "{}", a.status);
+    // Shift+Tab is the other Subdivision kind.
+    draw(
+        &mut a,
+        &ctx,
+        size,
+        vec![Event::PointerMoved(viewport), shift_tab],
+    );
+    assert_eq!(kinds(&a), vec![PolygonRepresentation::Subdivs; 6]);
 }
 
 #[test]

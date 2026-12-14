@@ -260,7 +260,7 @@ impl Operandi {
         let tool = self.editor.session.live.as_ref().map(|l| l.tool);
         // UIC-53: a click on a whole-number field's arrows steps it by one,
         // as its own undo step.
-        let kind = scrub::Kind::for_field(key, unit, tool);
+        let kind = scrub::Kind::for_number(key, unit, tool, self.drawing_whole);
         if let Some(step) = scrub::click_step(handle, kind, ui.input(|i| i.modifiers)) {
             let current = self
                 .confirmed_fields
@@ -291,7 +291,7 @@ impl Operandi {
                 .get(key)
                 .cloned()
                 .unwrap_or_else(|| workspace::number_text(value, unit));
-            let kind = scrub::Kind::for_field(key, unit, tool);
+            let kind = scrub::Kind::for_number(key, unit, tool, self.drawing_whole);
             let mut scrub = scrub::Scrub::new(key, kind, value, start_text);
             if let Some((base, axis, _)) = linked {
                 scrub.linked_start = (0..3)

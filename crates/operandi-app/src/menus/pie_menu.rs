@@ -790,6 +790,10 @@ impl Operandi {
             "show verts" => d.show_verts,
             "grid" => d.grid,
             "background gradient" => d.background == view_display::Background::Gradient,
+            // PF-08: "background" meshes are the inactive ones; lit while
+            // they draw like the active ones.
+            "texture locators" => d.texture_locators,
+            "locators" => d.locators,
             "inactive invisible" => d.inactive_invisible,
             "inactive same as active" => d.inactive_same_as_active,
             "show weightmaps" => d.weights,
@@ -857,6 +861,8 @@ impl Operandi {
                 }
                 "show verts" => d.show_verts = !on,
                 "grid" => d.grid = !on,
+                "texture locators" => d.texture_locators = !on,
+                "locators" => d.locators = !on,
                 "inactive invisible" => d.inactive_invisible = !on,
                 "inactive same as active" => d.inactive_same_as_active = !on,
                 "show weightmaps" => d.weights = !on,

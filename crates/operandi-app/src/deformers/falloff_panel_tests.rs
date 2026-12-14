@@ -1543,3 +1543,26 @@ fn active_scale_falloff_undo_restores_the_matching_mesh() {
         after_mesh.vertices
     );
 }
+
+/// PF-07: the Falloff menu's types end with Coplanar; Invert isn't one of
+/// them, and choosing it stacks an Invert layer on the falloff in use.
+#[test]
+fn invert_is_not_a_falloff_type_and_stacks_on_the_current_one() {
+    let mut a = box_app();
+    let labels: Vec<&str> = a.falloff_types().iter().map(|(f, _)| f.label()).collect();
+    assert_eq!(labels.last(), Some(&"Coplanar"));
+    assert!(!labels.contains(&"Invert"), "{labels:?}");
+    a.run(Command::SpatialFalloff(Some(Falloff::Radial(
+        RadialFalloff::default(),
+    ))));
+    a.stack_invert_falloff();
+    assert!(matches!(a.editor.spatial_falloff, Some(Falloff::Radial(_))));
+    assert!(
+        matches!(
+            a.editor.added_falloffs.as_slice(),
+            [(Falloff::Invert, MixMode::Multiply)]
+        ),
+        "{:?}",
+        a.editor.added_falloffs
+    );
+}
