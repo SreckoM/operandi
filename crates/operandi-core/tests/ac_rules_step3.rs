@@ -165,8 +165,9 @@ impl Use {
     }
     /// The rule sheet's transform of world point `v` about `frame`: scale
     /// along the frame's axes, turn about them (X, then Y, then Z), move
-    /// along them.
-    fn apply(&self, frame: ActionFrame, v: DVec3) -> DVec3 {
+    /// along them. With `world_turn` (AFS-01) the turn is about the world
+    /// axes through the frame's centre instead.
+    fn apply(&self, frame: ActionFrame, v: DVec3, world_turn: bool) -> DVec3 {
         let turn = DQuat::from_euler(
             EulerRot::XYZ,
             self.turned.x.to_radians(),
@@ -174,6 +175,11 @@ impl Use {
             self.turned.z.to_radians(),
         );
         let local = frame.basis.transpose() * (v - frame.center);
+        if world_turn {
+            return frame.center
+                + turn * (frame.basis * (local * self.scaled))
+                + frame.basis * self.moved;
+        }
         frame.center + frame.basis * (turn * (local * self.scaled) + self.moved)
     }
 }
@@ -219,13 +225,27 @@ fn check(make: impl Fn() -> Editor, want: &Want) {
         // The service's answer, asked directly.
         let live = e.session.live.as_ref().unwrap();
         let resolved = e.pivot_request(&live.base, u.tool).resolve().unwrap();
-        same_frame(resolved.handle, want.handle, &format!("{what}: handle"));
+        // AFS-01: under Selection axes (and one Local cluster) Rotate's
+        // frames are the world axes, and every rotation turns about them.
+        let world_turn = resolved.world_turn;
+        let as_shown = |f: ActionFrame| match u.tool {
+            Tool::Rotate if world_turn => ActionFrame {
+                basis: DMat3::IDENTITY,
+                ..f
+            },
+            _ => f,
+        };
+        same_frame(
+            resolved.handle,
+            as_shown(want.handle),
+            &format!("{what}: handle"),
+        );
         assert_eq!(resolved.items.len(), 1, "{what}");
         let groups = &resolved.items[0].groups;
         assert_eq!(groups.len(), want.groups.len(), "{what}: groups");
         for (group, (id, frame, entered, other)) in groups.iter().zip(&want.groups) {
             assert_eq!(group.id, *id, "{what}");
-            same_frame(group.frame, *frame, &format!("{what}: {id:?}"));
+            same_frame(group.frame, as_shown(*frame), &format!("{what}: {id:?}"));
             let with = |role: Role| -> Vec<u32> {
                 group
                     .targets
@@ -242,7 +262,7 @@ fn check(make: impl Fn() -> Editor, want: &Want) {
         // reads it, and so does every preview.
         let held = e.live_pivots().unwrap().unwrap();
         assert_eq!(*held, resolved, "{what}: the live tool's pivots");
-        same_frame(e.handle_frame().unwrap(), want.handle, what);
+        same_frame(e.handle_frame().unwrap(), as_shown(want.handle), what);
         e.dispatch(Command::Preview(u.params(&e))).unwrap();
         e.dispatch(Command::Preview(u.params(&e))).unwrap();
         let again = e.live_pivots().unwrap().unwrap();
@@ -253,10 +273,11 @@ fn check(make: impl Fn() -> Editor, want: &Want) {
         let mut expected = before.clone();
         for (_, frame, entered, other) in &want.groups {
             for &v in entered {
-                expected[v as usize] = u.apply(*frame, before[v as usize]);
+                expected[v as usize] = u.apply(*frame, before[v as usize], world_turn);
             }
             for &v in other {
-                expected[v as usize] = mirror(u.apply(*frame, mirror(before[v as usize])));
+                expected[v as usize] =
+                    mirror(u.apply(*frame, mirror(before[v as usize]), world_turn));
             }
         }
         for (v, (got, want)) in after.iter().zip(&expected).enumerate() {

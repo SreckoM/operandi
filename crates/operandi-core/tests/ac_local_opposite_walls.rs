@@ -128,7 +128,7 @@ fn a_tall_wall_facing_x_takes_its_level_direction() {
     let mut e = editor(dvec3(1., 3., 2.));
     for out in [DVec3::X, -DVec3::X] {
         e.scene.selection.faces = vec![facing(&e, out)].into();
-        let frame = e.pivot_request(&e.scene, Tool::Rotate).resolve().unwrap();
+        let frame = e.pivot_request(&e.scene, Tool::Move).resolve().unwrap();
         // AFS-04 part 1 (one open patch: the Selection frame): X along
         // its longest side (item Y), Z across it with its largest part
         // positive, the same on both walls (was X level, Z out).

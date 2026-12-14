@@ -578,6 +578,9 @@ fn piece(cloud: &[DVec3], center: DVec3, kind: PieceKind) -> LocalPiece {
             // tool's axes, as before.
             None => (piece_axes(cloud, None), false, false),
         },
+        PieceKind::Voted(Some(normal)) if cloud.len() == 1 => {
+            (lone_point_axes(normal), true, false)
+        }
         PieceKind::Voted(up) => (piece_axes(cloud, up), up.is_some(), false),
     };
     LocalPiece {
@@ -588,6 +591,30 @@ fn piece(cloud: &[DVec3], center: DVec3, kind: PieceKind) -> LocalPiece {
         selection_signs,
     }
 }
+
+/// AFS-04 part 3: a lone selected point's Local axes, item space: Z its
+/// point normal, X level (square to the item's Y: Y × Z, made unit), Y =
+/// Z × X. Measured on a box corner with normal (-0.577, -0.577, 0.577):
+/// X = (0.707, 0, 0.707), so Move (0.1, 0.2, 0.4) moves it by (-0.242,
+/// -0.068, 0.383). A normal along the item's Y has no level direction and
+/// takes the item's X (provisional, AFS-Q8).
+fn lone_point_axes(normal: DVec3) -> Option<DMat3> {
+    let z = normal.normalize_or_zero();
+    if z == DVec3::ZERO || !z.is_finite() {
+        return None;
+    }
+    let level = DVec3::Y.cross(z);
+    let x = if level.length() > LONE_POINT_LEVEL {
+        level.normalize()
+    } else {
+        (DVec3::X - z * z.x).normalize()
+    };
+    Some(DMat3::from_cols(x, z.cross(x), z))
+}
+
+/// Under this length `Y × Z` has no direction (a point normal along the
+/// item's Y), and a lone point's X falls back to the item's X.
+const LONE_POINT_LEVEL: f64 = 1e-9;
 
 /// The clusters (by root) whose voting polygons close up: every edge of
 /// them is used by exactly two of them. `counted` holds (root, polygon).

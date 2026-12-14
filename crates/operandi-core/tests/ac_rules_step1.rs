@@ -302,7 +302,9 @@ fn symmetry_drives_from_the_plus_side_and_mirrors_the_other() {
                 let local = f.basis.transpose() * (p - f.center);
                 match tool {
                     Tool::Move => p + f.basis * delta,
-                    Tool::Rotate => f.center + f.basis * (turned * local),
+                    // AFS-01: Rotate turns about the world axes through
+                    // the frame's centre (was about the frame's axes).
+                    Tool::Rotate => f.center + turned * (p - f.center),
                     _ => f.center + f.basis * (local * delta),
                 }
             };

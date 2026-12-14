@@ -83,6 +83,8 @@ Moving along blue pushes each cluster in or out through its own surface. Scaling
 
 Edges in a straight line and lone points are special: a line turns the handle's nearest axis onto itself, and a single point with no polygons keeps the handle's axes as they were.
 
+A single selected point on its own takes its normal (the average of the polygons around it) as blue, with red level (square to the item's Y) and green square to both. On the corner of a box, **Move** X 0.1, Y 0.2, Z 0.4 then moves the corner mostly outward along its normal.
+
 ## Selection and Selection Border
 
 Both give the handle axes that follow the shape of what you selected, so the arrows line up with your model instead of with the world:
@@ -104,6 +106,12 @@ The two differ only in where the handle sits:
 
 **Selection Border** needs selected polygons with unselected neighbors. With edges or points selected, or when you select a whole mesh, it works like **Selection**.
 
+### Rotating under Selection, Selection Border and Local
+
+**Rotate** under **Selection** or **Selection Border**, and under **Local** when your selection is one connected cluster, turns about the World axes through the handle's center, not about the selection's own axes. **Rotate** Y 30 always turns about the world's up direction, however the selection is shaped or the item is turned, and the **Rotate** handle shows the World axes to match. **Move** and **Scale** still go along the selection's axes. **Transform** turns about the World axes too while it moves and scales along the selection's.
+
+Under **Local** with several clusters, each cluster still turns about its own axes.
+
 Both work on any selection, whatever its shape.
 
 ## With Symmetry on
@@ -117,6 +125,8 @@ When **Symmetry** is on and your selection has a mirrored half, the **+** side i
 If nothing on the **+** side is selected, the handle goes to the other side and **Selection** and **Selection Border** use the World axes.
 
 A selected polygon that lies across the mirror plane counts whole for the **Selection** and **Selection Border** axes: all its corners are measured, the ones on the other side too. The same goes for a selected edge that crosses the plane. The center still comes from the points on the **+** side.
+
+With the **Automatic** (or no) Action Center and a selection that lies on the **+** side only, the center also counts the selected points that lie on the mirror plane itself, so a patch that touches the plane scales and turns about the middle of its whole box. A selection with points on both sides centers on its **+** half alone.
 
 **Origin**, **Parent** and **Pivot** keep their fixed centers when Symmetry is on.
 

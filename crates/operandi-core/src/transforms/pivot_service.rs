@@ -57,6 +57,10 @@ pub struct Resolved {
     /// Item mode (section 4): one entry per item the tool moves, each with
     /// its own frame (`item_pivots.rs`); empty in the component modes.
     pub item_targets: Vec<crate::item_pivots::ItemTarget>,
+    /// AFS-01: rotations turn about the world axes through each group's
+    /// centre, not about the group's own axes ([`turns_about_world`]).
+    /// Move and Scale values still follow the group's frame.
+    pub world_turn: bool,
 }
 
 /// The groups of one mesh item.
@@ -144,6 +148,21 @@ pub struct PivotRequest<'a> {
     pub turn: Option<DMat3>,
 }
 
+/// AFS-01 (2026-12-14): under the Selection and Local axes (the
+/// Selection, Selection Border and Local Action Centers) a Rotate value,
+/// typed or dragged on the handle (AFS-Q1), turns about the world axis of
+/// that name through the frame's centre, not about the frame's own turned
+/// axes. Move and Scale keep the frame. Transform's rotation follows the
+/// same rule. Under Local's axes only for a one-cluster selection
+/// (`PivotRequest::turns_about_world`).
+pub fn turns_about_world(context: ActionContext, tool: Tool) -> bool {
+    matches!(tool, Tool::Rotate | Tool::Transform)
+        && matches!(
+            context.axis,
+            AxisOrientation::Selection | AxisOrientation::Local
+        )
+}
+
 /// Whether a centre rule takes its centre from the selection (ACS-01
 /// applies to it under Symmetry).
 pub fn selection_based(center: CenterMode) -> bool {
@@ -209,6 +228,37 @@ pub fn half_points(mesh: &Mesh, points: &[u32], symmetry: Symmetry) -> Vec<u32> 
     points.to_vec()
 }
 
+/// AFS-05: `half_points` with the points lying on the plane added back
+/// for Automatic's (and None's) centre when the selection is on one side
+/// only: a one-side patch that touches the mirror plane centres on its
+/// whole box. A selection with points on both sides keeps the strict +
+/// half (ACS-01; AFS-Q11 provisional, the spec side measured one-side
+/// patches only). All of `points` when everything is on the plane.
+pub fn half_points_with_plane(mesh: &Mesh, points: &[u32], symmetry: Symmetry) -> Vec<u32> {
+    let half = half_points(mesh, points, symmetry);
+    if symmetry.axis.is_none() || half.len() == points.len() {
+        return half;
+    }
+    let tolerance = match_tolerance(mesh);
+    let side_of = |v: u32| {
+        mesh.vertices
+            .get(v as usize)
+            .and_then(|&p| symmetry.side(p, tolerance))
+    };
+    let both_sides = points.iter().any(|&v| side_of(v) == Some(Side::Positive))
+        && points.iter().any(|&v| side_of(v) == Some(Side::Negative));
+    if both_sides {
+        return half;
+    }
+    let on_plane = points
+        .iter()
+        .copied()
+        .filter(|&v| side_of(v) == Some(Side::Plane));
+    let mut out = half;
+    out.extend(on_plane);
+    out
+}
+
 /// The points of `points` on side `side` (strictly), or `half_points`'
 /// choice when `side` has none. Used where the primary side is already
 /// decided (a click on the − side, ACS-07) and a handle follows that half.
@@ -270,6 +320,72 @@ impl PivotRequest<'_> {
         Ok(frame)
     }
 
+    /// AFS-01: whether this request's rotations turn about world axes
+    /// ([`turns_about_world`]). Under Local's axes only while the selection
+    /// is one cluster (AFS-Q9, provisional): the recorded Local cases with
+    /// several islands (ACS-HL-rotate-local-dragRing, AC-rotate-Local)
+    /// turn each island in its own frame. `resolved` is this request's
+    /// answer.
+    fn turns_about_world(&self, resolved: &Resolved) -> bool {
+        if self.scene.selection.mode.is_item_selection()
+            || !turns_about_world(self.context, self.tool)
+        {
+            return false;
+        }
+        if self.context.axis != AxisOrientation::Local {
+            return true;
+        }
+        let groups: Vec<&Group> = resolved.groups().map(|(_, g)| g).collect();
+        match groups[..] {
+            [one] if one.id != GroupId::Whole => true,
+            [one] => self.one_local_cluster(one),
+            _ => false,
+        }
+    }
+
+    /// Whether the points of a single-centre group form one Local cluster.
+    fn one_local_cluster(&self, group: &Group) -> bool {
+        let Some(item) = self.scene.active() else {
+            return false;
+        };
+        let points: BTreeSet<u32> = group.targets.iter().map(|t| t.point).collect();
+        crate::local_clusters(&item.mesh, &points, &self.scene.selection)
+            .pieces
+            .len()
+            == 1
+    }
+
+    /// AFS-01 applied to a full answer: Rotate's groups and handle take the
+    /// world axes (each about its own centre, so Local clusters still turn
+    /// in place; a point from the other side of the Symmetry plane is
+    /// mirrored over, turned about world axes and mirrored back, the mirror
+    /// image of its twin's turn). Transform keeps its frames for Move and
+    /// Scale and turns about world axes by `world_turn`.
+    fn with_world_turn(&self, mut resolved: Resolved) -> Resolved {
+        if !self.turns_about_world(&resolved) {
+            return resolved;
+        }
+        resolved.world_turn = true;
+        if self.tool == Tool::Rotate {
+            // S-09: a handle across the Symmetry plane stays the mirror
+            // image (left-handed), so a ring drag there still turns the
+            // cluster under it the way the drag goes.
+            resolved.handle.basis = if resolved.handle.basis.determinant() < 0. {
+                let m = |d: DVec3| self.symmetry.mirror_vector(d);
+                DMat3::from_cols(m(DVec3::X), m(DVec3::Y), m(DVec3::Z))
+            } else {
+                DMat3::IDENTITY
+            };
+            for item in &mut resolved.items {
+                for group in &mut item.groups {
+                    group.frame.basis = DMat3::IDENTITY;
+                    group.twin.basis = DMat3::IDENTITY;
+                }
+            }
+        }
+        resolved
+    }
+
     /// [`Self::frame`] as the centre and axis rules give it.
     fn rules_frame(&self) -> Result<ActionFrame> {
         let plain = self.plain_frame()?;
@@ -293,12 +409,17 @@ impl PivotRequest<'_> {
                 let half = |points: &[u32]| half_points(mesh, points, symmetry);
                 let center = match self.context.center {
                     // Automatic and None take their box in world space (as
-                    // their plain frame does), and so does the Selection
-                    // family (AFS-03).
-                    CenterMode::Automatic
-                    | CenterMode::None
-                    | CenterMode::Selection
-                    | CenterMode::SelectionAutoAxis => crate::box_centre(
+                    // their plain frame does), with the half's points on
+                    // the plane (AFS-05: a patch from the plane at x = 0
+                    // to x = 1 centres at x = 0.5).
+                    CenterMode::Automatic | CenterMode::None => crate::box_centre(
+                        half_points_with_plane(mesh, &moved, symmetry)
+                            .iter()
+                            .map(|v| world.transform_point3(at(v))),
+                    ),
+                    // The Selection family's box is in world space too
+                    // (AFS-03).
+                    CenterMode::Selection | CenterMode::SelectionAutoAxis => crate::box_centre(
                         half(&moved).iter().map(|v| world.transform_point3(at(v))),
                     ),
                     CenterMode::SelectionBorder => {
@@ -440,6 +561,7 @@ impl PivotRequest<'_> {
                 .map(|s| side_of_world(scene, s, primary.center)),
             items: Vec::new(),
             item_targets: Vec::new(),
+            world_turn: false,
         };
         if scene.selection.mode.is_item_selection() {
             // The "points" are the selected items' pivots; Symmetry never
@@ -589,7 +711,7 @@ impl PivotRequest<'_> {
                 groups,
             });
         }
-        Ok(resolved)
+        Ok(self.with_world_turn(resolved))
     }
 }
 

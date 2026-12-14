@@ -141,6 +141,7 @@ impl Editor {
             angle_weighted,
             delta: p.delta,
             scale_delta: p.scale_delta,
+            world_turn: pivots.world_turn,
         };
         for target_item in &pivots.items {
             let item_id = target_item.item;
@@ -250,6 +251,10 @@ struct PointEdit {
     angle_weighted: bool,
     delta: DVec3,
     scale_delta: DVec3,
+    /// AFS-01: Transform's rotation turns about world axes through the
+    /// frame's centre; its move and scale still follow the frame (Rotate's
+    /// own groups already carry world axes, `Resolved::world_turn`).
+    world_turn: bool,
 }
 
 impl PointEdit {
@@ -258,6 +263,12 @@ impl PointEdit {
     fn moved(&self, start: DVec3, frame: crate::ActionFrame, w: f64) -> DVec3 {
         let v = start;
         let moved = match self.tool {
+            Tool::Transform if self.world_turn => {
+                let local = frame.basis.transpose() * (v - frame.center);
+                frame.center
+                    + self.rotation * (frame.basis * (local * self.scale_delta))
+                    + frame.basis * self.delta
+            }
             Tool::Transform => {
                 frame.center
                     + frame.basis

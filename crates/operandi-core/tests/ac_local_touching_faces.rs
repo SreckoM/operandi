@@ -72,12 +72,14 @@ fn rotate(mesh: Mesh, symmetry: Symmetry) -> Editor {
     e
 }
 
-/// The Rotate handle under Local with `faces` selected in that order.
+/// The Move handle under Local with `faces` selected in that order (the
+/// cluster's own frame; Rotate's handle shows world axes for one cluster
+/// since AFS-01).
 fn handle(faces: Vec<u32>) -> ActionFrame {
     let mut e = rotate(wedge(), Symmetry::OFF);
     e.dispatch(Command::Cancel).unwrap();
     e.scene.selection.faces = faces.into();
-    e.dispatch(Command::Activate(Tool::Rotate)).unwrap();
+    e.dispatch(Command::Activate(Tool::Move)).unwrap();
     e.handle_frame().unwrap()
 }
 
@@ -198,8 +200,9 @@ fn with_symmetry_x_the_minus_side_turns_the_other_way() {
     assert_eq!([role(4), role(5)], [Role::Primary; 2], "right eave");
     let before = e.scene.active().unwrap().mesh.vertices.to_vec();
     let mut p = e.session.live.as_ref().unwrap().params.clone();
-    // The cluster's Y runs along the ridge, toward −Z.
-    p.delta = dvec3(0., -30., 0.);
+    // One cluster: Rotate turns about world axes (AFS-01); the ridge runs
+    // along Z (was the cluster's Y, toward −Z, with Rotate Y −30).
+    p.delta = dvec3(0., 0., 30.);
     e.dispatch(Command::Preview(p)).unwrap();
     let after = &e.scene.active().unwrap().mesh.vertices;
     // Seen along Z, the right eave goes up and so does the left one: a

@@ -85,6 +85,19 @@ fn selection_border_with_symmetry_draws_arrows_square_to_the_faces() {
             .unwrap()
             .action_frame
             .unwrap();
+        if tool == Tool::Rotate {
+            // AFS-01: Rotate's rings are the world axes under Selection
+            // Border; Move and Scale keep the frame.
+            for axis in 0..3 {
+                close(
+                    a.handle_axis(axis),
+                    glam::DMat3::IDENTITY.col(axis),
+                    "Rotate's ring is a world axis",
+                );
+            }
+            a.run(Command::Cancel);
+            continue;
+        }
         for axis in 0..3 {
             let arrow = a.handle_axis(axis);
             close(
