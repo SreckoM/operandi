@@ -10086,6 +10086,16 @@ node definitions (no behaviour spec; the plan is Jason's A31 approval).
   border's distance, so it still meets both faces tangentially. Research
   question: a 90° chamfer with insets 0.2 and 0.4, Segments 3, Depth 100 %,
   0 % and −100 %; wanted: the new points.
+- **Q-CE-07 Chamfer Edit, left drag and action centre (2026-12-14).**
+  Jason: Chamfer Edit "doesn't work at all"; it refused to start under any
+  action centre but (none). *Provisional:* it ignores the action centre
+  (it works from the strips it finds) and still refuses a falloff. A left
+  drag lowers Offset below 0 to narrow the chamfer (rule 2 is relative:
+  0.5 - 0.1 = 0.4); a narrowing that would close the chamfer or turn it
+  inside out is refused and the drag stays at the last good result (only
+  Absolute Size 0 closes a chamfer, rule 4). Research question: what the
+  reference does when a relative Offset narrows past the corner, and its
+  drag rate.
 - **Q-SS-03 Sharp with split smoothing groups.** Operandi: a face split off
   by the smoothing angle moves exactly Offset (SS11b moved 0.3; not copied).
 - **Q-SS-05 Both Sides on a closed corner.** Operandi moves original points

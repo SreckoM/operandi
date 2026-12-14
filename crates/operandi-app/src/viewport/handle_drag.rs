@@ -291,9 +291,9 @@ impl Operandi {
             // N21: the move arrows (0..3) position the shape; its bound
             // squares drag through the primitive gesture.
             Tool::Sphere | Tool::Cylinder | Tool::Box => params.position[axis] += amount,
-            Tool::Chamfer => {
-                params.chamfer.offset = (params.chamfer.offset + amount).max(0.);
-            }
+            // Chamfer Edit's Offset is a change to the existing chamfer
+            // (rule 2: 0.5 - 0.1 = 0.4), so it goes below 0 to narrow it.
+            Tool::Chamfer => params.chamfer.offset += amount,
             Tool::EdgeExtend => params.delta[axis] += amount,
             Tool::EdgeCrease => {
                 // Dragging the handle by the camera's quarter-view raises
@@ -751,7 +751,10 @@ impl Operandi {
                 params.shift += vertical * BEVEL_HAUL_RATE;
                 params.inset = (params.inset + horizontal * BEVEL_HAUL_RATE).max(0.);
             }
-            Tool::Chamfer | Tool::EdgeChamfer => {
+            // Chamfer Edit: right widens, left narrows (relative Offset,
+            // rule 2), so no stop at 0.
+            Tool::Chamfer => params.chamfer.offset += horizontal,
+            Tool::EdgeChamfer => {
                 params.chamfer.offset = (params.chamfer.offset + horizontal).max(0.);
             }
             // DT-18 (measured): right insets more (the face shrinks

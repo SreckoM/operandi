@@ -5,6 +5,8 @@
 pub(crate) mod auto_action_center_ui;
 #[cfg(test)]
 pub(crate) mod auto_action_center_ui_tests;
+#[cfg(test)]
+pub(crate) mod chamfer_edit_drag_tests;
 pub(crate) mod click_finish;
 #[cfg(test)]
 pub(crate) mod click_finish_tests;
