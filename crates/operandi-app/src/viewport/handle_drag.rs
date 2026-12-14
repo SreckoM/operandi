@@ -283,6 +283,8 @@ impl Operandi {
                 params.smart_inset.offset = (params.smart_inset.offset - amount).max(0.)
             }
             Tool::Shift => params.shift += amount,
+            // PF-11c: Push's arrow sets Distance, out along the normal.
+            Tool::Push => params.shift += amount,
             // N21: the move arrows (0..3) position the shape; its bound
             // squares drag through the primitive gesture.
             Tool::Sphere | Tool::Cylinder | Tool::Box => params.position[axis] += amount,
@@ -898,7 +900,7 @@ fn has_no_axis_drag(tool: Tool, axis: usize) -> bool {
         // Tweak has no handles in TWK-1; it drags through its own gesture.
         Tool::TwistBevel | Tool::PolyHaul | Tool::SketchExtrude | Tool::Tweak => true,
         // No handles: they drag anywhere (`update_off_handle`).
-        Tool::Push | Tool::Smooth | Tool::SymmetryTool => true,
+        Tool::Smooth | Tool::SymmetryTool => true,
         Tool::Jitter | Tool::Quantize | Tool::RadialAlign | Tool::LinearAlign => true,
         // The UV tab's tools have no handles: fields, a click (Project
         // from View) or a drag anywhere (Iterations).

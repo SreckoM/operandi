@@ -496,3 +496,23 @@ fn pf04_radial_align_left_drag_sets_radius_and_start_angle() {
     let want = 40. * operandi_core::haul::feel::DEGREES_PER_PX;
     assert!((o.start_angle - want).abs() < 1e-9, "{}", o.start_angle);
 }
+
+/// PF-11c (probed 2026-12-14): Push shows one arrow along the selection's
+/// normal, labelled Distance; dragging it out pushes out.
+#[test]
+fn pf11_push_arrow_sets_distance() {
+    let mut rig = Rig::new(Mode::Polygon);
+    // Seen from the front the arrow points straight at the camera.
+    rig.a.camera.view = View::Perspective;
+    rig.activate(Tool::Push);
+    rig.frame(vec![]);
+    let r = rig.a.viewport_rect;
+    let before = rig.params().shift;
+    let handles = rig.a.handles(r);
+    assert_eq!(handles.len(), 1, "{handles:?}");
+    let (id, base, tip, label) = handles[0].clone();
+    assert_eq!((id, label.as_str()), (0, "Distance"));
+    let out = (tip - base).normalized() * 40.;
+    rig.drag(tip, out);
+    assert!(rig.params().shift > before, "{}", rig.params().shift);
+}

@@ -633,24 +633,13 @@ fn other_card(tool: Tool) -> ToolCard {
     use SymmetrySupport::{Built, ViaSelection};
     let c = ToolCard::new;
     match tool {
-        // ---- Deform tab: painted or dragged anywhere, no handles.
-        Tool::Push | Tool::Smooth => c(tool, F::Deform, Modes::COMPONENTS)
-            .layers(Unused, FALLOFF, ViaSelection, Snap::None)
-            .drag_anywhere()
-            .multi_mesh(),
-        // Deform finish (deform_finish.rs): the primary side's result is
-        // mirrored for the other (class C), so random offsets and aligned
-        // runs match across the plane.
-        Tool::Jitter | Tool::Quantize | Tool::RadialAlign => c(tool, F::Deform, Modes::COMPONENTS)
-            .layers(Unused, FALLOFF, Built, Snap::None)
-            .drag_anywhere()
-            .multi_mesh(),
-        // A polygon border is a closed loop, which has no ends to line up
-        // between (DFF-Q06), so Linear Align takes points and edges.
-        Tool::LinearAlign => c(tool, F::Deform, Modes::VERTEX.or(Modes::EDGE))
-            .layers(Unused, FALLOFF, Built, Snap::None)
-            .drag_anywhere()
-            .multi_mesh(),
+        // ---- Deform tab (`deform_card`).
+        Tool::Push
+        | Tool::Smooth
+        | Tool::Jitter
+        | Tool::Quantize
+        | Tool::RadialAlign
+        | Tool::LinearAlign => deform_card(tool),
         // ---- UV tab (E2/E3/E4): they write UVs, never points, so 3D
         // Symmetry has nothing to mirror; a symmetric selection projects
         // both sides (class B). Unwrap and Relax read the falloff as
@@ -735,6 +724,47 @@ fn other_card(tool: Tool) -> ToolCard {
             Snap::Placement,
         ),
         _ => unreachable!("{tool:?} has its card in an earlier card function"),
+    }
+}
+
+/// The Deform tab's finishing tools' cards (split from `card`).
+fn deform_card(tool: Tool) -> ToolCard {
+    use ActionCentre::Unused;
+    use Family as F;
+    use SymmetrySupport::{Built, ViaSelection};
+    const FALLOFF: bool = true;
+    let c = ToolCard::new;
+    match tool {
+        // PF-11c (probed 2026-12-14): Push shows one blue arrow along the
+        // selection's average normal; dragging it changes Distance.
+        Tool::Push => c(tool, F::Deform, Modes::COMPONENTS)
+            .layers(Unused, FALLOFF, ViaSelection, Snap::None)
+            .handles(
+                HandleKind::Normal,
+                HandleAnchor::ActionCentre,
+                HandleAxes::SelectionNormal,
+            )
+            .drag_anywhere()
+            .multi_mesh(),
+        // ---- Deform tab: painted or dragged anywhere, no handles.
+        Tool::Smooth => c(tool, F::Deform, Modes::COMPONENTS)
+            .layers(Unused, FALLOFF, ViaSelection, Snap::None)
+            .drag_anywhere()
+            .multi_mesh(),
+        // Deform finish (deform_finish.rs): the primary side's result is
+        // mirrored for the other (class C), so random offsets and aligned
+        // runs match across the plane.
+        Tool::Jitter | Tool::Quantize | Tool::RadialAlign => c(tool, F::Deform, Modes::COMPONENTS)
+            .layers(Unused, FALLOFF, Built, Snap::None)
+            .drag_anywhere()
+            .multi_mesh(),
+        // A polygon border is a closed loop, which has no ends to line up
+        // between (DFF-Q06), so Linear Align takes points and edges.
+        Tool::LinearAlign => c(tool, F::Deform, Modes::VERTEX.or(Modes::EDGE))
+            .layers(Unused, FALLOFF, Built, Snap::None)
+            .drag_anywhere()
+            .multi_mesh(),
+        _ => unreachable!("{} is not a Deform finishing tool", tool.label()),
     }
 }
 

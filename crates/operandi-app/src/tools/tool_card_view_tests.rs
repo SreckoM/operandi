@@ -54,7 +54,6 @@ fn old_no_handles(tool: Tool) -> bool {
         Tool::PolyHaul
             | Tool::SketchExtrude
             | Tool::Tweak
-            | Tool::Push
             | Tool::Smooth
             | Tool::Jitter
             | Tool::Quantize
@@ -117,6 +116,8 @@ fn old_axis_count(tool: Tool) -> usize {
             | Tool::Inset
             | Tool::Shift
             | Tool::SmartInset
+            // PF-11c (2026-12-14): Push's Distance arrow.
+            | Tool::Push
     ) {
         1
     } else if matches!(
@@ -135,7 +136,13 @@ fn old_axis_count(tool: Tool) -> usize {
 fn old_blue_first(tool: Tool) -> bool {
     matches!(
         tool,
-        Tool::Bevel | Tool::Chamfer | Tool::EdgeBevel | Tool::EdgeExtrude | Tool::VertexExtrude
+        // PF-11c (2026-12-14): Push's Distance arrow.
+        Tool::Push
+            | Tool::Bevel
+            | Tool::Chamfer
+            | Tool::EdgeBevel
+            | Tool::EdgeExtrude
+            | Tool::VertexExtrude
     ) || tool.is_smooth_shift()
 }
 
@@ -181,7 +188,8 @@ fn old_local_origin(tool: Tool) -> bool {
 /// `handle_axis()`'s frame-based tools.
 fn old_axes(tool: Tool) -> HandleAxes {
     // The Bevels follow the selection's normal (2026-11-23).
-    if matches!(tool, Tool::EdgeBevel | Tool::VertexBevel) {
+    // PF-11c (2026-12-14): Push's arrow too.
+    if matches!(tool, Tool::EdgeBevel | Tool::VertexBevel | Tool::Push) {
         return HandleAxes::SelectionNormal;
     }
     if matches!(
