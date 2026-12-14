@@ -80,13 +80,47 @@ fn identifier(value: &str) -> bool {
 fn ports(ports: &[NamedPort]) -> bool {
     const MAX_PORTS: usize = 64;
     let mut names = BTreeSet::new();
+    let last = ports.len().saturating_sub(1);
+    // Copies of a repeating last port are named "Name 1", "Name 2"..., so
+    // no other port may start with that name and a space.
+    let copies = ports
+        .last()
+        .filter(|port| port.repeat)
+        .map(|port| format!("{} ", port.name));
     ports.len() <= MAX_PORTS
-        && ports.iter().all(|port| {
-            display_text(&port.name)
+        && ports.iter().enumerate().all(|(index, port)| {
+            (!port.repeat || index == last)
+                && copies
+                    .as_ref()
+                    .is_none_or(|copies| index == last || !port.name.starts_with(copies))
+                && display_text(&port.name)
                 && names.insert(&port.name)
                 && port
                     .default
                     .as_ref()
                     .is_none_or(|value| port.kind.accepts(value))
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::eval_state::drivers::ValueKind;
+
+    fn port(name: &str, repeat: bool) -> NamedPort {
+        NamedPort {
+            name: name.into(),
+            kind: ValueKind::Number,
+            default: None,
+            repeat,
+        }
+    }
+
+    #[test]
+    fn only_the_last_port_repeats_and_its_copies_cannot_clash() {
+        assert!(ports(&[port("A", false), port("Value", true)]));
+        assert!(ports(&[port("Value", true)]));
+        assert!(!ports(&[port("Value", true), port("A", false)]));
+        assert!(!ports(&[port("Value 1", false), port("Value", true)]));
+    }
 }

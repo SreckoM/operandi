@@ -59,6 +59,7 @@ when it has a command: kit commands and Python run any command line.
 | Item kinds | Yes | `[[item]]` | `kits/kit_items.rs` |
 | Shader Tree materials | Yes | `[[material]]` | `kits/kit_materials.rs` |
 | Worker runtimes | Yes | `[runtime]` | `kits/kit_worker_package.rs` |
+| Channel drivers and Schematic channel modifiers | Yes | `[[channel_driver]]` | `kits/kit_driver_package.rs` |
 | API 4 worker callbacks | Planned | - | `kits/kit_contract.rs` |
 | File exporters | Planned | - | `interchange/mod.rs` |
 | Entries in Operandi's own menus, pies and toolbars | Planned | - | app `window_layout/form/command_form.rs` |

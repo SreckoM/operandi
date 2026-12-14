@@ -327,7 +327,11 @@ Declare each Python callback in a `[[channel_driver]]` table and request
 `callback`, and ordered input and output lists. Input values can be
 `bool`, `integer`, `number`, `text`, or `item`. Outputs bind to keyable
 channels of the matching type. An unbound input can use a typed default
-declared on its port.
+declared on its port. The last input or the last output can set
+`repeat = true`. A saved driver then carries that port any number of
+times, none included, and the Schematic shows the copies as **Value 1**,
+**Value 2** and so on. No other port of that driver may start with the
+repeating port's name and a space.
 
 The callback receives `(arguments, bulk_bytes)`. Its JSON arguments include
 the qualified driver kind, version, owning item ID, stack slot, exact time
@@ -336,6 +340,57 @@ addresses. It returns `(values, b"")` with one typed value per output. For
 example, a numeric output is `{"type":"number","value":2.0}`. The host
 applies a reply only after the whole batch validates. If a batch fails,
 each output retains its preceding value.
+
+## Build channel modifiers and formulas
+
+A channel modifier is a channel driver used as a Schematic node. Its
+outputs feed other drivers' inputs, and through ordinary channels they
+reach lights, falloffs, deformers and Mesh Stack steps. The sample kit's
+**Total** driver adds up any number of inputs. A formula or expression
+kit works the same way: save the formula text in the driver's settings
+and give it one repeating input for its variables.
+
+```text
+operandi.kit.driverStack item:2 stack:{[{"kind":"sample_drivers.total","version":1,"settings":{},"inputs":[null,null,null],"outputs":[{"channel":"pos.Y","mix":{"mode":"override"}}]}]}
+```
+
+This gives Total three inputs, **Value 1** to **Value 3**. Wire Split's
+outputs to any of them in the Schematic. An unwired copy uses its
+default, 0. To add or remove a variable, send the stack again with
+more or fewer entries in `inputs`.
+
+### When drivers run
+
+Each time the scene is shown, rendered or exported, Operandi:
+
+1. Samples keys, or the rest value where a channel has none.
+2. Runs drivers in dependency order. A driver runs after every driver
+   that writes a channel it reads. Drivers on one channel apply in their
+   saved stack order.
+3. Shapes geometry: the Mesh Stack, deformers and falloffs read the
+   driven channels.
+
+Each driver is one call to your worker per sampled time, with all its
+inputs and outputs. The results are cached per document, time, input
+values, saved setup and kit generation. An edit that a driver doesn't
+read reuses its cached result, so your callback doesn't run again. A
+changed input, a new time or a kit reload runs it and every driver
+downstream of it.
+
+Driver results never add undo steps. Adding a driver, wiring it,
+reordering the stack and removing it are each one undo step.
+
+### Keep drivers fast
+
+- Do the whole formula in one callback. One driver with many inputs and
+  outputs costs one call. A chain of tiny drivers costs one call each.
+- Return plain values and no bulk bytes. A reply with bulk data is
+  refused.
+- An item holds up to 32 drivers. A driver has up to 64 inputs and
+  64 outputs.
+- If a reply is short, has the wrong type, is not a finite number or
+  arrives after the kit reloaded, the whole batch is dropped. Each of its
+  outputs keeps its preceding value and the Schematic shows the problem.
 
 ## Run a Mesh Stack callback
 

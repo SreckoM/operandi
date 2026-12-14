@@ -1,4 +1,6 @@
-"""Two small channel modifiers. All values are exchanged in declared port order."""
+"""Small channel modifiers. All values are exchanged in declared port order.
+
+Sum and Total share `add`: it adds however many inputs arrive."""
 
 
 def number(value):

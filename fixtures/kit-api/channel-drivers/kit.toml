@@ -24,3 +24,11 @@ label = "Sum"
 callback = "add"
 inputs = [{ name = "First", kind = "number" }, { name = "Second", kind = "number" }]
 outputs = [{ name = "Sum", kind = "number" }]
+
+[[channel_driver]]
+id = "total"
+version = 1
+label = "Total"
+callback = "add"
+inputs = [{ name = "Value", kind = "number", repeat = true, default = { type = "number", value = 0.0 } }]
+outputs = [{ name = "Total", kind = "number" }]
