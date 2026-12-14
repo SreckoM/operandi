@@ -11,13 +11,14 @@
 //! wire with a reason the user can read (NG-17b, NG-14a, NG-22, NG-31,
 //! NG-32, NG-34). A refusal changes nothing.
 //!
-//! Plain data with no UI and no scene access: composed ports and component
-//! wires (NG-27..29c), groups (NG-53..58a) and nodegraph ports (NG-64..69)
+//! Plain data with no UI and no scene access. Component wires (NG-27..29c)
+//! are in `graph_components.rs`; groups (NG-53..58a) and nodegraph ports (NG-64..69)
 //! build on it in later items of the plan.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 
+pub use super::graph_components::{Drive, PortDisplay};
 pub use super::graph_keys::{KeyError, NodeKey, TargetRef, channels_overlap};
 pub use super::graph_types::PortType;
 
@@ -155,28 +156,86 @@ impl Node {
     }
 }
 
-/// One end of a wire: a node and one of its ports (NG-30).
+/// One end of a wire: a node and one of its ports, whole or one component
+/// of it (NG-29, NG-30).
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PortRef {
     /// The node.
     pub node: NodeKey,
     /// The port's name.
     pub port: String,
+    /// A component path (`x`, `translation.y`, NG-27), or `None` for the
+    /// whole port. Accepted wires carry it in canonical form.
+    pub component: Option<String>,
 }
 
 impl PortRef {
-    /// A port end from a node key and a port name.
+    /// The whole of a port.
     pub fn new(node: NodeKey, port: impl Into<String>) -> Self {
         PortRef {
             node,
             port: port.into(),
+            component: None,
         }
+    }
+
+    /// One component of a port (`pos.x`, `world.translation.y`; NG-29).
+    pub fn part(node: NodeKey, port: impl Into<String>, component: impl Into<String>) -> Self {
+        PortRef {
+            node,
+            port: port.into(),
+            component: Some(component.into()),
+        }
+    }
+
+    /// Reads `node.port` or `node.port.component…` (`item:5#2.pos.x`). The
+    /// node key ends at the first `.` after its `:`.
+    pub fn parse(text: &str) -> Result<Self, KeyError> {
+        let colon = text.find(':').ok_or_else(|| {
+            KeyError(format!(
+                "\"{text}\" doesn't name a port: expected node.port"
+            ))
+        })?;
+        let dot = text[colon..].find('.').map(|d| colon + d).ok_or_else(|| {
+            KeyError(format!(
+                "\"{text}\" doesn't name a port: expected node.port"
+            ))
+        })?;
+        let node = NodeKey::parse(&text[..dot])?;
+        let rest = &text[dot + 1..];
+        let (port, component) = match rest.split_once('.') {
+            Some((p, c)) => (p, Some(c.to_string())),
+            None => (rest, None),
+        };
+        if port.is_empty()
+            || component
+                .as_deref()
+                .is_some_and(|c| c.split('.').any(str::is_empty))
+        {
+            return Err(KeyError(format!(
+                "\"{text}\" has an empty port or component name"
+            )));
+        }
+        Ok(PortRef {
+            node,
+            port: port.to_string(),
+            component,
+        })
+    }
+
+    /// The same end on the whole port.
+    pub fn whole(&self) -> PortRef {
+        PortRef::new(self.node.clone(), self.port.clone())
     }
 }
 
 impl fmt::Display for PortRef {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}.{}", self.node, self.port)
+        write!(f, "{}.{}", self.node, self.port)?;
+        match &self.component {
+            Some(c) => write!(f, ".{c}"),
+            None => Ok(()),
+        }
     }
 }
 
@@ -203,14 +262,16 @@ impl fmt::Display for Refusal {
 
 impl std::error::Error for Refusal {}
 
-/// What an accepted connect does: the new wire and the one it replaces on
-/// the same input, if any (NG-31), both in one undo step.
+/// What an accepted connect does: the new wire and the wires it replaces on
+/// the same input (NG-31, NG-29a), all in one undo step.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Connect {
-    /// The wire to make.
+    /// The wire to make, its component paths in canonical form.
     pub wire: Wire,
-    /// The wire it replaces.
-    pub replaces: Option<Wire>,
+    /// The wires it replaces: the input's wire, or (NG-29a) its component
+    /// wires when the new wire is whole, or its whole wire when the new wire
+    /// is a component. Empty when the input was free.
+    pub replaces: Vec<Wire>,
 }
 
 /// One level's graph, built by its domain from the backing data (NG-01).
@@ -317,44 +378,49 @@ impl Graph {
         }
     }
 
-    /// The wires that unmapping a port would remove with it, in the same
-    /// undo step (NG-17c). Empty means the port is unused and can go alone.
+    /// The wires attached to a port end: on the whole port, every wire on it
+    /// or on one of its components; on a component, wires on it, on its
+    /// parts or on the whole port. Unmapping a port removes these with it,
+    /// in the same undo step (NG-17c); empty means it can go alone.
     pub fn wires_on(&self, port: &PortRef) -> Vec<&Wire> {
         self.wires
             .iter()
-            .filter(|w| &w.from == port || &w.to == port)
+            .filter(|w| ends_overlap(&w.from, port) || ends_overlap(&w.to, port))
             .collect()
     }
 
-    /// Checks a wire from an output to an input (NG-22, NG-23, NG-30..32,
-    /// NG-34). Accepted, it says which wire on the input it replaces.
+    /// Checks a wire from an output to an input, whole ports or components
+    /// (NG-22, NG-23, NG-29, NG-29a, NG-30..32, NG-34). Accepted, it says
+    /// which wires on the input it replaces.
     pub fn check_connect(&self, from: &PortRef, to: &PortRef) -> Result<Connect, Refusal> {
-        let out_node = self.node(&from.node).ok_or_else(|| no_node(&from.node))?;
-        let in_node = self.node(&to.node).ok_or_else(|| no_node(&to.node))?;
-        let out = out_node
-            .port(Direction::Output, &from.port)
-            .ok_or_else(|| no_port(out_node, Direction::Output, &from.port))?;
-        let input = in_node
-            .port(Direction::Input, &to.port)
-            .ok_or_else(|| no_port(in_node, Direction::Input, &to.port))?;
+        let out = self.resolve_end(from, Direction::Output)?;
+        let input = self.resolve_end(to, Direction::Input)?;
         if !out.ty.connects_to(&input.ty) {
             return Err(Refusal(format!(
                 "Those types don't fit: {} gives {}, {} takes {}",
-                out.name, out.ty, input.name, input.ty
+                out.end.port_text(),
+                out.ty,
+                input.end.port_text(),
+                input.ty
             )));
         }
-        let replaces = self.wires.iter().find(|w| &w.to == to).cloned();
-        if let Some(path) = self.path(&to.node, &from.node, replaces.as_ref()) {
+        let replaces: Vec<Wire> = self
+            .wires
+            .iter()
+            .filter(|w| ends_overlap(&w.to, &input.end))
+            .cloned()
+            .collect();
+        if let Some(path) = self.path(&to.node, &from.node, &replaces) {
             return Err(Refusal(format!(
                 "That would make {} depend on itself ({})",
-                out_node.label,
+                out.node.label,
                 self.loop_names(&path)
             )));
         }
         Ok(Connect {
             wire: Wire {
-                from: from.clone(),
-                to: to.clone(),
+                from: out.end,
+                to: input.end,
             },
             replaces,
         })
@@ -362,7 +428,7 @@ impl Graph {
 
     /// A chain of wires from `start` to `goal` (each node feeding the
     /// next), ignoring `skip`; `start` alone when they're the same node.
-    fn path(&self, start: &NodeKey, goal: &NodeKey, skip: Option<&Wire>) -> Option<Vec<NodeKey>> {
+    fn path(&self, start: &NodeKey, goal: &NodeKey, skip: &[Wire]) -> Option<Vec<NodeKey>> {
         let feeds = self.feeds(skip);
         let mut came_from: HashMap<&NodeKey, &NodeKey> = HashMap::new();
         let mut seen: HashSet<&NodeKey> = HashSet::from([start]);
@@ -389,9 +455,9 @@ impl Graph {
     }
 
     /// Which nodes each node feeds, by its outputs' wires.
-    fn feeds(&self, skip: Option<&Wire>) -> HashMap<&NodeKey, BTreeSet<&NodeKey>> {
+    fn feeds(&self, skip: &[Wire]) -> HashMap<&NodeKey, BTreeSet<&NodeKey>> {
         let mut feeds: HashMap<&NodeKey, BTreeSet<&NodeKey>> = HashMap::new();
-        for w in self.wires.iter().filter(|w| Some(*w) != skip) {
+        for w in self.wires.iter().filter(|w| !skip.contains(w)) {
             feeds.entry(&w.from.node).or_default().insert(&w.to.node);
         }
         feeds
@@ -412,7 +478,7 @@ impl Graph {
     /// a file can bring one in: those nodes are shown broken and evaluate as
     /// disabled. Sorted by key.
     pub fn nodes_in_loops(&self) -> Vec<NodeKey> {
-        let feeds = self.feeds(None);
+        let feeds = self.feeds(&[]);
         let mut looped: Vec<NodeKey> = self
             .nodes
             .iter()
@@ -421,7 +487,7 @@ impl Graph {
                     .get(&n.key)
                     .into_iter()
                     .flatten()
-                    .any(|next| self.path(next, &n.key, None).is_some())
+                    .any(|next| self.path(next, &n.key, &[]).is_some())
             })
             .map(|n| n.key.clone())
             .collect();
@@ -430,11 +496,23 @@ impl Graph {
     }
 }
 
-fn no_node(key: &NodeKey) -> Refusal {
+/// Whether two ends touch the same part of the same port: the same node and
+/// port, and components that are equal or hold one another (a whole port
+/// holds all of them; NG-29a).
+pub(super) fn ends_overlap(a: &PortRef, b: &PortRef) -> bool {
+    a.node == b.node
+        && a.port == b.port
+        && match (&a.component, &b.component) {
+            (Some(x), Some(y)) => channels_overlap(x, y),
+            _ => true,
+        }
+}
+
+pub(super) fn no_node(key: &NodeKey) -> Refusal {
     Refusal(format!("There's no node {key} on this level"))
 }
 
-fn no_port(node: &Node, direction: Direction, name: &str) -> Refusal {
+pub(super) fn no_port(node: &Node, direction: Direction, name: &str) -> Refusal {
     Refusal(format!(
         "{} has no {} named {name}",
         node.label,
