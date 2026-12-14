@@ -153,6 +153,34 @@ impl PortType {
         }
     }
 
+    /// The type of a component addressed by a dotted path, one level or
+    /// all the way down (`translation`, `translation.y`; NG-27). Names
+    /// ignore case, and a `vector2`'s `u`, `v` mean its `x`, `y` (a UV's
+    /// components, NG-27). `None` when the path names no component.
+    pub fn component(&self, path: &str) -> Option<PortType> {
+        let mut ty = self.clone();
+        for part in path.split('.') {
+            let name = canonical_name(&ty, part);
+            ty = ty.components().iter().find(|(n, _)| *n == name)?.1.clone();
+        }
+        Some(ty)
+    }
+
+    /// A component path in its canonical form: lower case, a `vector2`'s
+    /// `u`, `v` written `x`, `y`. Two paths name the same component exactly
+    /// when their canonical forms match. `None` when it names no component.
+    pub fn canonical_component(&self, path: &str) -> Option<String> {
+        let mut ty = self.clone();
+        let mut names = Vec::new();
+        for part in path.split('.') {
+            let name = canonical_name(&ty, part);
+            let (n, next) = ty.components().iter().find(|(n, _)| *n == name)?;
+            names.push(*n);
+            ty = next.clone();
+        }
+        Some(names.join("."))
+    }
+
     /// Whether a wire from an output of this type may drive an input of
     /// type `to` (NG-22). Same type always; `number` into `vector3` or
     /// `color3`; `vector3` and `color3` both ways; `integer` and `boolean`
@@ -170,6 +198,16 @@ impl PortType {
                     | (Integer, Number)
                     | (Boolean, Number)
             )
+    }
+}
+
+/// One component name in canonical form for its parent type.
+fn canonical_name(parent: &PortType, name: &str) -> String {
+    let name = name.to_ascii_lowercase();
+    match (parent, name.as_str()) {
+        (PortType::Vector2, "u") => "x".into(),
+        (PortType::Vector2, "v") => "y".into(),
+        _ => name,
     }
 }
 

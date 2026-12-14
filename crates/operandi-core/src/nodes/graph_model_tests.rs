@@ -282,7 +282,7 @@ fn a_connect_into_a_wired_input_replaces_its_wire() {
             &PortRef::new(key("piece:3"), "a"),
         )
         .unwrap();
-    assert_eq!(c.replaces, Some(wire("piece:1", "out", "piece:3", "a")));
+    assert_eq!(c.replaces, vec![wire("piece:1", "out", "piece:3", "a")]);
     assert_eq!(c.wire, wire("piece:2", "out", "piece:3", "a"));
 }
 
