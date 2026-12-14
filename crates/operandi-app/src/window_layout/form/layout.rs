@@ -237,6 +237,39 @@ pub(crate) fn stacked_row(cols: &PanelLayout, label: f32, status: bool) -> Stack
     }
 }
 
+/// PF-09 (proposed UIC-327): how strongly a form panel's scroll bar handle
+/// shows while the pointer is away. egui's floating bar is invisible
+/// until hovered, so testers didn't know more rows were below.
+const DORMANT_HANDLE_OPACITY: f32 = 0.6;
+/// PF-09: the handle's width while the pointer is away, in points (egui's
+/// 2 read as a hairline); it still widens to `bar_width` under the pointer.
+const DORMANT_BAR_WIDTH: f32 = 4.;
+
+/// The scroll bar of a form panel (Tool Properties, Properties): thin and
+/// always shown while the content is taller than the panel, hidden when
+/// it all fits (PF-09, proposed UIC-327). It floats in the room
+/// `scroll_bar_room` keeps, so the rows never shift when it appears.
+pub(crate) fn panel_scroll_style() -> eframe::egui::style::ScrollStyle {
+    eframe::egui::style::ScrollStyle {
+        floating_allocated_width: 0.,
+        floating_width: DORMANT_BAR_WIDTH,
+        dormant_handle_opacity: DORMANT_HANDLE_OPACITY,
+        ..eframe::egui::style::ScrollStyle::floating()
+    }
+}
+
+/// Runs `add` with form panels' scroll bar style (`panel_scroll_style`).
+pub(crate) fn with_panel_scroll<R>(
+    ui: &mut eframe::egui::Ui,
+    add: impl FnOnce(&mut eframe::egui::Ui) -> R,
+) -> R {
+    ui.scope(|ui| {
+        ui.spacing_mut().scroll = panel_scroll_style();
+        add(ui)
+    })
+    .inner
+}
+
 /// The room a panel's vertical scroll bar needs at the right edge. egui's
 /// floating bar allocates no width (it draws over the content), so the
 /// rows went under it and its bar covered fields and buttons at the right
@@ -276,6 +309,18 @@ pub(crate) fn panel_layout(
 
 #[cfg(test)]
 mod tests {
+
+    /// PF-09: a form panel's scroll bar shows while the pointer is away
+    /// (egui's floating default hid it), takes no width of its own (the
+    /// rows keep `scroll_bar_room`) and fits inside that room when wide.
+    #[test]
+    fn panel_scroll_bars_show_without_a_hover_and_fit_their_room() {
+        let style = super::panel_scroll_style();
+        assert!(style.floating);
+        assert!(style.dormant_handle_opacity > 0.);
+        assert_eq!(style.allocated_width(), 0.);
+        assert!(style.bar_width + style.bar_inner_margin <= 14.);
+    }
     use super::*;
 
     fn row(label: f32) -> RowSize {

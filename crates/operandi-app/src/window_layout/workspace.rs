@@ -469,6 +469,8 @@ impl Operandi {
             Rect::from_min_max(pos2(content.left(), header.bottom()), content.max)
         };
         ui.scope_builder(UiBuilder::new().max_rect(content), |ui| {
+            // PF-09: the bar shows whenever rows are hidden below.
+            ui.spacing_mut().scroll = crate::form::layout::panel_scroll_style();
             ScrollArea::vertical()
                 .id_salt("item-properties")
                 .auto_shrink([false, false])
