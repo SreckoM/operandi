@@ -541,7 +541,7 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `creases` (array): Subdivision creases: [[a, b, weight], ...] by point index.
 - **`operandi.edge.zip`** — Edge Zip (MT3): each selected edge needs a quad on each side; its points and the points across those quads weld at their average, the quads collapse, one undo step, nothing selected afterwards. No arguments.
 - **`operandi.poly.diagonalRedirect`** — Diagonal Re-Direct (MT4): two selected quads touching at one corner split along the diagonal through it; each side quad off the border gets a centre point and is rebuilt so the diagonal is an edge loop, one undo step. No arguments.
-- **`poly.split`** — Split the selected polygons along selected vertices. No arguments.
+- **`poly.split`** — Split polygons between consecutive selected vertices in Vertex mode. No arguments.
 - **`poly.quadruple`** — Turn selected triangle pairs into quads. No arguments.
 - **`poly.spinQuads`** — Spin the edge shared by two selected quads. No arguments.
 - **`poly.align`** — Make the selected polygons face the same way as the first. No arguments.
