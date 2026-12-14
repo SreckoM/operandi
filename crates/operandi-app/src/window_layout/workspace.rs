@@ -35,13 +35,9 @@ impl Operandi {
         // Wide enough for the base and every variant, so a held key never
         // reflows the bar (MB: the button keeps its width).
         let font = crate::typography::standard_font();
-        let label_text = |this: &Self, shown: &button_variants::Shown| {
-            format!(
-                "{}{}",
-                shown.label,
-                this.shortcut(shown.action.shortcut_action().unwrap_or_default())
-            )
-        };
+        // The label alone: no "[1]" key hint on the mode buttons (Jason,
+        // 2026-12-14; the tooltip still names the key, button_variants.rs).
+        let label_text = |_: &Self, shown: &button_variants::Shown| shown.label.to_string();
         let text_width = std::iter::once(button_variants::Mods::NONE)
             .chain(button_variants::variants(button).iter().map(|v| v.mods))
             .map(|mods| {

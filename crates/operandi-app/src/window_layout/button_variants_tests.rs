@@ -145,9 +145,11 @@ fn mb_02_mb_07_shortcut_hint_belongs_to_the_base() {
     a.bindings.insert("Edges".into(), "2".into());
     frame(&mut a, &ctx, Modifiers::NONE, vec![]);
     let base = frame(&mut a, &ctx, Modifiers::NONE, vec![]);
-    assert_eq!(texts(&base, "Edges  [2]"), 1);
+    // The buttons show no key hint (Jason, 2026-12-14): just the label.
+    assert_eq!(texts(&base, "Edges"), 1);
+    assert_eq!(texts(&base, "Edges  [2]"), 0);
     let shift = frame(&mut a, &ctx, Modifiers::SHIFT, vec![]);
-    assert_eq!(texts(&shift, "Edges  [2]"), 0);
+    assert_eq!(texts(&shift, "Edges"), 0);
     assert_eq!(texts(&shift, "Bounds  [2]"), 0);
     // Width is the base's, whatever is shown.
     let width = a.button_variants.rects[&ButtonId::Edges].width();
