@@ -135,8 +135,9 @@ report a problem.
     same way scripts do.
 19. **Message line**: short messages from Operandi, such as what just
     happened.
-20. **Mode bar**: the bar along the bottom that holds parts 21 to 23. Drag
-    its grip to dock it at the top of the window instead. When the window
+20. **Mode bar**: the bar along the top, under the tool set bar, that
+    holds parts 21 to 23. Drag its grip to dock it at the bottom of the
+    window instead. When the window
     is too narrow for the whole bar, the buttons that don't fit move into
     a **»** button at its end: click it for a menu with the rest, one
     button per line, which work just as they do in the bar.

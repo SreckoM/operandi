@@ -218,8 +218,8 @@ The tab merge follows the [owner’s D-02/D-04 answer](SPECIFICATION_QUESTIONS.m
 
 ## Mode bar and message line (owner, 2026-11-19)
 
-- [ ] A fresh Model layout shows the mode bar at the bottom, above the command line.
-- [ ] Drag the mode bar's grip to the top half: it docks at the top; drag back down: bottom. Esc during the drag cancels.
+- [ ] A fresh Model layout shows the mode bar at the top, under the tool set bar (Jason, 2026-12-14).
+- [ ] Drag the mode bar's grip to the bottom half: it docks at the bottom, above the command line; drag back up: top. Esc during the drag cancels.
 - [ ] Right-click the row. Dock at Top and Dock at Bottom are the only entries. Use each to move the bar. Repeat by Cmd/Ctrl+Shift+middle-dragging the row.
 - [ ] Switch layouts and back: each keeps its own mode bar position; quit and reopen keeps it.
 - [ ] Status messages ("Ready", "Viewport maximised"…) show in a thin strip at the bottom of Tool Properties, not under each view; move Tool Properties and the strip follows.

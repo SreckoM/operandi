@@ -1263,9 +1263,9 @@ fn window_panels_recovers_a_row_when_the_saved_layout_has_no_sidebar() {
     assert!(!a.registry_panel_open(K::Items));
 }
 
-/// Jason, 2026-11-19: the mode bar docks top or bottom only; the shipped
-/// Model layout has it at the bottom, older layout files keep it at the
-/// top, and the choice is saved with the layout.
+/// Jason, 2026-11-19: the mode bar docks top or bottom only, and the
+/// choice is saved with the layout. Jason, 2026-12-14: the shipped Model
+/// layout has it at the top again.
 #[test]
 fn mode_bar_docks_top_or_bottom_and_is_saved_with_the_layout() {
     let root = data_root();
@@ -1273,32 +1273,68 @@ fn mode_bar_docks_top_or_bottom_and_is_saved_with_the_layout() {
     let mut a = launch(&root, &ctx);
     frames(&mut a, &ctx, 2);
     assert!(
-        a.layouts.mode_bar_bottom,
-        "the Model layout ships it at the bottom"
+        !a.layouts.mode_bar_bottom,
+        "the Model layout ships it at the top"
     );
     let screen = ctx.content_rect();
     let bar = a.layouts.mode_bar_rect.expect("the mode bar drew");
-    assert!(bar.center().y > screen.center().y, "bottom: {bar:?}");
-
-    a.dock_mode_bar(false);
-    frames(&mut a, &ctx, 2);
-    let bar = a.layouts.mode_bar_rect.unwrap();
     assert!(bar.center().y < screen.center().y, "top: {bar:?}");
-    let saved = a.capture_layout().unwrap();
-    assert!(!saved.mode_bar_bottom);
-    let text = saved.to_json();
+    let text = a.capture_layout().unwrap().to_json();
     assert!(
         !text.contains("mode_bar_bottom"),
         "top is the default, not written"
     );
 
     a.dock_mode_bar(true);
+    frames(&mut a, &ctx, 2);
+    let bar = a.layouts.mode_bar_rect.unwrap();
+    assert!(bar.center().y > screen.center().y, "bottom: {bar:?}");
     let saved = WindowLayout::from_json(&a.capture_layout().unwrap().to_json()).unwrap();
     assert!(saved.mode_bar_bottom, "bottom is written and read back");
 
     // A layout file from before the mode bar could move keeps it on top.
     let old = WindowLayout::from_json(THIRD).unwrap();
     assert!(!old.mode_bar_bottom);
+}
+
+/// Jason, 2026-12-14: layouts saved while the bottom was the default
+/// (no marker in the state file) move the mode bar up once; a bottom bar
+/// docked after that stays at the bottom.
+#[test]
+fn saved_bottom_mode_bars_move_to_the_top_once() {
+    let root = data_root();
+    let ctx = Context::default();
+    let mut a = launch(&root, &ctx);
+    frames(&mut a, &ctx, 2);
+    a.dock_mode_bar(true);
+    a.persist_layout_on_exit();
+    let model = root.join("Layouts").join("Model.json");
+    assert!(
+        std::fs::read_to_string(&model)
+            .unwrap()
+            .contains("mode_bar_bottom")
+    );
+    // As an older build left it: no marker in the state file.
+    let state_path = root.join("layouts.json");
+    let mut state: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&state_path).unwrap()).unwrap();
+    state
+        .as_object_mut()
+        .unwrap()
+        .remove("mode_bar_top_default");
+    std::fs::write(&state_path, state.to_string()).unwrap();
+
+    let mut a = launch(&root, &ctx);
+    frames(&mut a, &ctx, 2);
+    assert!(!a.layouts.mode_bar_bottom, "the old bottom bar moved up");
+    let text = std::fs::read_to_string(&model).unwrap_or_default();
+    assert!(!text.contains("mode_bar_bottom"), "and the file says so");
+
+    a.dock_mode_bar(true);
+    a.persist_layout_on_exit();
+    let mut a = launch(&root, &ctx);
+    frames(&mut a, &ctx, 2);
+    assert!(a.layouts.mode_bar_bottom, "a bottom bar docked now stays");
 }
 
 /// Jason, 2026-11-19: the message line is a thin strip at the bottom of

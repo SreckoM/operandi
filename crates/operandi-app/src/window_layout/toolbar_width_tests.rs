@@ -197,6 +197,9 @@ fn a_panel_docked_into_the_bar_column_still_lets_it_collapse() {
 #[test]
 fn narrowing_the_tool_bar_never_throws_the_mode_bar_right() {
     let (mut a, ctx) = model();
+    // The bar ships at the top (Jason, 2026-12-14); this is about the bottom.
+    a.dock_mode_bar(true);
+    idle(&mut a, &ctx, SIZE);
     assert!(a.layouts.mixed_dock && a.layouts.mode_bar_bottom);
     let mut lefts = vec![a.layouts.mode_bar_rect.unwrap().left()];
     for width in [230., 200., 170., 155., 140., 100., 60.] {

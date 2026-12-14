@@ -4,7 +4,6 @@
   "order": 0,
   "starred": true,
   "open_command": "operandi.toolbox.tab create",
-  "mode_bar_bottom": true,
   "frame": {
     "type": "split",
     "dir": "row",
