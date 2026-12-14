@@ -212,10 +212,88 @@ const LIVE: &[(Tool, &[&str])] = &[
     (Tool::VertexTear, &["delta0", "delta1", "delta2"]),
 ];
 
+/// The other tool panels' mode picks and main values, beyond their
+/// create sessions' hauls. A panel serves several tools (Shape: Torus,
+/// Capsule, Arc, Tube, Text, Teapot; Utility: Ruler, Tack ...), whose
+/// keys differ. One sorted line per panel.
+const PANELS: &[(ToolPanel, &[&str])] = &[
+    (
+        ToolPanel::Bridge,
+        &["bri_segments", "bri_twist", "bridge-mode"],
+    ),
+    (ToolPanel::Cone, &["cone_size0", "cone_size1", "cone_size2"]),
+    (
+        ToolPanel::Draw,
+        &[
+            "sketch-type",
+            "skt_width",
+            "skt_segments",
+            "pch_perp",
+            "pch_par",
+        ],
+    ),
+    (ToolPanel::EdgeInsert, &["insert_position"]),
+    (
+        ToolPanel::Ellipsoid,
+        &["ell_radius0", "ell_radius1", "ell_radius2"],
+    ),
+    (ToolPanel::Pen, &["pen_type", "pen_segments"]),
+    (ToolPanel::Reduction, &["red_number"]),
+    (
+        ToolPanel::Sculpt,
+        &["sculpt_mode", "sculpt_offset_amount", "sculpt_size"],
+    ),
+    (
+        ToolPanel::Shape,
+        &[
+            "tor_ring",
+            "arc_radius",
+            "arc_angle",
+            "tub_radius",
+            "txt_text",
+            "txt-font",
+            "txt_size",
+            "tea_size",
+        ],
+    ),
+    (ToolPanel::SolidSketch, &["emod", "subdiv", "current"]),
+    (ToolPanel::Spike, &["spi_strength"]),
+    (
+        ToolPanel::Utility,
+        &[
+            "gal-mode",
+            "qal-mode",
+            "qal-axis-mode",
+            "dim_orient",
+            "axis",
+            "rul_snap",
+            "tack_offset",
+            "tack_size",
+            "tack_twist",
+            "mp-mode",
+            "mp_brush_size",
+            "mp_density",
+            "pst_size0",
+            "pst_size1",
+            "pst_size2",
+            "gd_current",
+            "gd_mode",
+        ],
+    ),
+];
+
 /// The live tool's picks above, when its panel is the editor tool's.
 fn live_picks(tool: Tool) -> &'static [&'static str] {
     LIVE.iter()
         .find(|(t, _)| *t == tool)
+        .map_or(&[], |(_, keys)| *keys)
+}
+
+/// A non-editor panel's picks above.
+fn panel_picks(panel: ToolPanel) -> &'static [&'static str] {
+    PANELS
+        .iter()
+        .find(|(p, _)| *p == panel)
         .map_or(&[], |(_, keys)| *keys)
 }
 
@@ -233,15 +311,34 @@ impl Operandi {
     /// PF-03: whether the active tool's field `key` is in its short view
     /// (besides fields its form marks `mini`).
     pub(crate) fn mini_lists(&self, key: &str) -> bool {
-        let live = matches!(
-            self.tool_panel_kind(),
-            ToolPanel::Live | ToolPanel::Surface | ToolPanel::Primitive
-        );
-        let Some(live) = self.editor.session.live.as_ref().filter(|_| live) else {
-            return false;
+        let panel = self.tool_panel_kind();
+        let listed = match panel {
+            ToolPanel::Live | ToolPanel::Surface | ToolPanel::Primitive => self
+                .editor
+                .session
+                .live
+                .as_ref()
+                .is_some_and(|live| live_picks(live.tool).contains(&key)),
+            _ => panel_picks(panel).contains(&key),
         };
-        live_picks(live.tool).contains(&key) || haul_driven(Owner::Tool(live.tool), key)
+        // The live tool or create session the panel belongs to; no haul
+        // owner for the panels the drag layer doesn't drive.
+        let hauled = matches!(
+            panel,
+            ToolPanel::Live
+                | ToolPanel::Surface
+                | ToolPanel::Primitive
+                | ToolPanel::Cone
+                | ToolPanel::Ellipsoid
+                | ToolPanel::Shape
+        ) && self.haul_panel_owner().is_some_and(|o| haul_driven(o, key));
+        listed || hauled
     }
+}
+
+#[cfg(test)]
+pub(crate) fn panel_table() -> &'static [(ToolPanel, &'static [&'static str])] {
+    PANELS
 }
 
 #[cfg(test)]

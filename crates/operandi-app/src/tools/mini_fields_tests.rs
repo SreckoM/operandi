@@ -26,25 +26,37 @@ fn keys(a: &Operandi) -> (Vec<String>, Vec<String>) {
         ToolPanel::Live => keys_of::<live_fields::LiveFields>(a),
         ToolPanel::Surface => keys_of::<smooth_shift_panel::SurfaceFields>(a),
         ToolPanel::Primitive => keys_of::<primitive_panel::PrimitiveFields>(a),
-        other => panic!("not an editor tool panel: {other:?}"),
+        ToolPanel::Utility => keys_of::<create_utility::UtilityFields>(a),
+        ToolPanel::Sculpt => keys_of::<sculpt_ui::SculptFields>(a),
+        ToolPanel::Draw => keys_of::<draw_tools::DrawFields>(a),
+        ToolPanel::Pen => keys_of::<pen_interactive_ui::PenFields>(a),
+        ToolPanel::SolidSketch => keys_of::<solid_sketch_ui::SolidSketchFields>(a),
+        ToolPanel::Reduction => keys_of::<reduction_panel::ReductionFields>(a),
+        ToolPanel::Bridge => keys_of::<bridge_panel::BridgeFields>(a),
+        ToolPanel::Spike => keys_of::<spike_panel::SpikeFields>(a),
+        ToolPanel::Ellipsoid => keys_of::<ellipsoid_panel::EllipsoidFields>(a),
+        ToolPanel::Shape => keys_of::<shape_panel::ShapeFields>(a),
+        ToolPanel::Cone => keys_of::<cone_panel::ConeFields>(a),
+        ToolPanel::EdgeInsert => keys_of::<edge_panel::EdgeInsertFields>(a),
+        ToolPanel::ChannelHaul | ToolPanel::None => panic!("no tool form"),
     }
 }
 
 /// A box in `mode` with a selection every editor tool can start on.
-fn setups() -> Vec<Operandi> {
+fn setups() -> Vec<Box<Operandi>> {
     let polygon = || {
-        let mut a = box_app();
+        let mut a = Box::new(box_app());
         a.run(Command::Mode(Mode::Polygon));
         a.editor.scene.selection.faces = vec![0].into();
         a
     };
-    let mut edge = box_app();
+    let mut edge = Box::new(box_app());
     edge.run(Command::Mode(Mode::Edge));
     edge.editor.scene.selection.edges = vec![(0, 1)].into();
-    let mut vertex = box_app();
+    let mut vertex = Box::new(box_app());
     vertex.run(Command::Mode(Mode::Vertex));
     vertex.editor.scene.selection.vertices = vec![0, 1].into();
-    let mut item = box_app();
+    let mut item = Box::new(box_app());
     item.run(Command::Mode(Mode::Item));
     // Tear: a selected polygon and a selected point it shares with an
     // unselected one.
@@ -52,7 +64,7 @@ fn setups() -> Vec<Operandi> {
     tear.run(Command::Mode(Mode::Vertex));
     tear.editor.scene.selection.vertices = vec![tear_point(&tear)].into();
     // The Symmetry Tool needs symmetry on.
-    let mut symmetry = box_app();
+    let mut symmetry = Box::new(box_app());
     symmetry.execute("symmetry x");
     symmetry.run(Command::Mode(Mode::Vertex));
     symmetry.editor.scene.selection.vertices = vec![1].into();
@@ -65,7 +77,7 @@ fn tear_point(a: &Operandi) -> u32 {
 }
 
 /// Starts `start` on the first setup it takes; `None` when none does.
-fn started(start: impl Fn(&mut Operandi)) -> Option<Operandi> {
+fn started(start: impl Fn(&mut Operandi)) -> Option<Box<Operandi>> {
     setups().into_iter().find_map(|mut a| {
         start(&mut a);
         let on = a.editor.session.live.is_some()
@@ -139,5 +151,95 @@ fn loop_slice_and_bevel_short_views() {
     let (_, mini) = keys(&a);
     for key in ["inset", "shift", "bevel_group"] {
         assert!(mini.iter().any(|k| k == key), "Bevel: {key} in {mini:?}");
+    }
+}
+
+/// Utilities with no Tool Properties fields (their short view is a note).
+const NO_FIELDS_UTILITIES: &[&str] = &["Retopo Sketch"];
+
+/// The create, sculpt, utility and other tools' panels (every tool id
+/// and phrase that opens one, plus the utilities no id starts here).
+fn panel_tools() -> Vec<(String, Box<Operandi>)> {
+    use create_utility::Utility;
+    let ids = operandi_core::command_registry::TOOL_IDS.iter().copied();
+    let phrases = operandi_core::command_registry::TOOL_PHRASES
+        .iter()
+        .map(|(id, _)| *id);
+    let mut out: Vec<(String, Box<Operandi>)> = ids
+        .chain(phrases)
+        .chain(["Teapot"])
+        .filter_map(|id| {
+            let line = match id {
+                "Teapot" => id.to_owned(),
+                _ => format!("tool.set {{{id}}} on"),
+            };
+            let a = setups().into_iter().find_map(|mut a| {
+                a.execute(&line);
+                let panel = a.tool_panel_kind();
+                let other = !matches!(
+                    panel,
+                    ToolPanel::Live
+                        | ToolPanel::Surface
+                        | ToolPanel::Primitive
+                        | ToolPanel::ChannelHaul
+                        | ToolPanel::None
+                );
+                other.then_some(a)
+            })?;
+            Some((id.to_owned(), a))
+        })
+        .collect();
+    let utilities = [
+        Utility::Tack(Default::default()),
+        Utility::RetopoSketch,
+        Utility::MeshPaint(Default::default()),
+        Utility::PasteTool(Default::default()),
+    ];
+    for u in utilities {
+        let mut a = Box::new(box_app());
+        a.utility = Some(u);
+        out.push((u.label().to_owned(), a));
+    }
+    let mut a = Box::new(box_app());
+    a.utility = Some(a.guides_utility());
+    out.push(("Guides".into(), a));
+    out
+}
+
+/// PF-03: the other tool panels have a short view too, and with any tool
+/// on Mini Properties is the tool's (a note when it has no fields),
+/// never the item's Name and Transform.
+#[test]
+fn every_panel_tool_has_mini_properties() {
+    let mut forms: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut missing = Vec::new();
+    let tools = panel_tools();
+    assert!(tools.len() > 40, "only {} panel tools started", tools.len());
+    for (name, a) in &tools {
+        let panel = a.tool_panel_kind();
+        assert!(
+            a.mini_shows_tool(),
+            "{name}: Mini Properties shows the item"
+        );
+        let (all, mini) = keys(a);
+        forms
+            .entry(format!("{panel:?}"))
+            .or_default()
+            .extend(all.iter().cloned());
+        if all.is_empty() {
+            assert!(
+                NO_FIELDS_UTILITIES.contains(&name.as_str()),
+                "{name}: no fields at all"
+            );
+        } else if mini.is_empty() {
+            missing.push(name.clone());
+        }
+    }
+    assert!(missing.is_empty(), "no Mini Properties: {missing:?}");
+    for (panel, picks) in crate::tools::mini_fields::panel_table() {
+        let form = &forms[&format!("{panel:?}")];
+        for key in *picks {
+            assert!(form.contains(*key), "{panel:?} has no field {key}");
+        }
     }
 }

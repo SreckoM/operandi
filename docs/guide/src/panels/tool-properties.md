@@ -89,7 +89,8 @@ drags change (its hauls, the same rows that show a lit mouse in Tool
 Properties), plus its mode and main values: for example **Mode**,
 **Current**, **Count** and **Position** for **Loop Slice**, or **Shift**,
 **Inset**, **Segments** and **Group Polygons** for **Bevel**. Everything
-else stays in Tool Properties.
+else stays in Tool Properties. While any tool is on, Mini Properties
+shows that tool, never the item; a tool with nothing to set says so.
 
 Space is only the default key. To use another, change **Mini Properties**
 in **Edit > Input Map…**; Space is then free for any
