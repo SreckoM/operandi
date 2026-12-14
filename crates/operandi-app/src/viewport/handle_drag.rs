@@ -3,7 +3,32 @@
 //! to the tool's parameters.
 use super::*;
 
+/// PF-04: the smallest Radius a Radial Align drag leaves; 0 would mean
+/// "measured" (DP-11) and jump the ring back out.
+const RADIAL_DRAG_MIN_RADIUS: f64 = 1e-4;
+
 impl Operandi {
+    /// Where a Radial Align Radius drag starts: the typed Radius, or the
+    /// radius the tool measures when it is 0 (DP-11), from the session's
+    /// starting mesh.
+    fn radial_drag_start_radius(&self, radius: f64) -> f64 {
+        if radius > 0. {
+            return radius;
+        }
+        let Some(live) = self.editor.session.live.as_ref() else {
+            return radius;
+        };
+        live.base
+            .active()
+            .and_then(|item| {
+                operandi_core::deform_finish::radial_measured_radius(
+                    &item.mesh,
+                    &live.base.selection,
+                )
+            })
+            .unwrap_or(radius)
+    }
+
     /// The axes a Move's values are along: `basis` (the handle's square
     /// axes), or in Item mode, when a lone child takes the values in its
     /// channels, its parent's world axes at their world length. A world
@@ -769,11 +794,16 @@ impl Operandi {
                 params.quantize.step =
                     DVec3::splat((params.quantize.step.max_element() + horizontal).max(0.));
             }
-            // Radial / Linear Align: right raises Weight (200 px = 100%).
+            // PF-04 (FreeHaul defaults from the tester video): Radial
+            // Align's left drag sideways sets Radius, up/down Start Angle
+            // (Weight moved to the middle drag, factory-hauls.toml).
             Tool::RadialAlign => {
-                params.radial_align.weight =
-                    (params.radial_align.weight + d.x as f64 / 200.).clamp(0., 1.);
+                let o = &mut params.radial_align;
+                o.radius = (self.radial_drag_start_radius(o.radius) + horizontal)
+                    .max(RADIAL_DRAG_MIN_RADIUS);
+                o.start_angle += -d.y as f64 * operandi_core::haul::feel::DEGREES_PER_PX;
             }
+            // Linear Align: right raises Weight (200 px = 100%).
             Tool::LinearAlign => {
                 params.linear_align.weight =
                     (params.linear_align.weight + d.x as f64 / 200.).clamp(0., 1.);

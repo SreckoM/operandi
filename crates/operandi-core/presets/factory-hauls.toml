@@ -56,6 +56,14 @@ tool = "VertexBevel"
 right = { sideways = "vertex_segments", up = "vertex_segments" }
 
 [[tool]]
+tool = "RadialAlign"
+# PF-04 (tester video, 2026-12-14): middle drag = Weight, right drag =
+# smoothing Iterations. The left drag (sideways Radius, up/down Start
+# Angle) is the tool's own drag off the handles (handle_drag.rs).
+middle = { sideways = "radial_weight" }
+right = { sideways = "radial_smoothing" }
+
+[[tool]]
 tool = "SmoothShift"
 # A middle click that doesn't move still clones the shift (as before).
 middle = { sideways = "sst_scale", up = "sst_angle" }
@@ -145,7 +153,7 @@ right = { sideways = "sides", up = "segments" }
 # - Edge Bevel Mitering: no such option yet.
 # - Add Loop Gap: Add Loop is an Edge panel click tool, not a live tool.
 # - Cube: its right-drag Segments X/Y/Z already exists (primitive_input.rs).
-# - Helix, curve shapes, Linear clone, Radial Align, Smooth, Sketch
+# - Helix, curve shapes, Linear clone, Smooth, Sketch
 #   Extrude, Solid Sketch: their own sessions or drags; each needs its own
 #   wiring.
 

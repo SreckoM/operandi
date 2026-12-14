@@ -508,6 +508,26 @@ impl RadialAlignOptions {
     }
 }
 
+/// The radius Radial Align measures for the selection's first run (its
+/// points' mean distance from their centre), which Radius 0 uses (DP-11).
+/// A drag on Radius starts here, so its first pixel doesn't jump (PF-04).
+/// `None` when the selection makes no run.
+pub fn radial_measured_radius(mesh: &Mesh, selection: &crate::Selection) -> Option<f64> {
+    let (runs, _) = align_runs(mesh, selection);
+    let points: Vec<DVec3> = runs
+        .first()?
+        .points
+        .iter()
+        .filter_map(|&v| mesh.vertices.get(v as usize).copied())
+        .collect();
+    if points.is_empty() {
+        return None;
+    }
+    let n = points.len() as f64;
+    let center = points.iter().sum::<DVec3>() / n;
+    Some(points.iter().map(|p| p.distance(center)).sum::<f64>() / n)
+}
+
 /// Where each point of one run lands on the circle, polygon or arc.
 fn radial_targets(points: &[DVec3], closed: bool, o: &RadialAlignOptions) -> Vec<DVec3> {
     let n = points.len();
