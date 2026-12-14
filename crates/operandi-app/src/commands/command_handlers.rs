@@ -2081,7 +2081,9 @@ fn subdivision_and_item_phrases(r: &mut Commands) {
     crate::rigging::bind_map_dialog_ui::register(r);
     crate::influence_dialog_ui::register(r);
     crate::python_ui::register(r);
+    crate::menus::pie_brushes::register(r);
     crate::pie_forms::register(r);
+    crate::menus::pie_tool_option::register(r);
     crate::panel_popover::register(r);
     crate::window_pie::register(r);
     crate::form_icons::register(r);

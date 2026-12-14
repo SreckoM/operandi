@@ -670,6 +670,7 @@ pub fn hovered_view_pie(pie: &str) -> bool {
         crate::pie_menu::VIEW
             | crate::pie_menu::SHADING
             | crate::pie_menu::INACTIVE
+            | crate::pie_menu::VIEWPORT_RESTORE
             | crate::window_pie::PIE
     )
 }

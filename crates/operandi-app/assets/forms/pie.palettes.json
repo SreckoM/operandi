@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "pie.palettes",
+  "label": "Palettes",
+  "style": "pie",
+  "icons": "text",
+  "controls": [
+    {
+      "command": "layout.window hash:items",
+      "label": "Items"
+    },
+    {
+      "command": "layout.window hash:shading",
+      "label": "Shading"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{opening Channel Links as a palette by command}",
+      "label": "Channel Links"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{the Channels list as a palette}",
+      "label": "Channels"
+    },
+    {
+      "command": "Graph Editor",
+      "label": "Graph Editor"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{a new floating 3D view}",
+      "label": "3D View"
+    },
+    {
+      "command": "layout.window hash:groups",
+      "label": "Groups"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{a floating view through the render camera}",
+      "label": "Camera View"
+    }
+  ]
+}

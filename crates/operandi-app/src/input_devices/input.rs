@@ -762,6 +762,19 @@ pub const ACTIONS: &[(&str, &str)] = &[
     (crate::pie_menu::VIEWPORT_LINE, ""),
     (crate::pie_menu::VIEWPORTS_LINE, ""),
     (crate::pie_menu::QUICK_LAUNCH_LINE, ""),
+    // Pie fill-out part B (spec section 5 key check): Ctrl is the real
+    // Control key on macOS. B opens Brushes only while a sculpt or paint
+    // brush is active (PIE-E2, pie_brushes.rs); Bevel keeps B otherwise.
+    // The Animate pie's Alt+Space is the Animate layout's own key.
+    (crate::pie_menu::TOPOLOGY_LINE, "Ctrl+4"),
+    (crate::pie_menu::TOPOLOGY_PEN_LINE, "Ctrl+5"),
+    (crate::pie_menu::TOPOLOGY_PEN_MODE_LINE, ""),
+    (crate::pie_menu::VIEWPORT_RESTORE_LINE, "Ctrl+Shift+`"),
+    (crate::pie_menu::VIEWPORT_RESTORE_MORE_LINE, ""),
+    (crate::pie_menu::PALETTES_LINE, "Alt+`"),
+    (crate::pie_menu::TOOL_PALETTES_LINE, "Shift+`"),
+    (crate::pie_menu::ANIMATE_LINE, ""),
+    (crate::menus::pie_brushes::PIE_LINE, "B"),
     // Jason, 2026-11-27: its own key; Alt+Space stays for UIC-63.
     (crate::pie_menu::PANELS_LINE, "Ctrl+3"),
     // The Inactive Meshes pie (Leonard, 2026-12-09): Ctrl+6 is free in

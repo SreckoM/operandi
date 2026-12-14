@@ -68,8 +68,14 @@ fn shipped_pies_are_forms_with_their_slots() {
         assert_eq!(form.controls.len(), pie_menu::SLOTS, "{id}");
         // Spec PIE-02 / PIE-16 (PIE-E3): Selection and Modeling show icon
         // and label, large; the rest labels only.
-        let both = [pie_menu::SELECTION, pie_menu::MODELING].contains(&id);
-        let mode = if both { IconMode::Both } else { IconMode::Text };
+        let both = [pie_menu::SELECTION, pie_menu::MODELING, pie_menu::TOPOLOGY].contains(&id);
+        let mode = if both {
+            IconMode::Both
+        } else if id == crate::menus::pie_brushes::PIE {
+            IconMode::Icon
+        } else {
+            IconMode::Text
+        };
         assert_eq!(form.icons, mode, "{id}");
     }
     assert_eq!(

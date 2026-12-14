@@ -1,4 +1,4 @@
-<!-- help-ids: operandi.pie.open, operandi.pie.assignKey, operandi.pie.export, operandi.pie.import, operandi.pie.notBuilt, operandi.form.slot, operandi.form.swap, operandi.form.pick, operandi.form.setIcon, operandi.form.chooseIcon ; template: concept ; since: 0.1.0 -->
+<!-- help-ids: operandi.pie.open, operandi.pie.assignKey, operandi.pie.export, operandi.pie.import, operandi.pie.notBuilt, operandi.pie.toolOption, operandi.paint.activeTip, operandi.form.slot, operandi.form.swap, operandi.form.pick, operandi.form.setIcon, operandi.form.chooseIcon ; template: concept ; since: 0.1.0 -->
 # Pie menus
 
 A pie menu is a ring of up to eight commands that opens around the
@@ -58,11 +58,32 @@ A pie can never hold itself, not even through one of its sub-pies.
 | Viewport (a second view pie, with Maximize) | none |
 | Viewports (pops out Tools, Items, Info & Stats, the Graph Editor or the UV Editor) | none |
 | Quick Launch (Tools, Shader Tree, Presets) | none |
+| Topology Tools (Topology Pen, Pen, Topology Sketch, Bridge and the topology toggles) | **Control+4** |
+| Topology Pen (its options while the Topology Pen is on; **Mode** opens a pie of its modes) | **Control+5** |
+| Viewport Restore (split, close or switch the view under the pointer) | **Control+Shift+`** |
+| Viewport Restore 2 (a second version with 3D Ani) | none |
+| Palettes (Items, Shading, Graph Editor, Groups and more as floating windows) | **Alt+`** |
+| Tool Palettes (Model Toolbar, Tool Properties, Item Properties, Snaps and more) | **Shift+`** |
+| Animate (keys, play and Preview GL) | **Alt+Space** in the **Animate** layout |
+| Brushes (the brush tip) | **B** while a sculpt or paint brush is on |
 
 **Selection & Transforms** and **Modeling** show each slot's icon next to
 its label. The **Layouts** pie shows the layouts you starred in the
 layout switcher, in the switcher's order; with none starred it shows
 them all (up to eight).
+
+### Pies for one tool or one layout
+
+- **Control+5** changes the **Topology Pen**'s options. Its slots are
+  greyed until the Topology Pen is on, and each change shows in **Tool
+  Properties** as if you'd made it there. **Mode** opens a second pie
+  with Move, Duplicate, Remove, Split and Add Loop; the current mode has
+  a dot.
+- **B** opens **Brushes** only while a sculpt or paint brush is the
+  active tool. Pick a slot to change the brush's tip. The rest of the
+  time **B** is Bevel, as always.
+- In the **Animate** layout, **Alt+Space** opens the **Animate** pie
+  instead of the Windows pie.
 
 ### The Viewport Toggles pie
 

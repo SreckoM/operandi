@@ -47,6 +47,24 @@ pub const PANELS: &str = "pie.panels";
 /// Active, Wireframe, Flat Shaded and Show Weightmaps (Leonard,
 /// 2026-12-09).
 pub const INACTIVE: &str = "pie.inactive";
+/// Pie fill-out part B (spec PIE-06, 07, 09, 11, 12, 14, 15, 22): the
+/// topology pies, the viewport restore pies, the palette pies, the Animate
+/// layout's pie and the Brushes pie (`pie_brushes.rs`).
+#[cfg(test)]
+pub const TOPOLOGY: &str = "pie.topology";
+#[cfg(test)]
+pub const TOPOLOGY_PEN: &str = "pie.topologyPen";
+#[cfg(test)]
+pub const TOPOLOGY_PEN_MODE: &str = "pie.topologyPenMode";
+pub const VIEWPORT_RESTORE: &str = "pie.viewportRestore";
+#[cfg(test)]
+pub const VIEWPORT_RESTORE_MORE: &str = "pie.viewportRestoreMore";
+#[cfg(test)]
+pub const PALETTES: &str = "pie.palettes";
+#[cfg(test)]
+pub const TOOL_PALETTES: &str = "pie.toolPalettes";
+#[cfg(test)]
+pub const ANIMATE: &str = "pie.animate";
 /// Shipped with no key, like Falloffs (spec PIE-19..21, PIE-23): a second
 /// shading pie, a second view pie with Maximize, panel popovers and a
 /// quick launcher.
@@ -62,7 +80,7 @@ pub const QUICK_LAUNCH: &str = "pie.quickLaunch";
 /// so it has no file (`Operandi::layouts_pie`).
 pub const LAYOUTS: &str = "pie.layouts";
 #[cfg(test)]
-pub const ALL: [&str; 13] = [
+pub const ALL: [&str; 22] = [
     VIEW,
     SELECTION,
     SHADING,
@@ -76,6 +94,15 @@ pub const ALL: [&str; 13] = [
     VIEWPORT,
     VIEWPORTS,
     QUICK_LAUNCH,
+    TOPOLOGY,
+    TOPOLOGY_PEN,
+    TOPOLOGY_PEN_MODE,
+    VIEWPORT_RESTORE,
+    VIEWPORT_RESTORE_MORE,
+    PALETTES,
+    TOOL_PALETTES,
+    ANIMATE,
+    crate::menus::pie_brushes::PIE,
 ];
 
 /// The command that opens a pie by id (UIC-311).
@@ -96,6 +123,14 @@ pub const SHADING_STYLES_LINE: &str = "operandi.pie.open pie.shadingStyles";
 pub const VIEWPORT_LINE: &str = "operandi.pie.open pie.viewport";
 pub const VIEWPORTS_LINE: &str = "operandi.pie.open pie.viewports";
 pub const QUICK_LAUNCH_LINE: &str = "operandi.pie.open pie.quickLaunch";
+pub const TOPOLOGY_LINE: &str = "operandi.pie.open pie.topology";
+pub const TOPOLOGY_PEN_LINE: &str = "operandi.pie.open pie.topologyPen";
+pub const TOPOLOGY_PEN_MODE_LINE: &str = "operandi.pie.open pie.topologyPenMode";
+pub const VIEWPORT_RESTORE_LINE: &str = "operandi.pie.open pie.viewportRestore";
+pub const VIEWPORT_RESTORE_MORE_LINE: &str = "operandi.pie.open pie.viewportRestoreMore";
+pub const PALETTES_LINE: &str = "operandi.pie.open pie.palettes";
+pub const TOOL_PALETTES_LINE: &str = "operandi.pie.open pie.toolPalettes";
+pub const ANIMATE_LINE: &str = "operandi.pie.open pie.animate";
 
 /// The shipped pies before they were forms: their old Input Map action
 /// (still a command, and what a saved input map or layout key names),
@@ -688,6 +723,10 @@ impl Operandi {
         {
             return (Some(crate::pie_forms::not_built_reason(rest)), Mark::Plain);
         }
+        // A slot that sets one option of the live tool (PIE-07).
+        if let Some(option) = crate::menus::pie_tool_option::parse(command) {
+            return self.tool_option_state(&option);
+        }
         if let Some(rest) = lowered.strip_prefix("view ") {
             if rest == "camera" {
                 return (
@@ -1081,6 +1120,9 @@ impl Operandi {
     ) -> Option<(String, bool, (Key, Option<Key>), usize, Modifiers)> {
         let mode = self.editor.scene.selection.mode;
         let live = self.editor_tool_active() || self.edge_click.is_some() || self.vertex_weld;
+        // PIE-E2: a tool-scoped pie (Brushes on B) counts only while its
+        // tools are active, and then wins over the key's other actions.
+        let brush = self.brush_active();
         let mut found = None;
         ctx.input(|i| {
             for (at, event) in i.events.iter().enumerate() {
@@ -1111,13 +1153,17 @@ impl Operandi {
                         (digit.is_none() || location == Some(binding.contains("Numpad")))
                             && input::matches_chord(binding, *key, *modifiers)
                             && input::available(action, mode, live)
+                            && (brush || !crate::menus::pie_brushes::tool_scoped(action))
                     })
                     .map(|(action, _)| action)
                     .collect();
-                if let Some(pie) = matching.iter().find(|a| is_pie(a)) {
+                let scoped = matching
+                    .iter()
+                    .find(|a| crate::menus::pie_brushes::tool_scoped(a));
+                if let Some(pie) = scoped.or_else(|| matching.iter().find(|a| is_pie(a))) {
                     found = Some((
                         (*pie).clone(),
-                        matching.len() > 1,
+                        scoped.is_none() && matching.len() > 1,
                         (*key, *physical_key),
                         at,
                         *modifiers,

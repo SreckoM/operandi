@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "pie.brushes",
+  "label": "Brushes",
+  "style": "pie",
+  "icons": "icon",
+  "iconSize": "large",
+  "controls": [
+    {
+      "command": "operandi.paint.activeTip kind:hard",
+      "label": "Hard",
+      "icon": "tip-hard"
+    },
+    {
+      "command": "operandi.paint.activeTip kind:smooth",
+      "label": "Smooth",
+      "icon": "tip-smooth"
+    },
+    {
+      "command": "operandi.paint.activeTip kind:sphere",
+      "label": "Sphere",
+      "icon": "tip-sphere"
+    },
+    {
+      "command": "operandi.paint.activeTip kind:procedural",
+      "label": "Procedural",
+      "icon": "tip-procedural"
+    },
+    {
+      "command": "operandi.paint.activeTip kind:image",
+      "label": "Texture",
+      "icon": "tip-texture"
+    },
+    {
+      "command": "operandi.paint.activeTip kind:stamp",
+      "label": "Stamp",
+      "icon": "tip-stamp"
+    },
+    {
+      "command": "Preset Browser",
+      "label": "Browse"
+    },
+    {
+      "space": 0
+    }
+  ]
+}
