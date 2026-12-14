@@ -430,6 +430,8 @@ fn lay70_a_third_layout_is_added_by_adding_a_file() {
     a.layouts = Layouts::read(&files, None);
     frames(&mut a, &ctx, 2);
     assert_eq!(a.layouts.names(), ["Model", "UV", "Animate", "Third"]);
+    // The Layouts pie shows starred layouts (spec PIE-10): star it.
+    a.layouts.stars.insert("Third".to_owned());
     assert!(
         a.layouts_pie()
             .entries

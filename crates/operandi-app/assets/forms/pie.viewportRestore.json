@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "pie.viewportRestore",
+  "label": "Viewport Restore",
+  "style": "pie",
+  "icons": "text",
+  "controls": [
+    {
+      "command": "viewport.split",
+      "label": "Split Vertical"
+    },
+    {
+      "command": "operandi.panel.kind {UV View}",
+      "label": "UV"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{splitting a viewport top and bottom}",
+      "label": "Split Horizontal"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{turning a viewport into Preview in place}",
+      "label": "Preview"
+    },
+    {
+      "command": "operandi.viewport.close",
+      "label": "Remove"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{turning a viewport into a Preset Browser in place}",
+      "label": "Preset Browser"
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{turning a viewport into a Graph Editor in place}",
+      "label": "Graph Editor"
+    },
+    {
+      "command": "operandi.panel.kind {3D View}",
+      "label": "3D Model"
+    }
+  ]
+}

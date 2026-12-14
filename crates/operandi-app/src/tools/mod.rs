@@ -68,6 +68,7 @@ pub(crate) mod perf_drags_tests;
 pub(crate) mod perf_snapshot_tests;
 #[cfg(test)]
 pub(crate) mod performance_tests;
+pub(crate) mod pie_tool_option;
 pub(crate) mod poly_haul_drag;
 #[cfg(test)]
 pub(crate) mod reset_tool_tests;

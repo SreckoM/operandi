@@ -7,7 +7,7 @@
   "controls": [
     {
       "command": "Falloff None",
-      "label": "Clear"
+      "label": "Clear Falloffs"
     },
     {
       "command": "Falloff Linear",

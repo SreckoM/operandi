@@ -20,8 +20,8 @@ fn slot(label: &str) -> String {
         .clone()
 }
 
-/// PF-08: clockwise from the top, Lights, Cameras, Wireframe, Vertices,
-/// Grid, Background Shading, Texture Locators, Locators; every slot runs a
+/// PF-08 / spec PIE-03 (PIE-T1): clockwise from the top, the full
+/// "Toggle …" labels of Jason's screenshot; every slot runs a
 /// command Operandi knows.
 #[test]
 fn toggles_pie_slots() {
@@ -32,14 +32,14 @@ fn toggles_pie_slots() {
     assert_eq!(
         labels,
         [
-            Some("Lights"),
-            Some("Cameras"),
-            Some("Wireframe"),
-            Some("Vertices"),
-            Some("Grid"),
+            Some("Toggle Lights"),
+            Some("Toggle Cameras"),
+            Some("Toggle Wireframe"),
+            Some("Toggle Verts"),
+            Some("Toggle Grid Work Plane"),
             Some("Toggle Background Shading"),
-            Some("Texture Locators"),
-            Some("Locators"),
+            Some("Toggle Texture Locators"),
+            Some("Toggle Locators"),
         ]
     );
     let a = box_app();
@@ -83,8 +83,8 @@ fn locator_toggles_flip_the_view_settings() {
         (d.texture_locators, d.locators)
     };
     let (tex, loc) = d(&a);
-    a.execute(&slot("Texture Locators"));
+    a.execute(&slot("Toggle Texture Locators"));
     assert_eq!(d(&a), (!tex, loc));
-    a.execute(&slot("Locators"));
+    a.execute(&slot("Toggle Locators"));
     assert_eq!(d(&a), (!tex, !loc));
 }

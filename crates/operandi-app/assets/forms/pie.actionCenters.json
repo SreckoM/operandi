@@ -15,7 +15,7 @@
     },
     {
       "command": "Action Center Selection Auto Axis",
-      "label": "Selection Auto Axis"
+      "label": "Select Auto Axis"
     },
     {
       "command": "Action Center Element",
@@ -34,7 +34,8 @@
       "label": "Local"
     },
     {
-      "space": 0
+      "command": "Action Center Pivot",
+      "label": "Pivot"
     }
   ]
 }

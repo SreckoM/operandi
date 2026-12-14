@@ -7,23 +7,23 @@
   "controls": [
     {
       "command": "Toggle Lights",
-      "label": "Lights"
+      "label": "Toggle Lights"
     },
     {
       "command": "Toggle Cameras",
-      "label": "Cameras"
+      "label": "Toggle Cameras"
     },
     {
       "command": "Toggle Wireframe Overlay",
-      "label": "Wireframe"
+      "label": "Toggle Wireframe"
     },
     {
       "command": "Toggle Show Verts",
-      "label": "Vertices"
+      "label": "Toggle Verts"
     },
     {
       "command": "Toggle Grid",
-      "label": "Grid"
+      "label": "Toggle Grid Work Plane"
     },
     {
       "command": "Toggle Inactive Same As Active",
@@ -31,11 +31,11 @@
     },
     {
       "command": "Toggle Texture Locators",
-      "label": "Texture Locators"
+      "label": "Toggle Texture Locators"
     },
     {
       "command": "Toggle Locators",
-      "label": "Locators"
+      "label": "Toggle Locators"
     }
   ]
 }

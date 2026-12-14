@@ -1,4 +1,4 @@
-<!-- help-ids: operandi.pie.open, operandi.pie.assignKey, operandi.pie.export, operandi.pie.import, operandi.form.slot, operandi.form.swap, operandi.form.pick, operandi.form.setIcon, operandi.form.chooseIcon ; template: concept ; since: 0.1.0 -->
+<!-- help-ids: operandi.pie.open, operandi.pie.assignKey, operandi.pie.export, operandi.pie.import, operandi.pie.notBuilt, operandi.pie.toolOption, operandi.paint.activeTip, operandi.form.slot, operandi.form.swap, operandi.form.pick, operandi.form.setIcon, operandi.form.chooseIcon ; template: concept ; since: 0.1.0 -->
 # Pie menus
 
 A pie menu is a ring of up to eight commands that opens around the
@@ -20,6 +20,9 @@ run it, or click anywhere else (or press **Esc**) to close it.
 - The pie's name sits in the centre, with its slots around it.
 - A greyed slot can't run right now; point at it to see why under the pie.
 - A slot in red runs a command Operandi doesn't know, so it does nothing.
+- A greyed slot whose reason starts "Not built yet" is waiting for a
+  command Operandi doesn't have yet. It keeps its place so the other
+  slots stay where you expect them.
 - Slots with a box or a dot show a state: a ticked box is a setting
   that is on, a filled dot the choice in use (the current view, shading
   style or selection mode).
@@ -47,29 +50,60 @@ A pie can never hold itself, not even through one of its sub-pies.
 | Viewport Toggles | **Control+1** |
 | Falloffs | none |
 | Action Centers | none |
-| Modeling | none |
+| Modeling (Extrude, Bevel, Edge Extend, Edge Knife, Loop Slice, Smooth Shift, Smooth, Soft Drag) | none |
 | Panels (pops out the Graph Editor, Items, Properties, Timeline or Toolbox) | **Control+3** |
-| Inactive Meshes (how this view draws the meshes that aren't active) | **Control+6** |
-| Layouts (one slot per layout) | **Control+` (backtick)** |
+| Background Mesh Display (how this view draws the meshes that aren't active) | **Control+6** |
+| Layouts (your starred layouts) | **Control+` (backtick)** |
+| Shading (a second shading pie, with Toggle Verts) | none |
+| Viewport (a second view pie, with Maximize) | none |
+| Viewports (pops out Tools, Items, Info & Stats, the Graph Editor or the UV Editor) | none |
+| Quick Launch (Tools, Shader Tree, Presets) | none |
+| Topology Tools (Topology Pen, Pen, Topology Sketch, Bridge and the topology toggles) | **Control+4** |
+| Topology Pen (its options while the Topology Pen is on; **Mode** opens a pie of its modes) | **Control+5** |
+| Viewport Restore (split, close or switch the view under the pointer) | **Control+Shift+`** |
+| Viewport Restore 2 (a second version with 3D Ani) | none |
+| Palettes (Items, Shading, Graph Editor, Groups and more as floating windows) | **Alt+`** |
+| Tool Palettes (Model Toolbar, Tool Properties, Item Properties, Snaps and more) | **Shift+`** |
+| Animate (keys, play and Preview GL) | **Alt+Space** in the **Animate** layout |
+| Brushes (the brush tip) | **B** while a sculpt or paint brush is on |
+
+**Selection & Transforms** and **Modeling** show each slot's icon next to
+its label. The **Layouts** pie shows the layouts you starred in the
+layout switcher, in the switcher's order; with none starred it shows
+them all (up to eight).
+
+### Pies for one tool or one layout
+
+- **Control+5** changes the **Topology Pen**'s options. Its slots are
+  greyed until the Topology Pen is on, and each change shows in **Tool
+  Properties** as if you'd made it there. **Mode** opens a second pie
+  with Move, Duplicate, Remove, Split and Add Loop; the current mode has
+  a dot.
+- **B** opens **Brushes** only while a sculpt or paint brush is the
+  active tool. Pick a slot to change the brush's tip. The rest of the
+  time **B** is Bevel, as always.
+- In the **Animate** layout, **Alt+Space** opens the **Animate** pie
+  instead of the Windows pie.
 
 ### The Viewport Toggles pie
 
 **Control+1** turns things on and off in the view under the pointer.
-Clockwise from the top: **Lights**, **Cameras**, **Wireframe**,
-**Vertices**, **Grid**, **Toggle Background Shading**, **Texture
-Locators** and **Locators**. **Toggle Background Shading** turns **Make
+Clockwise from the top: **Toggle Lights**, **Toggle Cameras**,
+**Toggle Wireframe**, **Toggle Verts**, **Toggle Grid Work Plane**,
+**Toggle Background Shading**, **Toggle Texture Locators** and **Toggle
+Locators**. **Toggle Background Shading** turns **Make
 Inactive Same As Active** on or off, so the meshes that aren't active
 either draw like the active ones or in their own inactive style. The view's gradient background is set in
 **Viewport Properties**.
 
-### The Inactive Meshes pie
+### The Background Mesh Display pie
 
 **Control+6** sets how the view under the pointer draws the meshes that
 aren't active:
 
 - **Invisible** (top) hides them; pick it again to show them.
-- **Same as Active** (left) draws them like the active meshes.
-- **Wireframe** (right) and **Flat Shaded** (lower right) draw them as a
+- **Same as Active** (upper left) draws them like the active meshes.
+- **Wireframe** (upper right) and **Flat Shaded** (right) draw them as a
   wire or with a flat, unlit fill. Picking either also turns **Invisible**
   and **Same as Active** off, so you see the result straight away.
 - **Show Weightmaps** (bottom) tints meshes by the selected weight map.

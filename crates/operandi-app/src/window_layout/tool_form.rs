@@ -1105,6 +1105,35 @@ impl Operandi {
         })
     }
 
+    /// Reads one setting of `T`'s panel without changing anything, as
+    /// `tool.attr <tool> <attr> ?` answers it (pie option slots, spec
+    /// PIE-07). `None` when `T` isn't the active tool's panel; `Err` when
+    /// it has no such setting or the setting is greyed now.
+    pub(crate) fn tool_attr_peek<T: ToolFields>(
+        &self,
+        attr: &str,
+    ) -> Option<std::result::Result<String, String>> {
+        let p = T::params(self)?;
+        let form = T::form(self, &p);
+        let norm = |s: &str| {
+            s.chars()
+                .filter(|c| c.is_alphanumeric())
+                .collect::<String>()
+                .to_ascii_lowercase()
+        };
+        let fields = form.fields();
+        let Some(field) = fields
+            .iter()
+            .find(|f| norm(&f.row.key) == norm(attr) || norm(&f.row.label) == norm(attr))
+        else {
+            return Some(Err(format!("This tool has no setting \"{attr}\"")));
+        };
+        Some(match &field.disabled_tip {
+            Some(why) => Err(why.clone()),
+            None => Ok(script_value(field, &p)),
+        })
+    }
+
     /// Publishes `p`; on success every field shows the accepted values.
     pub(crate) fn publish_form<T: ToolFields>(&mut self, p: T::P, changed: Vec<String>) -> bool {
         match T::publish(self, p) {

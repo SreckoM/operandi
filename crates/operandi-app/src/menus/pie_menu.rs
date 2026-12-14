@@ -28,7 +28,7 @@
 //! (UIC-313).
 //!
 //! Provisional choices are logged in SPECIFICATION_QUESTIONS.md (PM-Q*).
-use crate::form::command_form::IconMode;
+use crate::form::command_form::{IconMode, IconSize};
 use crate::*;
 use std::f32::consts::TAU;
 
@@ -47,11 +47,40 @@ pub const PANELS: &str = "pie.panels";
 /// Active, Wireframe, Flat Shaded and Show Weightmaps (Leonard,
 /// 2026-12-09).
 pub const INACTIVE: &str = "pie.inactive";
+/// Pie fill-out part B (spec PIE-06, 07, 09, 11, 12, 14, 15, 22): the
+/// topology pies, the viewport restore pies, the palette pies, the Animate
+/// layout's pie and the Brushes pie (`painting_ui/pie_brushes.rs`).
+#[cfg(test)]
+pub const TOPOLOGY: &str = "pie.topology";
+#[cfg(test)]
+pub const TOPOLOGY_PEN: &str = "pie.topologyPen";
+#[cfg(test)]
+pub const TOPOLOGY_PEN_MODE: &str = "pie.topologyPenMode";
+pub const VIEWPORT_RESTORE: &str = "pie.viewportRestore";
+#[cfg(test)]
+pub const VIEWPORT_RESTORE_MORE: &str = "pie.viewportRestoreMore";
+#[cfg(test)]
+pub const PALETTES: &str = "pie.palettes";
+#[cfg(test)]
+pub const TOOL_PALETTES: &str = "pie.toolPalettes";
+#[cfg(test)]
+pub const ANIMATE: &str = "pie.animate";
+/// Shipped with no key, like Falloffs (spec PIE-19..21, PIE-23): a second
+/// shading pie, a second view pie with Maximize, panel popovers and a
+/// quick launcher.
+#[cfg(test)]
+pub const SHADING_STYLES: &str = "pie.shadingStyles";
+#[cfg(test)]
+pub const VIEWPORT: &str = "pie.viewport";
+#[cfg(test)]
+pub const VIEWPORTS: &str = "pie.viewports";
+#[cfg(test)]
+pub const QUICK_LAUNCH: &str = "pie.quickLaunch";
 /// The Layouts pie (layouts stage 2, UIC-18): its slots are the layouts,
 /// so it has no file (`Operandi::layouts_pie`).
 pub const LAYOUTS: &str = "pie.layouts";
 #[cfg(test)]
-pub const ALL: [&str; 9] = [
+pub const ALL: [&str; 22] = [
     VIEW,
     SELECTION,
     SHADING,
@@ -61,7 +90,34 @@ pub const ALL: [&str; 9] = [
     MODELING,
     PANELS,
     INACTIVE,
+    SHADING_STYLES,
+    VIEWPORT,
+    VIEWPORTS,
+    QUICK_LAUNCH,
+    TOPOLOGY,
+    TOPOLOGY_PEN,
+    TOPOLOGY_PEN_MODE,
+    VIEWPORT_RESTORE,
+    VIEWPORT_RESTORE_MORE,
+    PALETTES,
+    TOOL_PALETTES,
+    ANIMATE,
+    BRUSHES,
 ];
+
+/// The Brushes pie (PIE-15) and the Input Map line that opens it (B, only
+/// while a sculpt or paint brush is active; `painting_ui/pie_brushes.rs`).
+#[cfg(test)]
+pub const BRUSHES: &str = "pie.brushes";
+pub const BRUSHES_LINE: &str = "operandi.pie.open pie.brushes";
+/// What the Brushes key's scope names as the tools it needs: any sculpt or
+/// paint brush (a group, not one tool's label).
+pub const BRUSH_SCOPE_TOOL: &str = "Sculpt or Paint Brush";
+
+/// Whether `action` is a tool-scoped pie line: only the Brushes pie's.
+pub fn tool_scoped(action: &str) -> bool {
+    action == BRUSHES_LINE
+}
 
 /// The command that opens a pie by id (UIC-311).
 pub const OPEN: &str = "operandi.pie.open";
@@ -77,6 +133,18 @@ pub const MODELING_LINE: &str = "operandi.pie.open pie.modeling";
 pub const PANELS_LINE: &str = "operandi.pie.open pie.panels";
 pub const INACTIVE_LINE: &str = "operandi.pie.open pie.inactive";
 pub const LAYOUTS_LINE: &str = "operandi.pie.open pie.layouts";
+pub const SHADING_STYLES_LINE: &str = "operandi.pie.open pie.shadingStyles";
+pub const VIEWPORT_LINE: &str = "operandi.pie.open pie.viewport";
+pub const VIEWPORTS_LINE: &str = "operandi.pie.open pie.viewports";
+pub const QUICK_LAUNCH_LINE: &str = "operandi.pie.open pie.quickLaunch";
+pub const TOPOLOGY_LINE: &str = "operandi.pie.open pie.topology";
+pub const TOPOLOGY_PEN_LINE: &str = "operandi.pie.open pie.topologyPen";
+pub const TOPOLOGY_PEN_MODE_LINE: &str = "operandi.pie.open pie.topologyPenMode";
+pub const VIEWPORT_RESTORE_LINE: &str = "operandi.pie.open pie.viewportRestore";
+pub const VIEWPORT_RESTORE_MORE_LINE: &str = "operandi.pie.open pie.viewportRestoreMore";
+pub const PALETTES_LINE: &str = "operandi.pie.open pie.palettes";
+pub const TOOL_PALETTES_LINE: &str = "operandi.pie.open pie.toolPalettes";
+pub const ANIMATE_LINE: &str = "operandi.pie.open pie.animate";
 
 /// The shipped pies before they were forms: their old Input Map action
 /// (still a command, and what a saved input map or layout key names),
@@ -169,6 +237,16 @@ const MARK_ROOM: f32 = 18.;
 /// A slot's icon, and the gap after it (UIC-309).
 const ICON: f32 = 20.;
 const ICON_GAP: f32 = 4.;
+/// A slot icon's side per the pie's icon size (PIE-E3): small and large
+/// pies (spec PIE-02, 06, 15, 16) around the normal 20 px; large stays
+/// inside the 36 px button height.
+pub(crate) fn icon_side(size: IconSize) -> f32 {
+    match size {
+        IconSize::Small => 16.,
+        IconSize::Normal => ICON,
+        IconSize::Large => 28.,
+    }
+}
 /// Room at a sub-pie slot's outer end for its marker (UIC-310).
 const SUB_ROOM: f32 = 12.;
 /// The widest the pie's name in the centre gets (UIC-313); longer names
@@ -215,6 +293,8 @@ pub struct Pie {
     pub title: String,
     /// Text, icon or both (UIC-309).
     pub icons: IconMode,
+    /// How big slot icons draw (PIE-E3): the form's icon size.
+    pub icon_size: IconSize,
     /// `None` is an empty placeholder that keeps its slot.
     pub entries: Vec<Option<Entry>>,
 }
@@ -224,6 +304,7 @@ impl Pie {
             name: id.into(),
             title: title.into(),
             icons: IconMode::Text,
+            icon_size: IconSize::Normal,
             entries: entries
                 .iter()
                 .map(|e| e.map(|(label, command)| Entry::command(label, command)))
@@ -314,11 +395,22 @@ pub fn button_width(text_width: f32, marked: bool) -> f32 {
 
 /// A slot's button width: its label (when shown), its icon, a state mark
 /// and a sub-pie marker each take room (UIC-309, UIC-310).
+#[cfg(test)]
 pub fn slot_width(text_width: Option<f32>, icon: bool, marked: bool, sub: bool) -> f32 {
+    slot_width_sized(text_width, icon.then_some(ICON), marked, sub)
+}
+
+/// `slot_width` with the icon's side (`icon_side`), `None` for no icon.
+pub fn slot_width_sized(
+    text_width: Option<f32>,
+    icon: Option<f32>,
+    marked: bool,
+    sub: bool,
+) -> f32 {
     let icon = match (icon, text_width.is_some()) {
-        (true, true) => ICON + ICON_GAP,
-        (true, false) => ICON,
-        (false, _) => 0.,
+        (Some(side), true) => side + ICON_GAP,
+        (Some(side), false) => side,
+        (None, _) => 0.,
     };
     let sub = if sub { SUB_ROOM } else { 0. };
     button_width(text_width.unwrap_or(0.) + icon + sub, marked)
@@ -638,6 +730,17 @@ impl Operandi {
     fn pie_state(&self, command: &str) -> (Option<String>, Mark) {
         use crate::unavailable::unless;
         let lowered = command.trim().to_lowercase();
+        // A slot waiting for a command Operandi hasn't got yet (PIE-T6):
+        // greyed in its reference place, saying what it waits for.
+        if let Some((verb, rest)) = command.trim().split_once(char::is_whitespace)
+            && verb.eq_ignore_ascii_case(crate::pie_forms::NOT_BUILT)
+        {
+            return (Some(crate::pie_forms::not_built_reason(rest)), Mark::Plain);
+        }
+        // A slot that sets one option of the live tool (PIE-07).
+        if let Some(state) = self.pie_tool_option_state(command) {
+            return state;
+        }
         if let Some(rest) = lowered.strip_prefix("view ") {
             if rest == "camera" {
                 return (
@@ -917,7 +1020,8 @@ impl Operandi {
                     })
                 });
                 let marked = e.sub.is_none() && self.pie_status(&e.command).mark != Mark::Plain;
-                slot_width(text, icon.is_some(), marked, e.sub.is_some())
+                let side = icon.is_some().then(|| icon_side(pie.icon_size));
+                slot_width_sized(text, side, marked, e.sub.is_some())
             })
         })
     }
@@ -1030,6 +1134,9 @@ impl Operandi {
     ) -> Option<(String, bool, (Key, Option<Key>), usize, Modifiers)> {
         let mode = self.editor.scene.selection.mode;
         let live = self.editor_tool_active() || self.edge_click.is_some() || self.vertex_weld;
+        // PIE-E2: a tool-scoped pie (Brushes on B) counts only while its
+        // tools are active, and then wins over the key's other actions.
+        let brush = self.brush_active();
         let mut found = None;
         ctx.input(|i| {
             for (at, event) in i.events.iter().enumerate() {
@@ -1060,13 +1167,15 @@ impl Operandi {
                         (digit.is_none() || location == Some(binding.contains("Numpad")))
                             && input::matches_chord(binding, *key, *modifiers)
                             && input::available(action, mode, live)
+                            && (brush || !tool_scoped(action))
                     })
                     .map(|(action, _)| action)
                     .collect();
-                if let Some(pie) = matching.iter().find(|a| is_pie(a)) {
+                let scoped = matching.iter().find(|a| tool_scoped(a));
+                if let Some(pie) = scoped.or_else(|| matching.iter().find(|a| is_pie(a))) {
                     found = Some((
                         (*pie).clone(),
-                        matching.len() > 1,
+                        scoped.is_none() && matching.len() > 1,
                         (*key, *physical_key),
                         at,
                         *modifiers,
@@ -1470,17 +1579,18 @@ fn paint(
         let (icon, show_label) = open.pie.shows(i);
         let label =
             show_label.then(|| painter.layout_no_wrap(entry.label.clone(), font.clone(), text));
+        let side = icon_side(open.pie.icon_size);
         let width = label.as_ref().map_or(0., |g| g.size().x)
             + match (icon.is_some(), label.is_some()) {
-                (true, true) => ICON + ICON_GAP,
-                (true, false) => ICON,
+                (true, true) => side + ICON_GAP,
+                (true, false) => side,
                 (false, _) => 0.,
             };
         let mut x = room.center().x - width / 2.;
         if let Some(icon) = icon {
-            let at = Rect::from_min_size(pos2(x, room.center().y - ICON / 2.), Vec2::splat(ICON));
+            let at = Rect::from_min_size(pos2(x, room.center().y - side / 2.), Vec2::splat(side));
             paint_slot_icon(ui, at, &icon, pictures[i], status.enabled);
-            x += ICON + ICON_GAP;
+            x += side + ICON_GAP;
         }
         if let Some(galley) = label {
             let y = room.center().y - galley.size().y / 2.;

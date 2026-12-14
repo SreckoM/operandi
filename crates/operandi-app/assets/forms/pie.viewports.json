@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "pie.viewports",
+  "label": "Viewports",
+  "style": "pie",
+  "icons": "text",
+  "controls": [
+    {
+      "space": 0
+    },
+    {
+      "command": "operandi.pie.notBuilt what:{a stand-alone colour picker popover}",
+      "label": "Color"
+    },
+    {
+      "command": "operandi.panel.popover panel:toolbox",
+      "label": "Tools"
+    },
+    {
+      "command": "operandi.panel.popover panel:items",
+      "label": "Items"
+    },
+    {
+      "space": 0
+    },
+    {
+      "command": "layout.window hash:uvEditor",
+      "label": "UV Editor"
+    },
+    {
+      "command": "operandi.panel.popover panel:statistics",
+      "label": "Info & Stats"
+    },
+    {
+      "command": "operandi.panel.popover panel:graphEditor",
+      "label": "Graph Editor"
+    }
+  ]
+}

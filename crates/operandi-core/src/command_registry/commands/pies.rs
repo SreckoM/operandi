@@ -11,6 +11,20 @@ pub(super) const COMMANDS: &[Entry] = &[
         .args(&[arg("id", TEXT, N)])
         .example("operandi.pie.open pie.view")
         .ui(),
+    // Pie fill-out (spec PIE-xx, 2026-12-14): a slot whose command isn't
+    // built yet keeps its place, greyed, saying what it waits for.
+    script("operandi.pie.notBuilt", View, "A placeholder slot for a command Operandi doesn't have yet: always greyed, its reason names what: (so a pie's other slots keep their places). Running it only says so.")
+        .operandi()
+        .args(&[arg("what", TEXT, N)])
+        .example("operandi.pie.notBuilt what:{Colour picker popover}")
+        .ui(),
+    // Pie option slots (spec PIE-07): one setting of the live tool, as
+    // Tool Properties sets it; greyed until that tool is active.
+    script("operandi.pie.toolOption", View, "Sets option attr: of the live tool tool: (its Tool Properties row, by key or label) to value:; value:toggle flips an on/off option. Greyed until that tool is active; changes go through Tool Properties, with its undo.")
+        .operandi()
+        .args(&[arg("tool", TEXT, N), arg("attr", TEXT, N), arg("value", TEXT, N)])
+        .example("operandi.pie.toolOption tool:{Topology Pen} attr:pen_edge_loop value:toggle")
+        .ui(),
     // UIC-311: Assign Key opens the Input Map on the pie's line; with
     // key: it puts that key there at once, with the usual clash warning.
     script("operandi.pie.assignKey", View, "Opens the Input Map on pie id:'s line, waiting for its key; key: puts that key there straight away (with the usual clash warning; nothing is saved until Save Input Map).")

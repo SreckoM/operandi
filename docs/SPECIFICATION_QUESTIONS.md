@@ -11847,3 +11847,58 @@ The original Base property detects the `rootMotion` piece. Import currently dete
 ### Mini Properties for every tool (PF-03, video review 2026-12-14)
 
 - **PF-03-Q01 (provisional).** Press Space with any tool on. Which rows does the reference's short view list per tool? Provisionally: the fields the tool's factory hauls (and its own left drag) drive, plus its mode pick and main values, listed per tool in `tools/mini_fields.rs`. Tools with no haul table row (Push, the align tools, the UV tools ...) use a hand-picked list that needs a hands-on check.
+
+## Pie fill-out part A (PIE-xx, 2026-12-14, provisional)
+
+- **PIE-Q1** Shading pie NW reads "Reflection" (the reference label);
+  the style keeps its name Matcap everywhere else. Provisional.
+- **PIE-A1** Shading (second, unbound) pie, slot NE "Wireframe": the
+  spec doesn't say whether it is the Wireframe shading style or the
+  wireframe overlay toggle. Built as the shading style (its other six
+  slots are styles). Provisional.
+- **PIE-A2** Viewports pie, SW "UV Editor": the spec wants a popover;
+  Operandi has no UV editor popover yet, so the slot opens the UV Editor
+  palette (its own window). Provisional.
+- **PIE-A3** Layouts pie (PIE-10): Operandi keeps stars as a set, not an
+  order, so starred layouts show in switcher order. With none starred it
+  shows every layout. The current layout shows only when starred.
+- **PIE-A4** Not-built slots (PIE-T6) run `operandi.pie.notBuilt
+  what:{…}`: always greyed with "Not built yet: …"; swap the line for the
+  real command once it exists. Used here for Viewports NE (Color) and
+  Quick Launch E (Lists).
+- **PIE-A5** The Items slot of Selection & Transforms has no icon yet
+  (no Items-mode icon exists), so it shows its label only.
+
+## Pie fill-out part B (PIE-xx, 2026-12-14, provisional)
+
+- **PIE-B1** Ctrl+5 Mode (PIE-E1): built as the fallback the spec allows,
+  a sub-pie of the five modes (Move N, Duplicate NE, Remove E, Split SE,
+  Add Loop S), not an inline chooser. PIE-Q4 provisional: 5 modes.
+- **PIE-B2** Ctrl+5 Backface: Operandi's Topology Pen has the setting
+  stored but not built (its Tool Properties row is left out), so the
+  slot is greyed "Not built yet", as is Slip UVs (PIE-Q3).
+- **PIE-B3** Ctrl+5 Mode slot itself stays enabled with the pen off (a
+  sub-pie slot); the modes inside are greyed until the pen is on.
+- **PIE-B4** Ctrl+4 slots run the Topology tab's own lines, so they start
+  their tools exactly as the tab does (TB-11; the Topology Pen turns
+  snapping off while it is up, TP-04, unlike the spec's "snapping on").
+- **PIE-B5** Brushes (PIE-15): every tip has a command already
+  (`operandi.paint.tip` / `operandi.paint.sculptTip`); the pie runs
+  `operandi.paint.activeTip`, which picks the sculpt or paint one as the
+  toolbox does. Browse opens the Preset Browser (not filtered to brush
+  presets yet).
+- **PIE-B6** Animate pie (PIE-14): bound in the Animate layout only, not
+  limited to the 3D view (the spec's fallback). Camera View is greyed
+  "Not built yet". Key Animated Items runs Key Selected Items (keys every
+  animated channel of the selected items, TK-23).
+- **PIE-B7** Viewport Restore: UV and 3D Model switch the view under the
+  pointer in place (`operandi.panel.kind`); Split Vertical is View > Split
+  View; Split Horizontal, Preview, Preset Browser and Graph Editor in place
+  are greyed "Not built yet". "3D Ani" (second pie) is a plain 3D view
+  (PIE-Q7).
+- **PIE-B8** Palettes / Tool Palettes: Channel Links, Channels, 3D View,
+  Camera View, Sculpt & Paint Toolbar, Animate Toolbar, Display & Assembly
+  Properties and Curves are greyed "Not built yet"; Graph Editor, Tool
+  Properties and Snaps run their existing open/close commands.
+- **PIE-B9** Windows pie diagonals (PIE-13 / PIE-Q6) not changed: it is
+  Leo's run-time pie and the spec marks it low priority.

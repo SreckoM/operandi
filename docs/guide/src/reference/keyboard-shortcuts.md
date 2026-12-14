@@ -182,6 +182,12 @@ These are the keys Operandi starts with. You can change any of them in the **Inp
 | Action Center Pivot Center Parent Axis | **Alt+G** |
 | Action Center Local | **Alt+X** |
 | Action Center Element | **Alt+Z** |
+| operandi.pie.open pie.topology | **Control+4** |
+| operandi.pie.open pie.topologyPen | **Control+5** |
+| operandi.pie.open pie.viewportRestore | **Control+Shift+` (backtick)** |
+| operandi.pie.open pie.palettes | **Alt+` (backtick)** |
+| operandi.pie.open pie.toolPalettes | **Shift+` (backtick)** |
+| operandi.pie.open pie.brushes | **B** |
 | Pie: Panels | **Control+3** |
 | Pie: Inactive Meshes | **Control+6** |
 | Pie: Layouts | **Control+` (backtick)** |
