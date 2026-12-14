@@ -150,6 +150,8 @@ mod bevel_activation_clean_spec;
 mod bevel_amendment;
 #[path = "bevel_drag_clean_spec.rs"]
 mod bevel_drag_clean_spec;
+#[path = "bevel_zero_weight_corners.rs"]
+mod bevel_zero_weight_corners;
 #[path = "big_mesh_probe.rs"]
 mod big_mesh_probe;
 #[path = "big_scene_save.rs"]
@@ -1227,6 +1229,8 @@ mod topology_pen;
 mod topology_tools;
 #[path = "transform_duplicate.rs"]
 mod transform_duplicate;
+#[path = "transform_keeps_flat_faces.rs"]
+mod transform_keeps_flat_faces;
 #[path = "transform_parity_options.rs"]
 mod transform_parity_options;
 #[path = "transform_stack_bypass.rs"]
