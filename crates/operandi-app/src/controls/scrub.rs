@@ -144,11 +144,14 @@ impl Kind {
     }
 
     /// The grid a scrubbed change snaps to, so the field shows clean numbers.
+    /// A percentage with Ctrl or Shift held lands on whole percents or
+    /// tens (PF-12, `percent_snap.rs`).
     fn grid(self, modifiers: Modifiers) -> f64 {
-        if self == Self::Count {
-            1.
-        } else {
-            self.step(modifiers)
+        match self {
+            Self::Count => 1.,
+            Self::Percent => super::percent_snap::step(modifiers.ctrl, modifiers.shift)
+                .unwrap_or_else(|| self.step(modifiers)),
+            _ => self.step(modifiers),
         }
     }
 }
@@ -428,6 +431,16 @@ mod tests {
         );
         assert_eq!(Kind::for_field("sst_scale", " %", None), Kind::Percent);
         assert_eq!(Kind::for_field("ell_top", "", None), Kind::Scalar);
+    }
+
+    /// PF-12: a percentage scrubbed with Ctrl moves in whole percents,
+    /// with Shift in tens.
+    #[test]
+    fn ctrl_and_shift_snap_percent_scrubs_to_ones_and_tens() {
+        let mut s = Scrub::new("sst_scale", Kind::Percent, 50., "50 %".into());
+        assert_eq!(s.advance(3., Modifiers::CTRL), 2.);
+        let mut s = Scrub::new("sst_scale", Kind::Percent, 50., "50 %".into());
+        assert_eq!(s.advance(3., Modifiers::SHIFT), 20.);
     }
 
     #[test]

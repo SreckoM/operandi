@@ -22,7 +22,7 @@ Your choices last until you quit Operandi. Saving them as your defaults comes la
 
 - A button you gave a value changes it, instead of the tool's own drag for that button. The tool's handles, its on-screen controls and navigation still come first, and **Shift** drags still do what they did.
 - A click without a drag does what it did before: with Move, Rotate, Scale or Transform a left or right click still places the Action Center, and a middle click still repeats the last step.
-- **Control** makes a left or right drag ten times finer.
+- **Control** makes a left or right drag ten times finer. A percentage snaps instead: **Control** lands it on whole percents and **Shift** on tens, at full speed.
 - A value that is greyed out, or that reaches its limit, stays where it is while the others go on changing.
 
 ## Clearing

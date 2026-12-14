@@ -535,6 +535,7 @@ impl Operandi {
     /// drag's axis lock.
     pub(crate) fn begin_constrain(&mut self, modifiers: egui::Modifiers) {
         self.handle_constrain = modifiers.ctrl;
+        self.handle_coarse = modifiers.shift;
         self.haul_axis = None;
     }
     /// DT-06: a middle press on a creation tool that has made nothing yet

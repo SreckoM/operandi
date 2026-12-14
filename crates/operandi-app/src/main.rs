@@ -1218,6 +1218,9 @@ operandi_state! {
     /// haul locks to one work-plane axis (HM-10/11), a Scale axis handle
     /// scales uniformly (HM-30).
     handle_constrain: bool,
+    /// Shift was held as the current drag began: a percent haul snaps to
+    /// tens (PF-12, `percent_snap.rs`).
+    handle_coarse: bool,
     /// The Planar locator's host item for World Coordinates off, memoised
     /// per locator and edit (planar_texture_ui.rs).
     planar_host: std::cell::RefCell<Option<(planar_texture_ui::HostKey, Option<u64>)>>,

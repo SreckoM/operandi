@@ -57,6 +57,38 @@ pub(crate) struct Locked {
     rate: Rate,
     /// The last value the tool took (the field may clamp).
     shown: f64,
+    /// A percentage: Ctrl and Shift snap it instead of slowing it (PF-12).
+    percent: bool,
+}
+
+impl Locked {
+    /// The value after `distance` pixels of pointer travel, `speed` of
+    /// which count; a percentage with a snap `step` lands on it (PF-12)
+    /// and takes the whole travel, as Ctrl snaps it instead of slowing it.
+    fn target(&self, distance: f32, speed: f32, step: Option<f64>) -> f64 {
+        if self.percent
+            && let Some(step) = step
+        {
+            let value = self.start + haul::change(distance, self.rate);
+            return crate::controls::percent_snap::snap(value, step);
+        }
+        self.start + haul::change(distance * speed, self.rate)
+    }
+}
+
+/// One pointer move of a haul: the distance along the locked axis, the
+/// share of it that counts (Ctrl's slow-down) and the percent snap step.
+#[derive(Clone, Copy)]
+struct Travel {
+    distance: f32,
+    speed: f32,
+    percent_step: Option<f64>,
+}
+
+impl Travel {
+    fn value(self, locked: &Locked) -> f64 {
+        locked.target(self.distance, self.speed, self.percent_step)
+    }
 }
 
 /// Whose values a haul drives: the live editor tool, or a create tool
@@ -113,6 +145,9 @@ pub(crate) struct HaulDrag {
     /// How much of the pointer's travel counts: Ctrl (held at the press)
     /// makes a right drag ten times finer (DT-22).
     speed: f32,
+    /// The step percentages snap to: Ctrl (1 %) or Shift (10 %) held at the
+    /// press (PF-12, `percent_snap.rs`).
+    percent_step: Option<f64>,
 }
 
 /// A field's number, unit and greying, as the haul needs them.
@@ -535,6 +570,10 @@ impl Operandi {
             metres_per_pixel: self.camera.distance / (r.height() as f64 * 0.9),
             started: false,
             speed,
+            percent_step: crate::controls::percent_snap::step(
+                self.handle_constrain,
+                self.handle_coarse,
+            ),
         })))
     }
 
@@ -625,6 +664,7 @@ impl Operandi {
                 continue;
             }
             locked.push(Locked {
+                percent: info.unit == Unit::Percent || key == "loop_slice_position",
                 rate: self.haul_rate(&key, info.unit, drag.metres_per_pixel),
                 key,
                 label: info.label,
@@ -651,7 +691,11 @@ impl Operandi {
             drag.locked = Some(self.haul_lock(drag, axis));
         }
         let owner = drag.owner;
-        let travel = distance * drag.speed;
+        let travel = Travel {
+            distance,
+            speed: drag.speed,
+            percent_step: drag.percent_step,
+        };
         let Some(locked) = drag.locked.as_mut() else {
             return;
         };
@@ -664,8 +708,8 @@ impl Operandi {
 
     /// One value: written alone, so a value past the field's limit can
     /// step back to the limit.
-    fn haul_one(&mut self, owner: Owner, locked: &mut Locked, travel: f32) {
-        let value = locked.start + haul::change(travel, locked.rate);
+    fn haul_one(&mut self, owner: Owner, locked: &mut Locked, travel: Travel) {
+        let value = travel.value(locked);
         if (value - locked.shown).abs() < 1e-12 {
             return;
         }
@@ -700,10 +744,10 @@ impl Operandi {
     /// Several values (UIC-326): all written on one copy of the tool's
     /// values and published once. A field that clamps or refuses keeps
     /// its last value; a combined result the tool refuses drops the frame.
-    fn haul_many(&mut self, owner: Owner, locked: &mut [Locked], travel: f32) {
+    fn haul_many(&mut self, owner: Owner, locked: &mut [Locked], travel: Travel) {
         let values: Vec<(String, f64)> = locked
             .iter()
-            .map(|l| (l.key.clone(), l.start + haul::change(travel, l.rate)))
+            .map(|l| (l.key.clone(), travel.value(l)))
             .collect();
         if values
             .iter()
@@ -791,5 +835,32 @@ trait StartPos {
 impl StartPos for Tracker {
     fn start_pos(&self) -> Pos2 {
         pos2(self.start[0], self.start[1])
+    }
+}
+
+#[cfg(test)]
+mod percent_snap_tests {
+    use super::*;
+
+    fn locked(percent: bool) -> Locked {
+        Locked {
+            key: "k".into(),
+            label: "K".into(),
+            start: 37.4,
+            rate: Rate::PerPixel(0.5),
+            shown: 37.4,
+            percent,
+        }
+    }
+
+    /// PF-12 (Jason 2026-12-14): Ctrl snaps a percentage to whole percents
+    /// and Shift to tens, at full speed; a distance keeps Ctrl's slow-down.
+    #[test]
+    fn percent_hauls_snap_and_distances_slow() {
+        let fine = Some(1.);
+        assert_eq!(locked(true).target(10., 0.1, fine), 42.);
+        assert_eq!(locked(true).target(10., 1., Some(10.)), 40.);
+        assert!((locked(true).target(10., 1., None) - 42.4).abs() < 1e-9);
+        assert!((locked(false).target(10., 0.1, fine) - 37.9).abs() < 1e-9);
     }
 }
