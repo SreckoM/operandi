@@ -104,6 +104,43 @@ fn count_one_cuts_one_loop_and_symmetry_places_30_and_70() {
     assert_eq!(new_rows(&e), vec![0.3, 0.7]);
 }
 
+/// PF-06: in Symmetry, a slice dragged past the middle swaps sides and
+/// stays the current one (its index used to stay, so its mirror partner
+/// became current).
+#[test]
+fn a_symmetry_slice_dragged_past_the_middle_stays_current() {
+    let mut o = LoopSlice {
+        mode: LoopSliceMode::Symmetry,
+        ..LoopSlice::default()
+    };
+    o.set_count(2);
+    o.set_position(0, 0.8);
+    assert!((o.positions[0] - 0.2).abs() < 1e-9, "{:?}", o.positions);
+    assert_eq!(o.current, 1);
+    assert_eq!(o.positions[o.current], 0.8);
+}
+
+/// PF-06: the current slice's loop, for the viewport's orange highlight,
+/// is the one at the current position only.
+#[test]
+fn the_current_loop_is_only_the_current_slice() {
+    let mut e = fixture();
+    set(&mut e, |o| {
+        o.positions = vec![0.3, 0.7];
+        o.current = 1;
+    });
+    let live = e.session.live.as_ref().unwrap();
+    let p = live.params.slice.clone();
+    let segments = slice::loop_slice_current_loop(&live.base, &p, Symmetry::default()).unwrap();
+    assert_eq!(segments.len(), 3, "{segments:?}");
+    assert!(
+        segments
+            .iter()
+            .all(|(a, b)| (a.z - 0.7).abs() < 1e-9 && (b.z - 0.7).abs() < 1e-9),
+        "{segments:?}"
+    );
+}
+
 #[test]
 fn slices_keep_the_order_they_were_made_in() {
     let mut o = LoopSlice::default();

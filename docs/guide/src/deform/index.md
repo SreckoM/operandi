@@ -47,6 +47,10 @@ blends smoothly into place.
 
 The **Move Tools** section:
 
+- With **View > Show Falloffs** on, coloured dots show each point's
+  weight. Only the points the tool moves get one: with a selection, that's
+  the selected points (and those a **Soft Selection**, **Coplanar** or
+  **Element** falloff reaches).
 | Tool | What it does |
 |---|---|
 | [Element Move](element-move.md) | Drag one point, edge or polygon. |

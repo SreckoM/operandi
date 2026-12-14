@@ -22,7 +22,9 @@ The slice tools cut new edges into a mesh: along a line, a curve, a loop round t
 1. Select polygons (or edges) in the ring you want to cut across.
 2. Press **Alt+C**, or click **Loop Slice**.
 3. Set **Count** for how many loops, and drag in the view (or set
-   **Position**) to place them.
+   **Position**) to place them. The current loop's marker on the slider
+   bar is orange, and so is that loop on the model; middle-click another
+   marker to make it current.
 4. Press **Q** to keep them.
 
 ### Loop Slice properties

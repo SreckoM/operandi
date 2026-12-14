@@ -557,6 +557,9 @@ operandi_state! {
     edge_cache: std::cell::RefCell<EdgeCache>,
     /// Tweak's hover pick, reused while the pointer, view and mesh stay put.
     tweak_hover_cache: std::cell::RefCell<Option<viewport::tweak_view::HoverCache>>,
+    /// Loop Slice's current loop on the model, kept while its options
+    /// stay the same (PF-06, slice_view.rs).
+    loop_slice_highlight: std::cell::RefCell<Option<slice_view::CurrentLoop>>,
     /// Live tool handle frames, computed once per drag (see `BaseMemo`).
     edge_slide_frame_memo: viewport::SymmetryMemo<Option<(DVec3, DVec3, f64)>>,
     vertex_frame_memo: viewport::VertexFrameMemo,

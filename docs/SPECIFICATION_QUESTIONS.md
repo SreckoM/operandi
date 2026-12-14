@@ -195,6 +195,8 @@ Readings and open points:
 
 - **PF-07, Falloff menu Invert.** The Falloff menu's types end with Coplanar; then a divider, Invert (stacks an Invert layer on the falloff in use, greyed with none), a divider, Add and Clear Falloffs. Add's list still offers Invert too (FO-21). Decided by the tester review (2026-12-14).
 
+- **PF-01, falloff tints only where the tool acts (provisional for edges).** With components selected, View > Show Falloffs tints only the points the tool moves: the selection's points plus those a reaching layer (Soft Selection, Coplanar, Element) gives weight. No selection, or Item mode: every point, as before. Edge tints follow the same rule (an edge shows only when both its points are tinted). Is that the reference's edge rule too?
+
 ## Selection — 2026-11-02 (provisional readings)
 
 Built from specifications/selection-2026-11-02.
@@ -7385,6 +7387,8 @@ Builder's provisional readings; the spec's own questions are in
   stepping follow the order the slices were added. Uniform and Symmetry
   still place theirs left to right.
 
+- **PF-06, Loop Slice current slice (provisional).** A middle click on the slider bar makes the nearest slice current without moving it (a middle drag elsewhere still hauls Current). In Symmetry, a slice dragged past the middle stays current after the slices re-sort. The current slice's loop is drawn on the model in the marker's orange (Jason 2026-12-14, from a tester video; other loops keep their usual colour). It is drawn over the surface, hidden sides included, and is cut on its own with the session's other options, so with Keep Quads its extra quad edges aren't tinted. Open: does a middle click on a loop in the view pick it?
+
 ## Bend v2 handles (bend-handles-2026-11-15, branch `bend-v2`, 2026-11-16)
 
 Readings built for BH-Q01..Q11; all *provisional* until measured.
@@ -11739,6 +11743,8 @@ Spec ac-axis-fields-2026-12-12 (AAX-01..18).
   Toolbox, Items and Properties (side_copies.rs); the other palettes already
   worked this way. The Float entry on a panel's header still moves the panel.
   Specs (private repo) LAY-50 to be updated to match.
+
+- **PF-05, Action Axis handle look (provisional).** A tester couldn't find the axis handle. Checked: with Automatic and a transform tool, the Center X / Y / Z rows type and drag, and the handle shows once Tool Properties' Handle is Single or Two (it starts at None, AAX-06). The handle is now easier to see: 2 px lines, 10 px squares with a dark rim (was 1.5 px and 8 px). For a Modo hands-on check: the handle's real size and colours, and whether Handle should start at Single.
 
 ## Scene building from scripts (MCP feature requests, 2026-12-13)
 
