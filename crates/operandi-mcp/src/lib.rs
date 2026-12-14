@@ -17,6 +17,7 @@ pub mod properties;
 pub mod protocol;
 pub mod pymeshop;
 pub mod references;
+pub mod render;
 pub mod render_outputs;
 #[cfg(unix)]
 pub mod server;

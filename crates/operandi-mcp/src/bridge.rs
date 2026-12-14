@@ -73,12 +73,11 @@ pub fn commands() -> Vec<&'static str> {
 /// renderer); the headless sidecar refuses them with [`APP_ONLY`].
 /// Kept in sorted order (case-insensitive), so parallel branches add
 /// lines in different places (AGENTS.md, "Code"); a test checks it.
-pub const APP_TOOLS: [&str; 9] = [
+pub const APP_TOOLS: [&str; 8] = [
     "app_command",
     "online_library",
     "panel_show",
     "pointer_stroke",
-    "render",
     "render_status",
     "scene_revert",
     "view_set",
@@ -376,9 +375,10 @@ impl Bridge {
             ),
             def(
                 "render",
-                "Running app only: a final Cycles render (Render > Render Viewport) to an image file, from the scene's render camera (or the given camera). Waits for the picture up to timeout seconds and returns it as an image (scaled to max_size; include_image false leaves it out), or returns while the render goes on; render_status reports it (include_image for its picture). Needs a build with Cycles.",
+                "A final Cycles render (Render > Render Viewport) to an image file, from the scene's render camera (or the given camera). In the running app it waits for the picture up to timeout seconds and returns it as an image (scaled to max_size; include_image false leaves it out), or returns while the render goes on; render_status reports it (include_image for its picture). Headless it always waits, renders with renderer (Storm from the bundled Hydra kit needs no Cycles; cycles needs operandi-mcp built with --features cycles), writes a .png (default a new file in the temporary folder) and, without a render camera, frames every mesh from the default perspective angle at 960 x 540. Needs a build with Cycles.",
                 json!({"type": "object", "properties": {
                     "path": {"type": "string", "description": "Output file (.png, .jpg); default the next 'Render NNN' in ~/Pictures/Operandi Renders."},
+                    "renderer": {"type": "string", "description": "Headless only: the renderer, e.g. hydra.storm (Storm, fast, no Cycles needed) or cycles; default the scene's. The app renders with the scene's renderer."},
                     "width": {"type": "integer", "description": "Picture width in pixels (default the camera's render size). Give both width and height, or neither."},
                     "height": {"type": "integer", "description": "Picture height in pixels."},
                     "samples": {"type": "integer", "description": "Samples per pixel (default the renderer's)."},
@@ -746,6 +746,7 @@ impl Bridge {
             "shader_layer_set" => self.staged(|e| crate::shading::layer_set(e, args)),
             "shader_layer_add" => self.shader_layer_add(args),
             "subdivision_set" => self.staged(|e| crate::shading::subdivision_set(e, args)),
+            "render" => crate::render::render(self, args).map(|(answer, _)| answer),
             py if py.starts_with("pymeshop_") => crate::pymeshop::call(self, py, args),
             app if APP_TOOLS.contains(&app) => Err(format!("{app} {APP_ONLY}")),
             "undo" | "redo" => self.undo_redo(name, args),

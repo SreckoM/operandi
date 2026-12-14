@@ -70,14 +70,19 @@ pub fn answer(message: &Value, result: Result<Value, String>) -> Value {
 /// structured result (MCP image content), for viewport captures.
 pub fn answer_with_image(message: &Value, value: Value, png: &[u8]) -> Value {
     json!({"jsonrpc": "2.0", "id": message.get("id").cloned().unwrap_or(Value::Null),
-    "result": {
+        "result": image_result(value, png)})
+}
+
+/// A successful tool result with a PNG image next to the structured result.
+fn image_result(value: Value, png: &[u8]) -> Value {
+    json!({
         "content": [
             {"type": "text", "text": value.to_string()},
             {"type": "image", "data": base64(png), "mimeType": "image/png"},
         ],
         "structuredContent": value,
         "isError": false,
-    }})
+    })
 }
 
 /// Standard base64 with padding (RFC 4648).
@@ -174,5 +179,15 @@ fn tools_call(bridge: &mut Bridge, params: &Value) -> Result<Value, (i64, String
         return Err((-32602, format!("Unknown tool: {name}")));
     }
     let args = params.get("arguments").unwrap_or(&Value::Null);
+    // A headless render answers with its picture next to the result.
+    if name == "render"
+        && let Some(map) = args.as_object()
+    {
+        return Ok(match crate::render::render(bridge, map) {
+            Ok((value, Some(png))) => image_result(value, &png),
+            Ok((value, None)) => tool_result(Ok(value)),
+            Err(e) => tool_result(Err(e)),
+        });
+    }
     Ok(tool_result(bridge.call(name, args)))
 }
