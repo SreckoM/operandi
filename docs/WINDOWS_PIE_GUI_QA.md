@@ -48,6 +48,22 @@ the Option key on a Mac. Each line: do this → expect that.
 15. Switch to the UV layout → its own zones (none at first); back to Model
     → the zones as you left them. Quit and start again → the same.
 
+## Any panel in a zone (#1454)
+
+15a. Open the Lower Viewport. Click the ▾ at the right end of its icon row
+     → a list: the usual panels with icons, then All Panels with the "+"
+     menu's categories. All Panels → Data Lists → Channels → the Channels
+     list fills the zone; "Channels" is written left of the ▾; no icon is
+     lit. Click the Schematic icon → back to the Schematic.
+15b. Right Viewport ▾ → All Panels → Properties → Properties leaves the
+     side column and shows in the zone; pick Mesh Stack again → Properties
+     is back at its old tab place.
+15c. Close the Lower Viewport. Right-click its top-bar button (it has a
+     small corner triangle) → the same list opens and the zone stays shut;
+     pick Statistics → the zone opens with Statistics. Press and hold the
+     button instead of right-clicking → the list opens too; a short click
+     still just opens or closes the zone.
+
 ## Other
 
 16. None of this leaves an undo step (Edit > Undo is unchanged).

@@ -285,3 +285,45 @@ fn cmd_keypad_4_2_6_toggle_the_left_lower_and_right_zones() {
     let tip = tooltip_text(&mut a, &ctx, Zone::Left);
     assert!(tip.contains(&input::display_chord("Cmd+Numpad4")), "{tip}");
 }
+
+fn secondary(at: Pos2, pressed: bool) -> Event {
+    Event::PointerButton {
+        pos: at,
+        button: PointerButton::Secondary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    }
+}
+
+/// Where a menu entry reading `name` was painted this frame (the popup
+/// paints last).
+fn entry_at(out: &egui::FullOutput, name: &str) -> Option<Pos2> {
+    out.shapes.iter().rev().find_map(|s| match &s.shape {
+        egui::Shape::Text(t) if t.galley.text() == name => Some(t.visual_bounding_rect().center()),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_right_click_on_a_toggle_lists_what_its_zone_shows_and_a_pick_opens_it() {
+    // #1454: the zone's content is picked from outside the zone (UIC-25).
+    let (mut a, ctx) = app();
+    let zone = Zone::Lower;
+    let was = open(&a, zone);
+    let at = a.window_pie.toggles[&zone].center();
+    draw(&mut a, &ctx, SIZE, vec![Event::PointerMoved(at)]);
+    draw(&mut a, &ctx, SIZE, vec![secondary(at, true)]);
+    draw(&mut a, &ctx, SIZE, vec![secondary(at, false)]);
+    let out = draw(&mut a, &ctx, SIZE, vec![]);
+    // A right-click doesn't toggle the zone.
+    assert_eq!(open(&a, zone), was);
+    assert!(egui::Popup::is_id_open(
+        &ctx,
+        Id::new(("zone-toggle-list", zone.word()))
+    ));
+    assert!(entry_at(&out, "All Panels").is_some());
+    let pick = entry_at(&out, "Mesh Stack").expect("the quick contents are listed");
+    click_at(&mut a, &ctx, pick);
+    let line = format!("{ZONE} zone:lower show:{{Mesh Stack}}");
+    assert!(a.line_state(&line).unwrap().on, "{}", a.status);
+}

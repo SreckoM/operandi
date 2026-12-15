@@ -19,6 +19,7 @@ pub(crate) mod os_color;
 pub(crate) mod os_mouse;
 pub(crate) mod percent_snap;
 pub(crate) mod popup_title;
+pub(crate) mod press_hold;
 pub(crate) mod range_labels;
 pub(crate) mod rendered_icons;
 pub(crate) mod scrub;

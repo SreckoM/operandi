@@ -19,10 +19,6 @@ const BUTTON_SIZE: f32 = 22.;
 const ICON_SIZE: f32 = 20.;
 /// The narrow ▾ button's width (the Materials control's).
 const ARROW_WIDTH: f32 = 11.;
-/// UIC-25 press-and-hold: the toolkit's longest click (egui's default
-/// `max_click_duration`), as the Materials button holds, so the release
-/// that follows is never a click.
-const HOLD_SECS: f64 = 0.8;
 
 /// Where the mode last picked from the list is kept, so the button keeps
 /// showing it after going back to Items.
@@ -62,7 +58,7 @@ impl Operandi {
             })
             .inner;
         self.help_region(button.rect, label);
-        let held = hold_opens(ui, &button);
+        let held = crate::controls::press_hold::hold_opens(ui, &button);
         let open = if arrow.clicked() {
             Some(egui::SetOpenCommand::Toggle)
         } else if button.secondary_clicked() || held {
@@ -170,20 +166,6 @@ impl Operandi {
             self.click_item_frame_mode(mode, label);
         }
     }
-}
-
-/// UIC-25: true once the face has been pressed and held long enough to
-/// open the list; keeps the frames coming until then.
-fn hold_opens(ui: &Ui, button: &Response) -> bool {
-    let pressed_for = ui.input(|i| i.pointer.press_start_time().map(|t| i.time - t));
-    let holding = button.is_pointer_button_down_on() && button.contains_pointer();
-    let held = holding && pressed_for.is_some_and(|t| t > HOLD_SECS);
-    if holding && !held {
-        let left = HOLD_SECS - pressed_for.unwrap_or(0.) + 0.01;
-        ui.ctx()
-            .request_repaint_after(std::time::Duration::from_secs_f64(left.max(0.01)));
-    }
-    held
 }
 
 #[cfg(test)]

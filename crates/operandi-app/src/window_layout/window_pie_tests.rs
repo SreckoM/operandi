@@ -467,3 +467,94 @@ fn double_clicking_a_zone_divider_closes_only_that_zone() {
         assert_eq!(a.zone_saved(zone).content, content);
     }
 }
+
+#[test]
+fn a_zone_shows_any_panel_by_name_and_keeps_it() {
+    // #1454: not only the strip's quick contents.
+    let root = data_root();
+    let (mut a, ctx) = app_at(&root);
+    let channels = format!("{ZONE} zone:lower show:Channels");
+    run(&mut a, &ctx, &channels);
+    assert!(lit(&a, &channels), "{}", a.status);
+    assert_eq!(
+        a.zone_saved(Zone::Lower).content,
+        Content::Panel(PanelKind::Channels)
+    );
+    // A side-column panel moves into the zone and back out of it.
+    let properties = format!("{ZONE} zone:right show:Properties");
+    run(&mut a, &ctx, &properties);
+    assert!(lit(&a, &properties), "{}", a.status);
+    run(
+        &mut a,
+        &ctx,
+        &format!("{ZONE} zone:right show:{{Mesh Stack}}"),
+    );
+    assert!(!lit(&a, &properties));
+    // Closed and opened again (and after a restart): the same panel.
+    run(&mut a, &ctx, &Zone::Lower.line());
+    assert!(!a.zone_open(Zone::Lower));
+    run(&mut a, &ctx, &Zone::Lower.line());
+    assert!(lit(&a, &channels), "{}", a.status);
+    drop(a);
+    let (b, _ctx) = app_at(&root);
+    assert!(lit(&b, &channels), "{:?}", b.zone_saved(Zone::Lower));
+    // A name that is no panel is refused, naming the line.
+    let (mut c, ctx) = app();
+    run(&mut c, &ctx, &format!("{ZONE} zone:lower show:Nothing"));
+    assert!(c.status.contains("any other panel"), "{}", c.status);
+    assert!(!c.zone_open(Zone::Lower));
+}
+
+#[test]
+fn the_strip_menu_opens_and_names_a_panel_the_icons_lack() {
+    use crate::tests::{draw, pointer};
+    let (mut a, ctx) = app();
+    run(&mut a, &ctx, &format!("{ZONE} zone:lower show:Statistics"));
+    let pane = a.zone_pane(Zone::Lower).unwrap();
+    let strip = a.window_pie.strips[&pane];
+    let menu = a.window_pie.menus[&Zone::Lower];
+    assert!(strip.contains_rect(menu) && menu.right() > strip.center().x);
+    // The shown panel's name is written beside the menu button.
+    let out = draw(&mut a, &ctx, SIZE, vec![]);
+    let named = out.shapes.iter().any(|s| match &s.shape {
+        egui::Shape::Text(t) => t.galley.text() == "Statistics" && strip.contains(t.pos),
+        _ => false,
+    });
+    assert!(named);
+    let at = menu.center();
+    draw(&mut a, &ctx, SIZE, vec![Event::PointerMoved(at)]);
+    draw(&mut a, &ctx, SIZE, vec![pointer(at, true, Modifiers::NONE)]);
+    draw(
+        &mut a,
+        &ctx,
+        SIZE,
+        vec![pointer(at, false, Modifiers::NONE)],
+    );
+    let id = egui::Id::new(("zone-strip-menu", pane)).with("popup");
+    assert!(egui::Popup::is_id_open(&ctx, id));
+    assert!(lit(&a, &format!("{ZONE} zone:lower show:Statistics")));
+}
+
+#[test]
+fn every_panel_of_the_zone_menu_opens_and_draws_in_each_zone() {
+    // #1454: whatever the menu offers works; a side-column panel goes back
+    // to its tab when the zone shows something else.
+    let (mut a, ctx) = app();
+    let groups = (a.upper_frame.clone(), a.lower_frame.clone());
+    for zone in Zone::BUILD {
+        for (_, contents) in crate::window_layout::zone_menu::all_panels() {
+            for content in contents {
+                let line = crate::window_layout::zone_menu::show_line(zone, content);
+                run(&mut a, &ctx, &line);
+                assert!(lit(&a, &line), "{line}: {}", a.status);
+            }
+        }
+        run(
+            &mut a,
+            &ctx,
+            &format!("{ZONE} zone:{} on:false", zone.word()),
+        );
+    }
+    assert_eq!(a.upper_frame.tabs, groups.0.tabs);
+    assert_eq!(a.lower_frame.tabs, groups.1.tabs);
+}

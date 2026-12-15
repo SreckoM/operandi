@@ -29,6 +29,10 @@ Each open zone has a row of icons along its top. Click an icon to show that in t
 
 **3D View**, **UV View**, **Preview**, **Render**, **Mesh Stack**, **Schematic**, **Node View**, **Shader Tree** and **Items**.
 
+A zone can show any other panel too, such as **Properties**, **Channels**, **Groups** or **Command History**. Click the small **▾** at the right end of the zone's icon row and pick one from **All Panels**, sorted the same way as the **+** menu of a panel group. While the zone shows a panel that has no icon in the row, its name is written next to the **▾**. The quick show-and-hide still works as before, and the icons bring a usual panel back with one click.
+
+You can also choose from outside the zone, even while it is closed: right-click a zone button at the right end of the top bar, or press and hold it. The list shows the usual panels with their icons first, then **All Panels**. Pick one and the zone opens with it. The small triangle in the button's corner marks that it has this list.
+
 The **Lower Viewport** also offers **Timeline** with a clock icon. It shares
 playback and the current frame with the full-width Timeline, which you can
 still show or hide from the bottom bar.

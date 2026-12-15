@@ -8,6 +8,10 @@
 //! A button is lit in the accent colour while its zone is open (UIC-23,
 //! a toggle: UIC-24) and its tooltip names the zone and its key (UIC-04).
 //!
+//! The buttons are pop-up buttons (UIC-25, #1454): the corner triangle,
+//! a right-click or press-and-hold opens the list of what the zone can
+//! show (zone_menu.rs), so its content can be picked from outside it.
+//!
 //! The glyphs are drawn here: a window outline with the zone's side filled
 //! in. Placeholder icons until the icon studio has rendered ones.
 use crate::window_pie::{ZONE, Zone};
@@ -47,11 +51,26 @@ impl Operandi {
             ui.painter().rect_filled(rect, 3., theme::hover());
         }
         paint_glyph(ui, rect, zone, open);
-        if response
-            .on_hover_text(self.zone_toggle_tip(zone, &line))
-            .clicked()
-        {
+        paint_corner(ui, rect, open);
+        // UIC-25 (#1454): right-click or press-and-hold opens the list of
+        // what the zone can show; a plain click toggles it.
+        let list =
+            response.secondary_clicked() || crate::controls::press_hold::hold_opens(ui, &response);
+        let response = response.on_hover_text(self.zone_toggle_tip(zone, &line));
+        if response.clicked() {
             self.execute(&line);
+        }
+        let lit = match self.zone_pane(zone) {
+            Some(pane) => Self::pane_content(&self.views, pane),
+            None => Some(self.zone_saved(zone).content),
+        };
+        let chosen = egui::Popup::menu(&response)
+            .id(Id::new(("zone-toggle-list", zone.word())))
+            .open_memory(list.then_some(egui::SetOpenCommand::Bool(true)))
+            .show(|ui| self.zone_content_list(ui, zone, lit))
+            .and_then(|r| r.inner);
+        if let Some(content) = chosen {
+            self.execute(&crate::window_layout::zone_menu::show_line(zone, content));
         }
     }
 
@@ -63,8 +82,23 @@ impl Operandi {
                 title.push_str(&format!("  [{}]", input::display_chord(&binding.chord)));
             }
         }
-        format!("{title}\nShows or hides it")
+        format!("{title}\nShows or hides it.\nRight-click or hold: choose what it shows")
     }
+}
+
+/// UIC-25: the pop-up button's small triangle in its lower-right corner.
+fn paint_corner(ui: &Ui, button: Rect, open: bool) {
+    let colour = if open {
+        ui.visuals().selection.stroke.color
+    } else {
+        theme::text()
+    };
+    let c = button.right_bottom() - vec2(1., 1.);
+    ui.painter().add(Shape::convex_polygon(
+        vec![c, c - vec2(0., 4.), c - vec2(4., 0.)],
+        colour,
+        Stroke::NONE,
+    ));
 }
 
 /// A window outline with `zone`'s side filled.
