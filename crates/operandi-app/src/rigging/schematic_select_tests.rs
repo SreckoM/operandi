@@ -135,6 +135,26 @@ fn ng160_shift_click_adds_a_node_and_a_second_shift_click_takes_it_out() {
 }
 
 #[test]
+fn ng164_a_click_on_empty_space_drops_the_nodes_and_their_items_in_one_step() {
+    let mut rig = Rig::new();
+    let (item, piece) = (rig.item(0), rig.piece_key());
+    let from = rig.below_right(&piece);
+    let to = rig.above_left(&item);
+    rig.drag_lines(LEFT, from, to);
+    assert_eq!(rig.s.a.editor.scene.selected_items(), [rig.s.ids[0]]);
+    let steps = rig.undo_steps();
+    let empty = rig.below_right(&piece);
+    let lines = rig.click_at(empty);
+    assert!(rig.selected().is_empty());
+    assert!(rig.s.a.schematic.selected_wires.is_empty());
+    assert!(
+        rig.s.a.editor.scene.selected_items().is_empty(),
+        "{lines:?}"
+    );
+    assert!(rig.undo_steps() <= steps + 1, "one undo step at most");
+}
+
+#[test]
 fn ng210_dragging_a_selected_node_moves_the_selection_in_one_undo_step() {
     let mut rig = Rig::new();
     let (piece, item) = (rig.piece_key(), rig.item(2));

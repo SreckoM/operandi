@@ -56,6 +56,25 @@ fn item_lines(op: SelectOp, keys: &[String]) -> Vec<String> {
 }
 
 impl Operandi {
+    /// A replacing click or drag that picked no item: the scene items
+    /// whose nodes are on this graph and still selected are dropped, so a
+    /// click on empty space clears both the nodes and their items
+    /// (NG-164). Items elsewhere in the scene keep their selection.
+    fn schematic_drop_items(&self, built: &RigModel, op: SelectOp, keys: &[String]) -> Vec<String> {
+        if op != SelectOp::Replace || keys.iter().any(|k| item_of(k).is_some()) {
+            return vec![];
+        }
+        let selected = self.editor.scene.selected_items();
+        built
+            .model
+            .boxes
+            .iter()
+            .filter_map(|b| item_of(&b.id.0))
+            .filter(|id| selected.contains(id))
+            .map(|id| format!("select.item {id} mode:remove"))
+            .collect()
+    }
+
     /// What a left-drag on empty space does on the Schematic now: the cut
     /// line once X was pressed (NG-184a), else Box or Lasso (NG-162).
     pub(super) fn schematic_tool(&self) -> CanvasTool {
@@ -123,7 +142,16 @@ impl Operandi {
         };
         op.apply(&mut self.schematic.selected_nodes, &node);
         op.apply(&mut self.schematic.selected_wires, &wire);
-        lines.extend(item_lines(op, &node));
+        // Only a click on empty space drops the items (a click on a wire
+        // or a piece keeps the scene as it is).
+        let empty = hits.node.is_none() && hits.wire.is_none() && hits.port.is_none();
+        let mut out = if empty {
+            self.schematic_drop_items(built, op, &node)
+        } else {
+            vec![]
+        };
+        out.extend(item_lines(op, &node));
+        lines.extend(folded("Select", out));
     }
 
     /// A box or lasso drag ended (NG-162).
@@ -139,7 +167,9 @@ impl Operandi {
         let wires = Self::schematic_wire_keys(built, wires);
         op.apply(&mut self.schematic.selected_nodes, &keys);
         op.apply(&mut self.schematic.selected_wires, &wires);
-        lines.extend(folded("Select", item_lines(op, &keys)));
+        let mut out = self.schematic_drop_items(built, op, &keys);
+        out.extend(item_lines(op, &keys));
+        lines.extend(folded("Select", out));
         let n = self.schematic.selected_nodes.len();
         let w = self.schematic.selected_wires.len();
         self.status = format!("Schematic: {n} node(s), {w} wire(s) selected");

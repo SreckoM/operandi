@@ -76,7 +76,7 @@ The Schematic moves like an orthographic 3D view, with the same keys from your n
 
 ## Select, move and cut
 
-- Click a node or a wire to select only it. Shift-click or Cmd-click (Ctrl-click on Windows and Linux) adds it to the selection, or takes it out if it's already selected. Click empty space to clear the selection.
+- Click a node or a wire to select only it. Shift-click or Cmd-click (Ctrl-click on Windows and Linux) adds it to the selection, or takes it out if it's already selected. Click empty space to clear the selection; the items whose nodes are on this page are deselected in the scene too, and other items stay selected.
 - Drag on empty space to select every node the box touches, with the wires between them. **Select: Box / Lasso** in the toolbar switches to a lasso, which selects the nodes whose middle you draw around. Hold Shift to add to the selection, or Cmd (Ctrl) to switch nodes in or out. Your choice of box or lasso is kept for next time.
 - Selecting an item's node selects the item in the scene too. Selecting a rig piece changes nothing in the scene.
 - Drag any selected node to move the whole selection, as one undo step.
@@ -85,7 +85,9 @@ The Schematic moves like an orthographic 3D view, with the same keys from your n
 - An expression node shows its formula under its name; hover it to see the whole formula and what it drives.
 - To write an expression's formula, right-click the node and choose **Edit Expression…** (it also opens by itself when you add an Expression from **Add ▾**). Type the formula, for example `speed * 2 + sin(time)`, and press Enter or **OK**. Each name in it becomes an input port on the node, ready to wire; `time` (seconds), `frame`, `pi` and `e` are built in and need no wire. A formula with a mistake isn't taken: the prompt says where the mistake is. Each change is one undo step.
 - A **Math** node shows its operation under its name (A + B, A − B, A × B, A ÷ B, min(A, B), max(A, B) or A ^ B). To change it, right-click the node and pick **Add**, **Subtract**, **Multiply**, **Divide**, **Minimum**, **Maximum** or **Power** at the top of the menu; the ticked one is the current operation. Each change is one undo step.
-- Drag from an output port (right side) to an input port (left side) to wire them. The **+** port on an item asks which channel to use.
+- Drag from an output port (right side) to an input port (left side) to wire them.
+- Every item node has a **+** port on each side (on a compact node, hover it to see them). Drop a wire on **+** and a menu asks which channel to use: type to search, and pick one to wire it, in one undo step. Channels already on that side aren't listed; channels whose type doesn't fit the wire are greyed, and hovering one says why. Esc or a click outside closes the menu without changing anything.
+- Click **+** without a wire to add a channel to that side of the node with the same menu, ready to wire later. Enter takes the first channel in the list.
 - Press Delete (or **Delete** in the toolbar) to delete the selected wires and take the selected nodes off the page, as one undo step. The scene keeps the nodes. To delete a rig piece from the scene, right-click it and choose **Delete Piece**.
 
 ## Scenes from other apps

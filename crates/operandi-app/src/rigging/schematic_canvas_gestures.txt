@@ -6,7 +6,8 @@
   status "Ready", item Some(3), lit nodes 1, lit wires 0, Delete Wire true
   piece at Some(("320.00", "46.00")), zoom Some("1.0000")
 ## click empty space clears the node and wire
-  status "Ready", item Some(3), lit nodes 1, lit wires 0, Delete Wire false
+  frame 5: select.item item:3 mode:remove
+  status "Ready", item None, lit nodes 0, lit wires 0, Delete Wire false
   piece at Some(("320.00", "46.00")), zoom Some("1.0000")
 ## click a wire selects it
   status "Ready", item Some(3), lit nodes 1, lit wires 1, Delete Wire true
@@ -37,7 +38,8 @@
   status "Ready", item Some(3), lit nodes 1, lit wires 0, Delete Wire false
   piece at Some(("360.00", "106.00")), zoom Some("1.0000")
 ## drag empty space selects (NG-162)
-  status "Schematic: 0 node(s), 0 wire(s) selected", item Some(3), lit nodes 1, lit wires 0, Delete Wire false
+  frame 4: select.item item:3 mode:remove
+  status "Ready", item None, lit nodes 0, lit wires 0, Delete Wire false
   piece at Some(("320.00", "46.00")), zoom Some("1.0000")
 ## drag from an output onto + opens the channel picker
   status "Ready", item Some(3), lit nodes 1, lit wires 0, Delete Wire false
@@ -83,7 +85,8 @@
   piece at Some(("147.50", "271.50")), zoom Some("1.5000")
 ## a node drag interrupted by the panel closing
   (panel not drawn for three frames; released)
-  status "Schematic: 0 node(s), 0 wire(s) selected", item Some(3), lit nodes 1, lit wires 0, Delete Wire false
+  frame 11: select.item item:3 mode:remove
+  status "Ready", item None, lit nodes 0, lit wires 0, Delete Wire false
   piece at Some(("320.00", "46.00")), zoom Some("1.0000")
 ## a wire drag interrupted by the panel closing
   (panel not drawn for three frames; released)

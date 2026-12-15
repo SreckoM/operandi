@@ -205,7 +205,10 @@ fn a_click_on_a_kit_driver_wire_selects_nothing() {
         .skip(seen)
         .map(|r| r.line.as_str())
         .collect();
-    assert!(ran.is_empty(), "{ran:?}");
+    // Kit driver wires ignore the pointer: the click lands on empty
+    // space, which only drops the graph's items from the selection
+    // (NG-164).
+    assert!(ran.iter().all(|l| l.ends_with("mode:remove")), "{ran:?}");
     // The driver node shows its saved wiring though its kind isn't
     // installed.
     let (_, driver) = rig.node(&format!("driver:{}:0", rig.owner));

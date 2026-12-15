@@ -593,6 +593,10 @@ impl Operandi {
                     );
                 }
                 CanvasEvent::Clicked(hits) if !stub_double => {
+                    let at = shown.response.hover_pos();
+                    if self.schematic_add_clicked(hits, &view.schematic, at) {
+                        continue;
+                    }
                     self.schematic_clicked(hits, built, mods, lines);
                 }
                 CanvasEvent::DoubleClicked(hits) => {

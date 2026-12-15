@@ -11,14 +11,14 @@ const IDLE_FRAMES: usize = 30;
 
 impl Rig {
     /// The Schematic with compact nodes, as a new user sees it.
-    fn compact() -> Rig {
+    pub(super) fn compact() -> Rig {
         let mut rig = Rig::new();
         rig.s.a.ui_preferences.graph_compact = true;
         rig.frame(vec![]);
         rig
     }
 
-    fn label_of(&mut self, key: &str) -> String {
+    pub(super) fn label_of(&mut self, key: &str) -> String {
         let page = self.s.a.schematic.page.expect("a page");
         let view = self.s.a.schematic_page(page);
         let n = view.schematic.nodes.iter().find(|n| n.key == key);
@@ -26,7 +26,7 @@ impl Rig {
     }
 
     /// Every text drawn this frame, with its rectangle on screen.
-    fn texts(&mut self) -> Vec<(String, Rect)> {
+    pub(super) fn texts(&mut self) -> Vec<(String, Rect)> {
         let (shapes, _) = self.frame(vec![]);
         shapes
             .iter()
@@ -41,7 +41,7 @@ impl Rig {
     }
 
     /// The middle of a compact node: its name is drawn centred in it.
-    fn middle_of(&mut self, key: &str) -> Pos2 {
+    pub(super) fn middle_of(&mut self, key: &str) -> Pos2 {
         let label = self.label_of(key);
         let texts = self.texts();
         let found = texts.iter().find(|(t, _)| *t == label);
@@ -70,7 +70,7 @@ impl Rig {
         lines
     }
 
-    fn hover(&mut self, p: Pos2) {
+    pub(super) fn hover(&mut self, p: Pos2) {
         self.frame(vec![Event::PointerMoved(p)]);
         self.frame(vec![]);
     }
