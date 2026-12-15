@@ -1,29 +1,24 @@
 <!-- help-ids: operandi.python.console, operandi.python.run, operandi.python.runScript, operandi.python.stop ; template: concept ; since: 0.1.0 -->
 # Python scripting
 
-Python scripts drive Operandi through the same commands its buttons,
-menus and keys use, so anything a script does, you could also do by hand.
-Scripting is always on; the [limits](#limits) section lists what it
-can't do yet.
+Use Python to automate tasks in Operandi. A script can run commands,
+read and edit geometry, set keyframes and group edits into one undo step.
 
-A script can:
+Choose where to run your code based on what you want it to do.
 
-- run any command, the same line a button or menu runs;
-- ask questions (queries) and get the answers back as Python values;
-- read and write a mesh's points and polygons in one call;
-- set channels, go to a frame and set keys;
-- bundle everything it does into one undo step.
+- To try a command or inspect the current scene, open **System > Script Console**.
+- To reuse a sequence of commands, save a Python file and choose
+  **System > Run Script…**.
+- To make geometry update as you adjust settings in the **Mesh Stack**,
+  use a [Python Mesh Op](python-mesh-op.md). Its script receives the
+  current mesh and channel values directly.
 
-Every function is listed on the [Python reference](python-reference.md)
-page.
+The examples below use the `operandi` module in the console or a script
+file. See the [Python reference](python-reference.md) for the full API
+and [Limits](#limits) for current restrictions.
 
-## Where scripting lives
-
-The **System** menu has **Script Console** and **Run Script…**. Operandi
-for macOS, Windows and Linux comes with its own Python ready to use.
-
-A build made by hand without Python says *Python isn't in this build* when you
-try to run a script.
+Operandi includes Python on macOS, Windows and Linux. Custom builds
+without Python display *Python isn't in this build* when you run a script.
 
 ## The Script Console
 
