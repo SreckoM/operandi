@@ -55,11 +55,17 @@ editor uses yet, which fails the build once it is no longer needed.
   NG-78) of every port, or the ports that accept the wire being drawn.
   `ScreenGeometry::with_fan` / `port_dot` / `end_dot` read them; a wire
   leaves straight out of its dot's edge (`curve_between`, NG-130).
-- `paint.rs`: drawing. `paint_fan.rs` draws the fan's pills and the
-  raised (expanded) box's shadow; `port_looks.rs` gives each port type a
+- `paint.rs`: drawing. `paint_fan.rs` draws the fan's pills, the
+  remove ✕ marks and the raised (expanded) box's shadow; `port_looks.rs` gives each port type a
   colour and dot shape (placeholder colours, NG-110).
 
 ## Gotchas
+
+- The ✕ that removes a port (`Port::removable`, NG-128b) is hit-tested
+  from where the *last* frame drew it (`CanvasState::marks`, returned by
+  `paint`): only the painter knows a pill's width. A click there comes
+  back as `CanvasEvent::RemovePort` instead of `Clicked`, and the fan
+  stays up while the pointer is on one of its pills or marks.
 
 - Compact layout is opt-in: `CanvasStyle::port_fan` turns the fan on and
   only boxes marked `Display::Compact` lay out free-side dots. Only the

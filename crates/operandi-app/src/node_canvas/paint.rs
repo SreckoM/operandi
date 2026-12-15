@@ -65,7 +65,7 @@ pub(crate) fn paint(
     style: &CanvasStyle,
     overlay: &Overlay,
     after_box: &mut dyn FnMut(&CanvasBox, Rect),
-) {
+) -> super::paint_fan::FanMarks {
     let p = &style.paint;
     if let Some(bg) = p.background {
         painter.rect_filled(painter.clip_rect(), 0., bg);
@@ -79,10 +79,13 @@ pub(crate) fn paint(
         paint_box(painter, geo, p, b, r);
         after_box(b, r);
     }
-    super::paint_fan::paint_fans(painter, geo, p);
+    // No ✕ while a wire is drawn (NG-128b).
+    let removes = !matches!(overlay, Overlay::Wire { .. });
+    let marks = super::paint_fan::paint_fans(painter, geo, p, removes);
     if !p.drag_under {
         paint_overlay(painter, geo, p, overlay);
     }
+    marks
 }
 
 fn paint_wires(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle) {

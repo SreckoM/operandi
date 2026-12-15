@@ -39,7 +39,8 @@ A scene with a rig but no workspace yet shows everything on one page called **Wo
 
 - **Add Selected** puts the selected items on the page. Select them first in a 3D view or the Items list; the button is greyed until you do.
 - **Add Rig** puts the selected items' rig pieces on the page, with the items those pieces use.
-- Drag a channel's label from the **Properties** panel onto the page: its item comes onto the page where you let go (or stays where it is), with that channel as a port on both sides, ready to wire. Drag one of several selected labels to bring them all.
+- Drag items from the **Items** list onto the page: each one not on the page yet comes in where you let go. Several items line up evenly across the flow: one below another when the flow runs left to right, side by side when it runs downward.
+- Drag a channel's label from the **Properties** panel onto the page: its item comes onto the page where you let go (or stays where it is), with that channel as an **output**, ready to wire. Let go on the left half of the item's own node (the top half when the flow runs downward) to add it as an **input** instead. Drag one of several selected labels to bring them all. A channel an item node shows is the same on every page.
 - **Add ▾** adds a modifier (Expression, Blend, Math and so on) to the selected item and puts it on the page. Wire it by dragging from port to port.
 - A new rig piece that touches an item on the page shows up beside that item.
 
@@ -88,6 +89,7 @@ The Schematic moves like an orthographic 3D view, with the same keys from your n
 - Drag from an output port (right side) to an input port (left side) to wire them.
 - Every item node has a **+** port on each side (on a compact node, hover it to see them). Drop a wire on **+** and a menu asks which channel to use: type to search, and pick one to wire it, in one undo step. Channels already on that side aren't listed; channels whose type doesn't fit the wire are greyed, and hovering one says why. Esc or a click outside closes the menu without changing anything.
 - Click **+** without a wire to add a channel to that side of the node with the same menu, ready to wire later. Enter takes the first channel in the list.
+- A channel you added that has no wire shows a small round **✕** beside its name while the node's ports fan out, or while the node is expanded. Click it to take the channel off the node (one undo step). Channels with a wire have no ✕: delete the wire first.
 - Press Delete (or **Delete** in the toolbar) to delete the selected wires and take the selected nodes off the page, as one undo step. The scene keeps the nodes. To delete a rig piece from the scene, right-click it and choose **Delete Piece**.
 
 ## Scenes from other apps

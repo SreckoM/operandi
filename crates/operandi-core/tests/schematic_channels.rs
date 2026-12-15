@@ -1,6 +1,8 @@
-//! #54: channels dragged into the Schematic: their item comes onto the
-//! page (where it isn't yet) with those channels as ports, saved with the
-//! workspace, one undo step.
+//! #54, NG-177: channels dragged into the Schematic: their item comes
+//! onto the page (where it isn't yet) with those channels mapped on its
+//! node, as outputs unless as:input says otherwise, one undo step. Old
+//! files' per-page channels become mapped outputs when read.
+use operandi_core::rigging::rig_node_maps;
 use operandi_core::schematic_layout::Metrics;
 use operandi_core::schematic_pages::{self, PageId};
 use operandi_core::*;
@@ -43,13 +45,13 @@ fn dropped_channels_put_their_item_on_the_page_with_ports() {
     for port in ["pos.X", "rot.Y"] {
         assert!(
             node.outputs.iter().any(|p| p == port),
-            "{port}: {:?}",
-            node.outputs
+            "{port}: {:?} {:?}",
+            node.outputs,
+            e.scene.animation.rig.node_maps
         );
         assert!(
-            node.inputs.iter().any(|p| p == port),
-            "{port}: {:?}",
-            node.inputs
+            !node.inputs.iter().any(|p| p == port),
+            "{port}: output only"
         );
     }
     assert_eq!(view.positions[&key], [40., 60.]);
@@ -62,12 +64,74 @@ fn dropped_channels_put_their_item_on_the_page_with_ports() {
     assert_eq!(view.positions[&key], [40., 60.], "already there: not moved");
     let node = view.schematic.nodes.iter().find(|n| n.key == key).unwrap();
     assert!(node.outputs.iter().any(|p| p == "scl.Z"));
-    // Undo takes back one drop at a time; saved with the scene.
+    // Undo takes back one drop at a time. The mapping is node data, not
+    // page data (NG-17a).
     e.dispatch(Command::Undo).unwrap();
+    let map = rig_node_maps::map_of(&e.scene, mesh).expect("mapped");
+    assert_eq!(map.outputs, vec!["pos.X".to_owned(), "rot.Y".to_owned()]);
     let w = &e.scene.animation.rig.workspaces.last().unwrap().nodes[0];
-    assert_eq!(w.channels, vec!["pos.X".to_owned(), "rot.Y".to_owned()]);
-    let text = serde_json::to_string(&e.scene.animation.rig.workspaces).unwrap();
-    assert!(text.contains("rot.Y"), "{text}");
+    assert!(w.channels.is_empty());
+}
+
+#[test]
+fn as_input_maps_a_dropped_channel_as_an_input() {
+    let (mut e, mesh, ws) = scene();
+    ok(
+        &mut e,
+        &format!("operandi.rig.schematicChannels workspace:{ws} channels:{mesh}:pos.Y as:input"),
+    );
+    let map = rig_node_maps::map_of(&e.scene, mesh).expect("mapped");
+    assert_eq!(map.inputs, vec!["pos.Y".to_owned()]);
+    // Dropped again, as an output: already shown, left as it is.
+    ok(
+        &mut e,
+        &format!("operandi.rig.schematicChannels workspace:{ws} channels:{mesh}:pos.Y"),
+    );
+    let map = rig_node_maps::map_of(&e.scene, mesh).expect("mapped");
+    assert_eq!(map.inputs, vec!["pos.Y".to_owned()]);
+    assert!(map.outputs.is_empty());
+    let err = line(
+        &mut e,
+        &format!("operandi.rig.schematicChannels workspace:{ws} channels:{mesh}:pos.Y as:none"),
+    )
+    .unwrap_err();
+    assert!(err.contains("none"), "{err}");
+}
+
+#[test]
+fn old_files_page_channels_become_mapped_outputs_when_read() {
+    let (mut e, mesh, ws) = scene();
+    ok(
+        &mut e,
+        &format!("operandi.rig.schematicPlace workspace:{ws} place:item:{mesh}@10/10"),
+    );
+    // What an older build saved: the channels on the page's node.
+    let w = e
+        .scene
+        .animation
+        .rig
+        .workspaces
+        .iter_mut()
+        .find(|w| w.id == ws)
+        .unwrap();
+    w.nodes[0].channels = vec!["pos.X".into(), "rot.Z".into()];
+    let dir = std::env::temp_dir().join(format!("op-page-channels-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("old.opscene");
+    persistence::save(&path, &e.scene).unwrap();
+    let scene = persistence::load(&path).unwrap();
+    std::fs::remove_dir_all(&dir).ok();
+    let map = rig_node_maps::map_of(&scene, mesh).expect("mapped");
+    assert_eq!(map.outputs, vec!["pos.X".to_owned(), "rot.Z".to_owned()]);
+    assert!(map.inputs.is_empty());
+    let w = scene
+        .animation
+        .rig
+        .workspaces
+        .iter()
+        .find(|w| w.id == ws)
+        .unwrap();
+    assert!(w.nodes.iter().all(|n| n.channels.is_empty()));
 }
 
 #[test]

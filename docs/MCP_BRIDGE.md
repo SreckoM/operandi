@@ -1089,10 +1089,11 @@ used in the app; `primitive_add` always starts from the Reset values.
 - **`operandi.rig.schematicArrange`** — Lay out a workspace's nodes left to right by data flow, ordered to cut wire crossings, one undo step. With nodes, just those (even hand-placed ones); without, every node not moved by hand since the last Arrange, placed below the hand-placed ones.
   - `workspace` (integer, required): The workspace id (operandi.rig.workspaces).
   - `nodes` (string): Node keys to arrange, comma-separated (item:<id>, piece:<id>).
-- **`operandi.rig.schematicChannels`** — Show channels as ports on a workspace, one undo step: each channel's item comes onto the page (at at:, else arranged below) and keeps the channel as an input and output port, wired or not.
+- **`operandi.rig.schematicChannels`** — Map channels on their items' nodes, one undo step: each channel's item comes onto the page (at at:, else arranged below) and the channel is mapped as an output (as:input for an input), the same on every page. Channels already shown there are left as they are.
   - `workspace` (integer, required): The workspace id.
   - `channels` (string, required): item:name pairs, comma-separated: 3:pos.X,3:rot.Y.
   - `at` (string): x/y on the page for items not on it yet.
+  - `as` (string): output (the default) or input.
 - **`operandi.graph.map`** — Map a channel on an item node, one undo step: as:input lets the graph drive it, as:output lets the graph read it, as:none removes the port and its wires. The mapping is the node's, the same on every Schematic page. Refused with the reason when it would loop, is already mapped, or would remove a locked wire.
   - `level` (string): The graph level; only rig for now (the default).
   - `node` (string, required): The item node: item:<id>.

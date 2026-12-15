@@ -2177,6 +2177,8 @@ fn settle_document(
     keep_broken_polygons: bool,
 ) -> Result<(Scene, Option<crate::preset::PresetHeader>)> {
     let mut scene = doc.scene;
+    // Channels dragged onto Schematic pages (#54) become mapped outputs.
+    crate::rigging::rig_node_maps::adopt_page_channels(&mut scene);
     // First, so everything below reads the angles as they were saved.
     if doc.version < XYZ_FIRST_VERSION {
         scene.xyz_items_to_x_first();

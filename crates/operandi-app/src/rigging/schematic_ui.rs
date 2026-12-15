@@ -424,6 +424,17 @@ impl Operandi {
         drag: &crate::form::rows::ChannelDrag,
         at: Pos2,
     ) -> Option<String> {
+        self.schematic_channels_line_as(drag, at, false)
+    }
+
+    /// [`Self::schematic_channels_line`], mapping the channels as inputs
+    /// when `input` (NG-177: dropped on the upstream half of their node).
+    pub(crate) fn schematic_channels_line_as(
+        &mut self,
+        drag: &crate::form::rows::ChannelDrag,
+        at: Pos2,
+        input: bool,
+    ) -> Option<String> {
         let channels: Vec<String> = if drag.selected {
             self.editor
                 .anim
@@ -438,15 +449,17 @@ impl Operandi {
             return None;
         }
         self.schematic.note = Some(format!(
-            "Added {} channel{} to this page",
+            "Mapped {} channel{} as {}",
             channels.len(),
-            if channels.len() == 1 { "" } else { "s" }
+            if channels.len() == 1 { "" } else { "s" },
+            if input { "inputs" } else { "outputs" }
         ));
         Some(format!(
-            "operandi.rig.schematicChannels workspace:{{ws}} channels:{} at:{}/{}",
+            "operandi.rig.schematicChannels workspace:{{ws}} channels:{} at:{}/{}{}",
             channels.join(","),
             at.x.round(),
-            at.y.round()
+            at.y.round(),
+            if input { " as:input" } else { "" }
         ))
     }
 

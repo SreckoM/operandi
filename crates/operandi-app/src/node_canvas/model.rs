@@ -118,6 +118,9 @@ pub(crate) struct Port {
     /// refused, and a lifted wire is disconnected (the board's outputs and
     /// target-less inputs, D2).
     pub drops_ignored: bool,
+    /// The user may remove it (a channel mapped on an item node, NG-128b):
+    /// while it has no wire, a small round ✕ beside it does that.
+    pub removable: bool,
 }
 
 /// How a box is painted.

@@ -45,8 +45,9 @@ pub struct Placement {
     /// unless asked for it by name (SC-60).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
-    /// An item node's channels shown as ports even when nothing is wired
-    /// to them yet: channels dragged onto the page (#54).
+    /// Read from older files only: channels dragged onto the page (#54).
+    /// They become the item node's mapped outputs when the file is read
+    /// (`rig_node_maps::adopt_page_channels`); nothing writes new ones.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub channels: Vec<String>,
 }
@@ -271,20 +272,7 @@ pub fn page_with_drivers(scene: &Scene, id: PageId, m: &Metrics, catalog: &Catal
             for (piece, _, _) in &suggested {
                 keys.insert(piece.clone());
             }
-            let (mut s, stubs) = subset(&full, scene, &keys);
-            // #54: channels dragged onto the page show as ports, both sides,
-            // wired or not.
-            for p in w.nodes.iter().filter(|p| !p.channels.is_empty()) {
-                if let Some(n) = s.nodes.iter_mut().find(|n| n.key == p.key) {
-                    for c in &p.channels {
-                        for list in [&mut n.inputs, &mut n.outputs] {
-                            if !list.contains(c) {
-                                list.push(c.clone());
-                            }
-                        }
-                    }
-                }
-            }
+            let (s, stubs) = subset(&full, scene, &keys);
             let height = |k: &str| {
                 s.nodes
                     .iter()
@@ -463,8 +451,9 @@ fn workspace_mut(scene: &mut Scene, id: u64) -> &mut Workspace {
         .expect("checked")
 }
 
-/// `operandi.rig.schematicChannels` (#54): the channels' items come onto
-/// the page (at at:, else arranged below) and show the channels.
+/// `operandi.rig.schematicChannels` (#54, NG-177): the channels' items come
+/// onto the page (at at:, else arranged below) and the channels are mapped
+/// on their nodes.
 fn schematic_channels(e: &mut Editor, a: &Args, m: &Metrics) -> Result<(), String> {
     let ws = workspace_arg(e, a)?;
     let list = text(a, "channels")?.ok_or("Give channels:item:name,...")?;
@@ -529,20 +518,22 @@ fn schematic_channels(e: &mut Editor, a: &Args, m: &Metrics) -> Result<(), Strin
             block(&e.scene, &set, &keep, m)
         }
     };
+    // NG-177: a dropped channel is mapped on its item's node, as an output
+    // unless as:input says otherwise.
+    use crate::rigging::rig_node_maps::{MapAs, map_quietly};
+    let to = match text(a, "as")? {
+        None => MapAs::Output,
+        Some(t) => match MapAs::parse(t)? {
+            MapAs::None => return Err("as is input or output here, not none".into()),
+            to => to,
+        },
+    };
+    let model = crate::rig_schematic::build_with_drivers(&e.scene, &e.eval.driver_catalog());
     e.anim_step("Add Channels to Workspace", |e| {
         let w = workspace_mut(&mut e.scene, ws);
         let mut changed = put(w, &placed, at.is_some());
         for (item, names) in &by_item {
-            let key = format!("item:{item}");
-            let Some(node) = w.nodes.iter_mut().find(|n| n.key == key) else {
-                continue;
-            };
-            for n in names {
-                if !node.channels.contains(n) {
-                    node.channels.push(n.clone());
-                    changed = true;
-                }
-            }
+            changed |= map_quietly(&mut e.scene, &model, *item, names, to);
         }
         Ok(changed)
     })?;

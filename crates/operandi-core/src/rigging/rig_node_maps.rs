@@ -6,9 +6,9 @@
 //! v134), the same on every Schematic page, and every change is one undo
 //! step through `operandi.graph.map`.
 //!
-//! Provisional (2.2a): one node per item. Several nodes for one item
-//! (`item:5#2`, NG-14a) and turning old per-page channels (#54,
-//! `Placement::channels`) into mappings come with the canvas (2.2b).
+//! Channels dragged onto a page (#54) map as outputs (NG-177), and old
+//! files' per-page channels (`Placement::channels`) become mapped outputs
+//! when the file is read (`adopt_page_channels`).
 
 use crate::Editor;
 use crate::Scene;
@@ -41,7 +41,7 @@ pub enum MapAs {
 }
 
 impl MapAs {
-    fn parse(s: &str) -> Result<Self, String> {
+    pub fn parse(s: &str) -> Result<Self, String> {
         match s.trim().to_ascii_lowercase().as_str() {
             "input" | "in" => Ok(MapAs::Input),
             "output" | "out" => Ok(MapAs::Output),
@@ -217,6 +217,64 @@ pub fn apply(scene: &mut Scene, plan: &MapPlan) -> Result<(), String> {
         maps.remove(at);
     }
     Ok(())
+}
+
+/// Maps each of `channels` on `item`'s node as `to`, one after another,
+/// skipping any already shown there (mapped or wired) or refused
+/// (NG-177: a drop never fails for a channel that is already in place).
+/// True when one was mapped.
+pub fn map_quietly(
+    scene: &mut Scene,
+    model: &Schematic,
+    item: u64,
+    channels: &[String],
+    to: MapAs,
+) -> bool {
+    let mut changed = false;
+    for c in channels {
+        // Already mapped on either side: left as it is (plan would move an
+        // unwired one to the other side, which a drop doesn't ask for).
+        let shown =
+            map_of(scene, item).is_some_and(|m| mapped(&m.inputs, c) || mapped(&m.outputs, c));
+        if shown {
+            continue;
+        }
+        if let Ok(p) = plan(scene, model, item, c, to)
+            && apply(scene, &p).is_ok()
+        {
+            changed = true;
+        }
+    }
+    changed
+}
+
+/// Old files (#54, before node graph 2.2b) kept the channels dragged onto
+/// each Schematic page as page data, shown on both sides. They become the
+/// item node's mapped outputs (NG-177; a wired channel is shown by its
+/// wire already) and leave the pages, so the mapping is the same on every
+/// page (NG-17a). Runs once, when the file is read.
+pub fn adopt_page_channels(scene: &mut Scene) {
+    let mut found: Vec<(u64, Vec<String>)> = Vec::new();
+    for w in &mut scene.animation.rig.workspaces {
+        for p in &mut w.nodes {
+            let channels = std::mem::take(&mut p.channels);
+            let Some(item) = p.key.strip_prefix("item:").and_then(|i| i.parse().ok()) else {
+                continue;
+            };
+            match found.iter_mut().find(|(i, _)| *i == item) {
+                Some((_, list)) => list.extend(channels),
+                None if !channels.is_empty() => found.push((item, channels)),
+                None => {}
+            }
+        }
+    }
+    if found.is_empty() {
+        return;
+    }
+    let model = rig_schematic::build(scene);
+    for (item, channels) in found {
+        map_quietly(scene, &model, item, &channels, MapAs::Output);
+    }
 }
 
 /// Adds the saved maps' channels to the model's item nodes, bringing in

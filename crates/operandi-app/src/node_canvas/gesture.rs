@@ -172,6 +172,8 @@ pub(crate) struct CanvasState {
     gesture: Gesture,
     /// The compact box whose port fan is up (NG-78).
     fan_box: Option<BoxId>,
+    /// Where the last frame drew its fan pills and ✕ marks (NG-128b).
+    pub(crate) marks: super::paint_fan::FanMarks,
 }
 
 impl CanvasState {
@@ -199,7 +201,10 @@ impl CanvasState {
         let under = pointer.and_then(|p| geo.box_at(p)).filter(|id| compact(id));
         let reach = FAN_REACH * geo.transform().zoom;
         let kept = self.fan_box.take().filter(|id| {
-            let near = |p: Pos2| geo.rect(id).is_some_and(|r| r.expand(reach).contains(p));
+            // Near the box, or on one of its pills or ✕ marks.
+            let near = |p: Pos2| {
+                geo.rect(id).is_some_and(|r| r.expand(reach).contains(p)) || self.marks.holds(id, p)
+            };
             compact(id) && pointer.is_some_and(near)
         });
         self.fan_box = if self.is_idle() { under.or(kept) } else { None };

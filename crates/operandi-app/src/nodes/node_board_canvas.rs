@@ -399,6 +399,7 @@ fn input_port(board: &Board, b: &NodeBox, k: usize, s: &Socket) -> Port {
         colour,
         drag,
         drops_ignored: s.target.is_none(),
+        removable: false,
     }
 }
 
@@ -421,6 +422,7 @@ fn output_port(b: &NodeBox, k: usize, name: &str) -> Port {
         colour: theme::text(),
         drag,
         drops_ignored: true,
+        removable: false,
     }
 }
 
@@ -540,6 +542,8 @@ fn act_on_events(
             CanvasEvent::Marked { .. }
             | CanvasEvent::Cut { .. }
             | CanvasEvent::MovedWith { .. } => {}
+            // The board's ports aren't removable (NG-128b is the rig's).
+            CanvasEvent::RemovePort(_) => {}
         }
     }
 }

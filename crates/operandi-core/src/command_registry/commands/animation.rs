@@ -583,13 +583,14 @@ pub(super) const COMMANDS: &[Entry] = &[
         .undo()
         .operandi()
         .example("operandi.rig.schematicArrange workspace:40"),
-    script("operandi.rig.schematicChannels", Items, "Shows channels on a Schematic workspace as ports of their items, putting items not on it yet at the drop (#54: channels dragged from Properties).")
+    script("operandi.rig.schematicChannels", Items, "Maps channels on their items' Schematic nodes, putting items not on the workspace yet at the drop (#54, NG-177: channels dragged from Properties).")
         .on_editor(
-            "Show channels as ports on a workspace, one undo step: each channel's item comes onto the page (at at:, else arranged below) and keeps the channel as an input and output port, wired or not.",
+            "Map channels on their items' nodes, one undo step: each channel's item comes onto the page (at at:, else arranged below) and the channel is mapped as an output (as:input for an input), the same on every page. Channels already shown there are left as they are.",
             &[
             jreq("workspace", "integer", "The workspace id."),
             jreq("channels", "string", "item:name pairs, comma-separated: 3:pos.X,3:rot.Y."),
             jopt("at", "string", "x/y on the page for items not on it yet."),
+            jopt("as", "string", "output (the default) or input."),
         ],
             crate::schematic_pages::run,
         )

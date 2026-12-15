@@ -76,6 +76,9 @@ pub(crate) enum CanvasEvent {
     },
     /// A primary click (no drag) and everything under it.
     Clicked(Hits),
+    /// A primary click on an unwired removable port's ✕ (NG-128b),
+    /// reported instead of `Clicked`.
+    RemovePort(PortRef),
     DoubleClicked(Hits),
     /// A double-click on the go-in mark of a box that opens a level
     /// (NG-81, NG-153), reported instead of `DoubleClicked`.

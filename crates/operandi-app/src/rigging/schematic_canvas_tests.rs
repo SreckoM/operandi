@@ -111,7 +111,7 @@ fn scene() -> Scene {
 /// The Schematic docked in a window, and the history line count before
 /// the last frame.
 pub(super) struct Rig {
-    ctx: Context,
+    pub(super) ctx: Context,
     pub(super) s: Scene,
     seen: usize,
     /// Modifier keys held in every frame (step 5B's Shift and Cmd drags).

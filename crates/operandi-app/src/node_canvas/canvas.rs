@@ -107,7 +107,17 @@ pub(crate) fn show_with_box_extras(
         panel,
         fan: &fan,
     };
-    let events = state.step(view, &cx, &frame);
+    let mut events = state.step(view, &cx, &frame);
+    // A click on a ✕ drawn last frame removes its port (NG-128b).
+    if let Some(p) = frame.pos {
+        for e in &mut events {
+            if let CanvasEvent::Clicked(_) = e
+                && let Some(port) = state.marks.remove_at(p)
+            {
+                *e = CanvasEvent::RemovePort(port.clone());
+            }
+        }
+    }
     let transform = view.transform(panel, input.style.anchor);
     // A gesture that started this frame takes the fan down (a move) or
     // swaps it for the boxes that can take its wire.
@@ -134,7 +144,7 @@ pub(crate) fn show_with_box_extras(
         .unwrap_or_default();
     let overlay = overlay(&geo, input, &preview, &hover);
     let painter = ui.painter_at(panel);
-    paint(&painter, &geo, input.style, &overlay, &mut |b, r| {
+    state.marks = paint(&painter, &geo, input.style, &overlay, &mut |b, r| {
         let frame = BoxFrame {
             canvas_box: b,
             rect: r,
