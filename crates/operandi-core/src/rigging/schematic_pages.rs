@@ -463,6 +463,92 @@ fn workspace_mut(scene: &mut Scene, id: u64) -> &mut Workspace {
         .expect("checked")
 }
 
+/// `operandi.rig.schematicChannels` (#54): the channels' items come onto
+/// the page (at at:, else arranged below) and show the channels.
+fn schematic_channels(e: &mut Editor, a: &Args, m: &Metrics) -> Result<(), String> {
+    let ws = workspace_arg(e, a)?;
+    let list = text(a, "channels")?.ok_or("Give channels:item:name,...")?;
+    let mut by_item: Vec<(u64, Vec<String>)> = Vec::new();
+    for k in list.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        let key = crate::animation::ChannelKey::parse(k)?;
+        if crate::animation::read(&e.scene, &key).is_none() {
+            return Err(format!("{k} isn't a channel of an item in the scene"));
+        }
+        match by_item.iter_mut().find(|(i, _)| *i == key.item) {
+            Some((_, names)) if names.contains(&key.channel) => {}
+            Some((_, names)) => names.push(key.channel),
+            None => by_item.push((key.item, vec![key.channel])),
+        }
+    }
+    if by_item.is_empty() {
+        return Err("Give channels:item:name,...".into());
+    }
+    let at = match text(a, "at")? {
+        None => None,
+        Some(t) => {
+            let bad = || format!("at is x/y, such as 40/60, not {t}");
+            let (x, y) = t.split_once('/').ok_or_else(bad)?;
+            let (x, y): (f32, f32) = (
+                x.trim().parse().map_err(|_| bad())?,
+                y.trim().parse().map_err(|_| bad())?,
+            );
+            if !x.is_finite() || !y.is_finite() {
+                return Err(bad());
+            }
+            Some([x, y])
+        }
+    };
+    // Items not on the page yet: at the drop (one below another),
+    // or arranged below what is there.
+    let w = e
+        .scene
+        .animation
+        .rig
+        .workspaces
+        .iter()
+        .find(|w| w.id == ws)
+        .expect("checked");
+    let new: Vec<String> = by_item
+        .iter()
+        .map(|(i, _)| format!("item:{i}"))
+        .filter(|k| !w.nodes.iter().any(|n| &n.key == k))
+        .collect();
+    let placed: Vec<(String, [f32; 2])> = match at {
+        Some([x, y]) => new
+            .iter()
+            .enumerate()
+            .map(|(k, key)| (key.clone(), [x, y + k as f32 * m.row_h * 4.]))
+            .collect(),
+        None => {
+            let keep: BTreeMap<String, [f32; 2]> = w
+                .nodes
+                .iter()
+                .map(|n| (n.key.clone(), [n.x, n.y]))
+                .collect();
+            let set: BTreeSet<String> = new.iter().cloned().collect();
+            block(&e.scene, &set, &keep, m)
+        }
+    };
+    e.anim_step("Add Channels to Workspace", |e| {
+        let w = workspace_mut(&mut e.scene, ws);
+        let mut changed = put(w, &placed, at.is_some());
+        for (item, names) in &by_item {
+            let key = format!("item:{item}");
+            let Some(node) = w.nodes.iter_mut().find(|n| n.key == key) else {
+                continue;
+            };
+            for n in names {
+                if !node.channels.contains(n) {
+                    node.channels.push(n.clone());
+                    changed = true;
+                }
+            }
+        }
+        Ok(changed)
+    })?;
+    Ok(())
+}
+
 /// The handler for the workspace and placement commands.
 pub fn run(e: &mut Editor, name: &str, a: &Args) -> Result<Option<Command>, String> {
     let m = Metrics::default();
@@ -571,88 +657,7 @@ pub fn run(e: &mut Editor, name: &str, a: &Args) -> Result<Option<Command>, Stri
                 Ok(put(workspace_mut(&mut e.scene, ws), &placed, pinned))
             })?;
         }
-        "operandi.rig.schematicChannels" => {
-            let ws = workspace_arg(e, a)?;
-            let list = text(a, "channels")?.ok_or("Give channels:item:name,...")?;
-            let mut by_item: Vec<(u64, Vec<String>)> = Vec::new();
-            for k in list.split(',').map(str::trim).filter(|s| !s.is_empty()) {
-                let key = crate::animation::ChannelKey::parse(k)?;
-                if crate::animation::read(&e.scene, &key).is_none() {
-                    return Err(format!("{k} isn't a channel of an item in the scene"));
-                }
-                match by_item.iter_mut().find(|(i, _)| *i == key.item) {
-                    Some((_, names)) if names.contains(&key.channel) => {}
-                    Some((_, names)) => names.push(key.channel),
-                    None => by_item.push((key.item, vec![key.channel])),
-                }
-            }
-            if by_item.is_empty() {
-                return Err("Give channels:item:name,...".into());
-            }
-            let at = match text(a, "at")? {
-                None => None,
-                Some(t) => {
-                    let bad = || format!("at is x/y, such as 40/60, not {t}");
-                    let (x, y) = t.split_once('/').ok_or_else(bad)?;
-                    let (x, y): (f32, f32) = (
-                        x.trim().parse().map_err(|_| bad())?,
-                        y.trim().parse().map_err(|_| bad())?,
-                    );
-                    if !x.is_finite() || !y.is_finite() {
-                        return Err(bad());
-                    }
-                    Some([x, y])
-                }
-            };
-            // Items not on the page yet: at the drop (one below another),
-            // or arranged below what is there.
-            let w = e
-                .scene
-                .animation
-                .rig
-                .workspaces
-                .iter()
-                .find(|w| w.id == ws)
-                .expect("checked");
-            let new: Vec<String> = by_item
-                .iter()
-                .map(|(i, _)| format!("item:{i}"))
-                .filter(|k| !w.nodes.iter().any(|n| &n.key == k))
-                .collect();
-            let placed: Vec<(String, [f32; 2])> = match at {
-                Some([x, y]) => new
-                    .iter()
-                    .enumerate()
-                    .map(|(k, key)| (key.clone(), [x, y + k as f32 * m.row_h * 4.]))
-                    .collect(),
-                None => {
-                    let keep: BTreeMap<String, [f32; 2]> = w
-                        .nodes
-                        .iter()
-                        .map(|n| (n.key.clone(), [n.x, n.y]))
-                        .collect();
-                    let set: BTreeSet<String> = new.iter().cloned().collect();
-                    block(&e.scene, &set, &keep, &m)
-                }
-            };
-            e.anim_step("Add Channels to Workspace", |e| {
-                let w = workspace_mut(&mut e.scene, ws);
-                let mut changed = put(w, &placed, at.is_some());
-                for (item, names) in &by_item {
-                    let key = format!("item:{item}");
-                    let Some(node) = w.nodes.iter_mut().find(|n| n.key == key) else {
-                        continue;
-                    };
-                    for n in names {
-                        if !node.channels.contains(n) {
-                            node.channels.push(n.clone());
-                            changed = true;
-                        }
-                    }
-                }
-                Ok(changed)
-            })?;
-        }
+        "operandi.rig.schematicChannels" => schematic_channels(e, a, &m)?,
         "operandi.rig.schematicRemove" => {
             let ws = workspace_arg(e, a)?;
             let keys: Vec<String> = text(a, "nodes")?
