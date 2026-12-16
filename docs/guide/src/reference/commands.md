@@ -1684,7 +1684,7 @@ Typing `help <command>` in the command line shows one command's help, and `comma
 | `operandi.bench.drag [frames:int=240] [anywhere:anywhere]` | Item drag benchmark. Needs the window. | `operandi.bench.drag` |
 | `operandi.bench.orbit [frames:int=360]` | Viewport speed benchmark: orbits for some frames. Needs the window. | `operandi.bench.orbit` |
 | `operandi.debug.memory` | Memory readout: where this process's memory goes, by category. Needs the window. | `operandi.debug.memory` |
-| `operandi.mcp.bridge [on:bool]` | Turns the MCP bridge (scripting from outside the app) on or off; bare toggles. macOS and Linux only. Needs the window. | `operandi.mcp.bridge` |
+| `operandi.mcp.bridge [on:bool]` | Turns the MCP bridge (scripting from outside the app) on or off; bare toggles. macOS, Linux and Windows. Needs the window. | `operandi.mcp.bridge` |
 | `operandi.python.console [open:toggle\|true\|false]` | Shows or hides the Script Console. Needs the window. | `operandi.python.console` |
 | `operandi.python.run [code:text] [file:path]` | Runs Python: code:{...} or file:&lt;path.py>. The script is one undo step; its output goes to the Script Console. Needs the window. | `operandi.python.run code:{print(1 + 1)}` |
 | `operandi.python.runScript` | Run Script…: chooses a .py file (starting in the Scripts folder) and runs it. Needs the window. | `operandi.python.runScript` |

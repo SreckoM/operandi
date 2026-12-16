@@ -6,16 +6,23 @@
 //! frames on its own thread. `operandi-mcp --attach` forwards an MCP client's
 //! stdio to this socket, so clients keep one launch command.
 //!
-//! Unix domain socket only, created owner-only (0600): nothing on the network
-//! can reach it, and other users on the machine can't either.
+//! A Unix domain socket, on Windows too (AF_UNIX, Windows 10 1803 and
+//! later), that only the user running the app may connect to
+//! ([`crate::socket_access`]): nothing on the network can reach it, and
+//! other users on the machine can't either.
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+/// The socket types: std's on macOS and Linux; on Windows the
+/// `uds_windows` crate's, which mirror them over Windows' own AF_UNIX.
+#[cfg(unix)]
+pub use std::os::unix::net::{UnixListener, UnixStream};
+#[cfg(windows)]
+pub use uds_windows::{UnixListener, UnixStream};
 
 /// Open client streams by connection number, so `Drop` can close them.
 type Connections = Arc<Mutex<Vec<(u64, UnixStream)>>>;
@@ -78,7 +85,7 @@ pub fn running(base: &Path) -> Vec<Running> {
                 Err(std::fs::TryLockError::WouldBlock) => {}
                 _ => return None,
             }
-            let pid = std::fs::read_to_string(lock_path(&path))
+            let pid = std::fs::read_to_string(pid_path(&path))
                 .ok()
                 .and_then(|s| s.trim().parse().ok());
             Some(Running { number, path, pid })
@@ -100,8 +107,23 @@ impl StartError {
 }
 
 fn lock_path(socket: &Path) -> PathBuf {
+    suffixed(socket, ".lock")
+}
+
+/// Where the serving process id is kept, for `--list`: the lock file itself
+/// on macOS and Linux. Windows file locks are mandatory (no other handle
+/// can read a locked file), so there it is `<socket>.pid` beside it.
+fn pid_path(socket: &Path) -> PathBuf {
+    if cfg!(windows) {
+        suffixed(socket, ".pid")
+    } else {
+        lock_path(socket)
+    }
+}
+
+fn suffixed(socket: &Path, suffix: &str) -> PathBuf {
     let mut name = socket.as_os_str().to_owned();
-    name.push(".lock");
+    name.push(suffix);
     PathBuf::from(name)
 }
 
@@ -201,16 +223,19 @@ impl Server {
             }
         }
         // Which process holds it, for `operandi-mcp --list`; best effort.
-        let _ = lock
-            .set_len(0)
-            .and_then(|()| write!(lock, "{}", std::process::id()));
+        let _ = if cfg!(windows) {
+            std::fs::write(pid_path(path), std::process::id().to_string())
+        } else {
+            lock.set_len(0)
+                .and_then(|()| write!(lock, "{}", std::process::id()))
+        };
         // We hold the lock, so any socket file here is a leftover.
         if std::fs::symlink_metadata(path).is_ok() {
             std::fs::remove_file(path).map_err(|e| other(format!("{}: {e}", path.display())))?;
         }
         let listener =
             UnixListener::bind(path).map_err(|e| other(format!("{}: {e}", path.display())))?;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+        crate::socket_access::restrict_to_owner(path)
             .map_err(|e| other(format!("{}: {e}", path.display())))?;
         listener
             .set_nonblocking(true)
@@ -265,6 +290,9 @@ impl Drop for Server {
             }
         }
         let _ = std::fs::remove_file(&self.path);
+        if cfg!(windows) {
+            let _ = std::fs::remove_file(pid_path(&self.path));
+        }
     }
 }
 
@@ -360,4 +388,57 @@ pub fn attach(path: &Path) -> Result<(), String> {
         out.flush().map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The default address in a folder named `tmp`.
+    fn base() -> PathBuf {
+        Path::new("tmp").join("operandi-mcp.sock")
+    }
+
+    #[test]
+    fn copies_number_their_address_from_the_base() {
+        let tmp = Path::new("tmp");
+        assert_eq!(numbered_socket_path(&base(), 0), base());
+        assert_eq!(numbered_socket_path(&base(), 1), base());
+        assert_eq!(
+            numbered_socket_path(&base(), 2),
+            tmp.join("operandi-mcp-2.sock")
+        );
+        assert_eq!(
+            numbered_socket_path(&base(), MAX_SERVERS),
+            tmp.join("operandi-mcp-16.sock")
+        );
+        // No extension, and only the last of several dots moves.
+        assert_eq!(
+            numbered_socket_path(&tmp.join("bridge"), 3),
+            tmp.join("bridge-3")
+        );
+        assert_eq!(
+            numbered_socket_path(&tmp.join("my.app.sock"), 2),
+            tmp.join("my.app-2.sock")
+        );
+        assert_eq!(numbered_socket_path(&base(), 2).parent(), Some(tmp));
+    }
+
+    #[test]
+    fn the_lock_and_pid_files_sit_beside_their_socket() {
+        let tmp = Path::new("tmp");
+        assert_eq!(lock_path(&base()), tmp.join("operandi-mcp.sock.lock"));
+        // Windows can't read a locked file, so the pid has its own there.
+        let pid = if cfg!(windows) {
+            tmp.join("operandi-mcp.sock.pid")
+        } else {
+            lock_path(&base())
+        };
+        assert_eq!(pid_path(&base()), pid);
+        let second = numbered_socket_path(&base(), 2);
+        for file in [lock_path(&second), pid_path(&second)] {
+            let name = file.file_name().unwrap().to_string_lossy().into_owned();
+            assert!(name.starts_with("operandi-mcp-2.sock"), "{name}");
+        }
+    }
 }

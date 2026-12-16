@@ -16,6 +16,13 @@ glam.workspace = true
 png = "0.18"
 serde_json.workspace = true
 
+# Window > MCP Bridge on Windows: AF_UNIX sockets (uds_windows) and an
+# owner-only access list on the socket file (windows-sys); both were already
+# in the tree (zbus, hidapi).
+[target.'cfg(windows)'.dependencies]
+uds_windows = "1.2.1"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Threading"] }
+
 [features]
 # python_run runs scripts (embeds CPython, operandi-python's `python`).
 python = ["operandi-python/python"]
