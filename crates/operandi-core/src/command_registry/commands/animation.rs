@@ -688,6 +688,21 @@ pub(super) const COMMANDS: &[Entry] = &[
         .undo()
         .operandi()
         .example("operandi.graph.ngPortRemove port:52"),
+    script("operandi.graph.ngPortBind", Items, "Gives an unbound nodegraph port a new source and places its receiving instance (node graph, NG-69).")
+        .on_editor(
+            "Bind the unbound port to node's output channel, with its receiving instance at at on the workspace, one undo step. The inputs its giving instances feed need their ordinary wires from the new source (NG-67). Refused when the port still has a source, the output already feeds a port, or it would feed its own node.",
+            &[
+            jreq("port", "integer", "The port id."),
+            jreq("workspace", "integer", "The workspace id."),
+            jreq("node", "string", "The new source node: item:<id> or piece:<id>."),
+            jreq("channel", "string", "The new source output channel."),
+            jreq("at", "string", "Where the receiving instance goes on the page: x/y."),
+        ],
+            crate::rigging::graph_ports::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.graph.ngPortBind port:52 workspace:40 node:piece:9 channel:out at:200/80"),
     script("operandi.graph.ngPortSet", Items, "Renames a nodegraph port or changes its scope (node graph, NG-64, NG-66).")
         .on_editor(
             "Change the port's name or scope, one undo step. Refused when the name is empty or taken.",
@@ -701,6 +716,15 @@ pub(super) const COMMANDS: &[Entry] = &[
         .undo()
         .operandi()
         .example("operandi.graph.ngPortSet port:52 name:Height scope:global"),
+    script("operandi.graph.ngPortUnbind", Items, "Drops a nodegraph port's source and its receiving instance; its giving instances stay, unbound (node graph, NG-69).")
+        .on_editor(
+            "Unbind the port, one undo step: its source and receiving instance go, and its giving instances stay with the inputs they fed, ready for ngPortBind. The source's wires to those inputs are removed separately.",
+            &[jreq("port", "integer", "The port id.")],
+            crate::rigging::graph_ports::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.graph.ngPortUnbind port:52"),
     script("operandi.graph.ngPorts", Items, "Reads the rig level's nodegraph ports as JSON (node graph, NG-64).")
         .on_editor(
             "Read the nodegraph ports: id, name, global, source node and channel, and instances (workspace, x, y, receiving).",

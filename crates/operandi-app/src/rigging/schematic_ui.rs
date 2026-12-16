@@ -85,6 +85,11 @@ pub(crate) struct SchematicView {
     pub(super) port_draft: Option<super::schematic_ng_ports::PortDraft>,
     /// An input's list of nodegraph ports to use (NG-189).
     pub(super) port_choice: Option<super::schematic_ng_ports::PortChoice>,
+    /// The nodegraph port under the pointer last frame: its instances
+    /// and source are lit (NG-127c).
+    pub(super) port_hover: Option<u64>,
+    /// A selected port's name being typed in its properties (NG-189).
+    pub(super) port_name: Option<(u64, String)>,
     pub(super) transform: Option<crate::node_canvas::view::Transform>,
     /// What the right-click menu is for (a node key, or "" for the page).
     pub(super) menu: Option<(String, Pos2)>,

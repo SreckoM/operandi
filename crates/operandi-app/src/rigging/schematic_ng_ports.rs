@@ -4,10 +4,13 @@
 //! Sylvain, 2026-12-15); Create makes the port with its receiving instance
 //! where the wire was dropped, in one undo step.
 //!
-//! An instance is drawn as a small box with the port's name, its dot
-//! wired from the source output and ringed with a dashed circle (NG-127c);
-//! a global port's ring is wider. It moves like a node and Delete removes
-//! the port.
+//! An instance is drawn as its dot, ringed with a dashed circle, and the
+//! port's name (NG-127c); a global port's ring is wider. It moves like a
+//! node. Delete on a giving instance removes it; on the receiving one it
+//! leaves the port unbound (NG-69): the other instances stay, hollow and
+//! dim, until an output's wire is let go on the background and *Bind* is
+//! picked. Hovering an instance lights the port's other instances and its
+//! source, and a selected instance shows the port's properties.
 
 use crate::controls::unavailable::Gate;
 use crate::node_canvas::canvas::BoxFrame;
@@ -64,6 +67,10 @@ const RING_GLOBAL: f32 = 2.5;
 const RING_STROKE: f32 = 1.2;
 /// The dialog's width, in points.
 const DIALOG_W: f32 = 180.;
+/// The port properties box's width, and its room from the canvas's
+/// edges, in points.
+const PROPS_W: f32 = 200.;
+const PROPS_MARGIN: f32 = 8.;
 
 /// One instance's box: a receiving one takes the source on its left, a
 /// giving one feeds inputs from its right (NG-65, NG-127c).
@@ -73,7 +80,7 @@ fn instance_box(
     n: usize,
     colour: Color32,
     selected: bool,
-    vertical: bool,
+    (vertical, bound): (bool, bool),
 ) -> CanvasBox {
     let i = &p.instances[n];
     let [w, h] = pin_size(&p.name, vertical);
@@ -110,7 +117,12 @@ fn instance_box(
             fill: visuals.extreme_bg_color,
             header: None,
             outline: visuals.widgets.noninteractive.bg_stroke.color,
-            text: visuals.text_color(),
+            // NG-127c: an unbound instance's name is dim.
+            text: if bound {
+                visuals.text_color()
+            } else {
+                visuals.weak_text_color()
+            },
             locked: false,
         },
         selected,
@@ -150,7 +162,7 @@ pub(super) fn add_instances(
     view: &PageView,
     page: PageId,
     selected: &std::collections::BTreeSet<String>,
-    (vertical, links): (bool, bool),
+    (vertical, links, hovered): (bool, bool, Option<u64>),
     built: &mut super::schematic_canvas::RigModel,
 ) {
     let PageId::Saved(ws) = page else {
@@ -158,10 +170,21 @@ pub(super) fn add_instances(
     };
     let shown = |k: &str| view.positions.contains_key(k);
     for p in graph_ports::ports(look.scene) {
-        let source = view.schematic.nodes.iter().find(|n| n.key == p.node);
+        let bound = p.is_bound(&view.schematic);
+        let source = view
+            .schematic
+            .nodes
+            .iter()
+            .find(|n| bound && n.key == p.node);
         let colour = source.map_or(ui.visuals().weak_text_color(), |n| {
             crate::node_canvas::port_looks::wire_colour(&look.port_type(n, &p.channel, true))
         });
+        // NG-127c: hovering an instance lights its source too.
+        if hovered == Some(p.id)
+            && let Some(b) = built.model.boxes.iter_mut().find(|b| b.id.0 == p.node)
+        {
+            b.look.outline = ui.visuals().selection.bg_fill;
+        }
         // NG-127d: the receiving instance's link to each giving one here.
         let receiving = p
             .instances
@@ -189,7 +212,7 @@ pub(super) fn add_instances(
             built
                 .model
                 .boxes
-                .push(instance_box(ui, p, n, colour, picked, vertical));
+                .push(instance_box(ui, p, n, colour, picked, (vertical, bound)));
             let mut drawn: Vec<(String, PortRef, PortRef)> = vec![];
             let mut wire = |id: String, from: PortRef, to: PortRef| drawn.push((id, from, to));
             if i.receiving && source.is_some() && shown(&p.node) {
@@ -199,7 +222,9 @@ pub(super) fn add_instances(
                     PortRef::new(&key, IN_PORT, Side::Input),
                 );
             }
-            for (k, f) in i.feeds.iter().enumerate() {
+            // An unbound instance feeds nothing: its inputs are back on
+            // their own values (NG-69).
+            for (k, f) in i.feeds.iter().enumerate().filter(|_| bound) {
                 let Some((node, channel)) = split_feed(f) else {
                     continue;
                 };
@@ -232,12 +257,33 @@ pub(super) fn add_instances(
     }
 }
 
-/// Which instance boxes get a ring: (global, receiving) by box key.
-pub(super) fn rings(scene: &operandi_core::Scene) -> BTreeMap<String, (bool, bool)> {
+/// How an instance's ring and name are drawn (NG-127c).
+#[derive(Clone, Copy, Debug)]
+pub(super) struct RingLook {
+    pub(super) global: bool,
+    pub(super) receiving: bool,
+    /// Its port is under the pointer.
+    pub(super) lit: bool,
+    pub(super) bound: bool,
+}
+
+/// Which instance boxes get a ring, and how, by box key.
+pub(super) fn rings(
+    scene: &operandi_core::Scene,
+    model: &operandi_core::rig_schematic::Schematic,
+    hovered: Option<u64>,
+) -> BTreeMap<String, RingLook> {
     let mut out = BTreeMap::new();
     for p in graph_ports::ports(scene) {
+        let bound = p.is_bound(model);
         for (n, i) in p.instances.iter().enumerate() {
-            out.insert(graph_ports::instance_key(p.id, n), (p.global, i.receiving));
+            let look = RingLook {
+                global: p.global,
+                receiving: i.receiving,
+                lit: hovered == Some(p.id),
+                bound,
+            };
+            out.insert(graph_ports::instance_key(p.id, n), look);
         }
     }
     out
@@ -248,7 +294,13 @@ pub(super) fn rings(scene: &operandi_core::Scene) -> BTreeMap<String, (bool, boo
 /// a horizontal flow (centred on the dot), under it for a receiving
 /// instance and over it for a giving one in a vertical flow. A global
 /// port's ring is wider.
-pub(super) fn paint_ring(f: &BoxFrame, global: bool, receiving: bool, vertical: bool) {
+pub(super) fn paint_ring(f: &BoxFrame, ring: RingLook, vertical: bool) {
+    let RingLook {
+        global,
+        receiving,
+        lit,
+        bound,
+    } = ring;
     let zoom = f.transform.zoom;
     let r = f.rect;
     let off = (RING_RADIUS + RING_GLOBAL + LABEL_GAP) * zoom;
@@ -279,8 +331,13 @@ pub(super) fn paint_ring(f: &BoxFrame, global: bool, receiving: bool, vertical: 
     let dashes = (std::f32::consts::TAU * radius / step).floor().max(4.) as usize;
     let slice = std::f32::consts::TAU / dashes as f32;
     let dash = slice * RING_DASH / (RING_DASH + RING_GAP);
-    let text = f.canvas_box.look.text;
-    let colour = text.gamma_multiply(0.7);
+    let accent = f.painter.ctx().style().visuals.selection.bg_fill;
+    let text = if lit { accent } else { f.canvas_box.look.text };
+    let colour = if lit {
+        accent
+    } else {
+        text.gamma_multiply(if bound { 0.7 } else { 0.4 })
+    };
     for d in 0..dashes {
         let a = d as f32 * slice;
         let at = |a: f32| centre + radius * vec2(a.cos(), a.sin());
@@ -294,6 +351,92 @@ pub(super) fn paint_ring(f: &BoxFrame, global: bool, receiving: bool, vertical: 
         FontId::proportional(LABEL_SIZE * zoom),
         text,
     );
+}
+
+/// What the new port's dialog was closed with.
+enum DraftPick {
+    None,
+    Close,
+    Create,
+    /// Another instance of the port this output already feeds (NG-188).
+    Another(u64),
+    /// Bind this unbound port to the output (NG-69).
+    Bind(u64),
+}
+
+/// The output already feeds a port: offer another instance of it.
+fn another_form(ui: &mut Ui, id: u64, name: &str) -> DraftPick {
+    ui.strong("Nodegraph port");
+    let label = format!("Place another instance of \"{name}\"");
+    if ui.button(label).clicked() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+        return DraftPick::Another(id);
+    }
+    if ui.button("Cancel").clicked() {
+        return DraftPick::Close;
+    }
+    DraftPick::None
+}
+
+/// A new port's name and scope, then the unbound ports it could bind.
+fn new_port_form(ui: &mut Ui, draft: &mut PortDraft, unbound: &[(u64, String)]) -> DraftPick {
+    let mut pick = DraftPick::None;
+    ui.strong("New nodegraph port");
+    let field = ui.add(
+        egui::TextEdit::singleline(&mut draft.name)
+            .hint_text("Name")
+            .desired_width(f32::INFINITY),
+    );
+    crate::controls::numeric_tab::register(ui, &field, Some(&draft.name));
+    field.request_focus();
+    ui.horizontal(|ui| {
+        ui.radio_value(&mut draft.global, false, "Local")
+            .on_hover_text("Usable on this level only");
+        ui.radio_value(&mut draft.global, true, "Global")
+            .on_hover_text("Also usable inside the groups on this level");
+    });
+    let empty = draft.name.trim().is_empty();
+    ui.horizontal(|ui| {
+        let ok = ui.gated(
+            empty.then_some("Give the port a name"),
+            egui::Button::new("Create"),
+        );
+        if ok.clicked() {
+            pick = DraftPick::Create;
+        }
+        if ui.button("Cancel").clicked() {
+            pick = DraftPick::Close;
+        }
+    });
+    if !empty && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+        pick = DraftPick::Create;
+    }
+    if !unbound.is_empty() {
+        ui.separator();
+        ui.weak("Or bind an unbound port");
+        for (id, name) in unbound {
+            if ui.button(format!("Bind \"{name}\"")).clicked() {
+                pick = DraftPick::Bind(*id);
+            }
+        }
+    }
+    pick
+}
+
+/// The line mapping a channel dragged out of the "+" menu as an output
+/// when it isn't on the node yet.
+fn map_first(view: &PageView, from: &PortRef) -> Vec<String> {
+    let shown = view
+        .schematic
+        .nodes
+        .iter()
+        .any(|n| n.key == from.node.0 && n.outputs.contains(&from.port));
+    if shown {
+        return vec![];
+    }
+    vec![format!(
+        "operandi.graph.map node:{} channel:{{{}}} as:output",
+        from.node.0, from.port
+    )]
 }
 
 impl Operandi {
@@ -314,8 +457,10 @@ impl Operandi {
         });
     }
 
-    /// The new port's dialog: name, Local or Global, Create or Cancel.
-    /// Enter creates, Esc cancels.
+    /// The new port's dialog: name, Local or Global, Create or Cancel;
+    /// Enter creates, Esc cancels. An output that already feeds a port
+    /// offers another instance of it instead (NG-188), and unbound ports
+    /// can be bound to it (NG-69).
     pub(super) fn schematic_port_dialog(
         &mut self,
         ui: &Ui,
@@ -326,75 +471,112 @@ impl Operandi {
         let (Some(mut draft), Some(page)) = (self.schematic.port_draft.take(), page) else {
             return;
         };
-        let (mut create, mut close) = (false, false);
+        let scene = &self.editor.scene;
+        let from = (&draft.from.node.0, &draft.from.port);
+        let existing =
+            graph_ports::port_from(scene, from.0, from.1).map(|p| (p.id, p.name.clone()));
+        let unbound: Vec<(u64, String)> = graph_ports::ports(scene)
+            .iter()
+            .filter(|p| !p.is_bound(&view.schematic))
+            .map(|p| (p.id, p.name.clone()))
+            .collect();
+        let mut pick = DraftPick::None;
         egui::Area::new(egui::Id::new("schematic-ng-port"))
             .fixed_pos(draft.screen)
             .order(egui::Order::Foreground)
             .show(ui.ctx(), |ui| {
                 super::schematic_menu_list::menu_frame(ui).show(ui, |ui| {
                     ui.set_width(DIALOG_W);
-                    ui.strong("New nodegraph port");
-                    let field = ui.add(
-                        egui::TextEdit::singleline(&mut draft.name)
-                            .hint_text("Name")
-                            .desired_width(f32::INFINITY),
-                    );
-                    crate::controls::numeric_tab::register(ui, &field, Some(&draft.name));
-                    field.request_focus();
-                    ui.horizontal(|ui| {
-                        ui.radio_value(&mut draft.global, false, "Local")
-                            .on_hover_text("Usable on this level only");
-                        ui.radio_value(&mut draft.global, true, "Global")
-                            .on_hover_text("Also usable inside the groups on this level");
-                    });
-                    let empty = draft.name.trim().is_empty();
-                    ui.horizontal(|ui| {
-                        let ok = ui.gated(
-                            empty.then_some("Give the port a name"),
-                            egui::Button::new("Create"),
-                        );
-                        create = ok.clicked();
-                        close = ui.button("Cancel").clicked();
-                    });
-                    let (enter, esc) = ui.input(|i| {
-                        (
-                            i.key_pressed(egui::Key::Enter),
-                            i.key_pressed(egui::Key::Escape),
-                        )
-                    });
-                    create |= enter && !empty;
-                    close |= esc;
+                    pick = match &existing {
+                        Some((id, name)) => another_form(ui, *id, name),
+                        None => new_port_form(ui, &mut draft, &unbound),
+                    };
+                    if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        pick = DraftPick::Close;
+                    }
                 });
             });
-        if create {
-            let line = format!(
-                "operandi.graph.ngPortAdd workspace:{{ws}} node:{} channel:{{{}}} name:{{{}}} scope:{} at:{}/{}",
-                draft.from.node.0,
-                draft.from.port,
-                draft.name.trim(),
-                if draft.global { "global" } else { "local" },
-                draft.at[0],
-                draft.at[1],
-            );
-            // A channel dragged out of the "+" menu may not be on the
-            // node yet: map it as an output first, in the same undo step.
-            let shown = view
-                .schematic
-                .nodes
-                .iter()
-                .any(|n| n.key == draft.from.node.0 && n.outputs.contains(&draft.from.port));
-            let mut out = vec![];
-            if !shown {
-                out.push(format!(
-                    "operandi.graph.map node:{} channel:{{{}}} as:output",
-                    draft.from.node.0, draft.from.port
-                ));
+        let out = match pick {
+            DraftPick::None => {
+                self.schematic.port_draft = Some(draft);
+                return;
             }
-            self.schematic_on_page(page, view, line, &mut out);
-            lines.extend(super::schematic_select::folded("New Nodegraph Port", out));
-        } else if !close {
-            self.schematic.port_draft = Some(draft);
+            DraftPick::Close => return,
+            DraftPick::Create => self.schematic_port_create_lines(page, view, &draft),
+            DraftPick::Another(id) => {
+                let mut out = vec![];
+                let line = format!(
+                    "operandi.graph.ngPortPlace port:{id} workspace:{{ws}} at:{}/{}",
+                    draft.at[0], draft.at[1]
+                );
+                self.schematic_on_page(page, view, line, &mut out);
+                out
+            }
+            DraftPick::Bind(id) => self.schematic_port_bind_lines(page, view, id, &draft),
+        };
+        lines.extend(out);
+    }
+
+    /// Create: the port, with its source mapped as an output first when
+    /// it came from the "+" menu and isn't on the node yet. One undo step.
+    fn schematic_port_create_lines(
+        &mut self,
+        page: PageId,
+        view: &PageView,
+        draft: &PortDraft,
+    ) -> Vec<String> {
+        let line = format!(
+            "operandi.graph.ngPortAdd workspace:{{ws}} node:{} channel:{{{}}} name:{{{}}} scope:{} at:{}/{}",
+            draft.from.node.0,
+            draft.from.port,
+            draft.name.trim(),
+            if draft.global { "global" } else { "local" },
+            draft.at[0],
+            draft.at[1],
+        );
+        let mut out = map_first(view, &draft.from);
+        self.schematic_on_page(page, view, line, &mut out);
+        super::schematic_select::folded("New Nodegraph Port", out)
+    }
+
+    /// Bind: the unbound port takes this output as its source, with its
+    /// receiving instance at the drop, and the source is wired again to
+    /// every input its giving instances fed (NG-67, NG-69). One undo step.
+    fn schematic_port_bind_lines(
+        &mut self,
+        page: PageId,
+        view: &PageView,
+        id: u64,
+        draft: &PortDraft,
+    ) -> Vec<String> {
+        let Some(p) = graph_ports::ports(&self.editor.scene)
+            .iter()
+            .find(|p| p.id == id)
+        else {
+            return vec![];
+        };
+        let (node, channel) = (&draft.from.node.0, &draft.from.port);
+        let feeds: Vec<String> = p
+            .instances
+            .iter()
+            .flat_map(|i| i.feeds.iter().cloned())
+            .collect();
+        let mut out = map_first(view, &draft.from);
+        let line = format!(
+            "operandi.graph.ngPortBind port:{id} workspace:{{ws}} node:{node} channel:{{{channel}}} at:{}/{}",
+            draft.at[0], draft.at[1]
+        );
+        self.schematic_on_page(page, view, line, &mut out);
+        for f in &feeds {
+            let Some((to, port)) = split_feed(f) else {
+                continue;
+            };
+            match super::schematic_ui::connect_line(&view.schematic, node, channel, to, port) {
+                Ok(line) => out.push(line),
+                Err(e) => self.status = e,
+            }
         }
+        super::schematic_select::folded("Bind Nodegraph Port", out)
     }
 
     /// The lines that move port instances; the other places are left in
@@ -454,21 +636,25 @@ impl Operandi {
             return vec![];
         };
         let (node, channel) = (p.node.clone(), p.channel.clone());
-        let link = match super::schematic_ui::connect_line(
-            &view.schematic,
-            &node,
-            &channel,
-            &to.node.0,
-            &to.port,
-        ) {
-            Ok(line) => line,
-            Err(e) => {
-                self.status = e;
-                return vec![];
+        let mut out = vec![];
+        // An unbound port only records the input, wired when it is bound
+        // again (NG-69).
+        if p.is_bound(&view.schematic) {
+            match super::schematic_ui::connect_line(
+                &view.schematic,
+                &node,
+                &channel,
+                &to.node.0,
+                &to.port,
+            ) {
+                Ok(line) => out.push(line),
+                Err(e) => {
+                    self.status = e;
+                    return vec![];
+                }
             }
-        };
+        }
         let feeds = graph_ports::feed(&to.node.0, &to.port);
-        let mut out = vec![link];
         match instance {
             Some(n) => out.push(format!(
                 "operandi.graph.ngPortFeed port:{id} instance:{n} feeds:{{{feeds}}}"
@@ -608,63 +794,199 @@ impl Operandi {
     }
 
     /// Delete on selected instances: a giving one goes with the wires it
-    /// stands for; the receiving one deletes the port, all its instances
-    /// and their wires (NG-69).
+    /// stands for; the receiving one leaves the port unbound, its giving
+    /// instances in place and the source's wires to their inputs removed
+    /// (NG-69).
     pub(super) fn schematic_port_delete_lines(
         &self,
         view: &PageView,
         keys: &[String],
     ) -> Vec<String> {
-        let scene = &self.editor.scene;
         let mut picked: Vec<(u64, usize)> = keys
             .iter()
             .filter_map(|k| graph_ports::parse_key(k))
             .collect();
         // Highest instance first, so the indices still hold.
         picked.sort_by(|a, b| b.cmp(a));
-        let removed: Vec<u64> = picked
-            .iter()
-            .filter(|(id, n)| {
-                graph_ports::ports(scene)
-                    .iter()
-                    .any(|p| p.id == *id && p.instances.get(*n).is_some_and(|i| i.receiving))
-            })
-            .map(|(id, _)| *id)
-            .collect();
+        picked.dedup();
         let mut out = vec![];
-        for p in graph_ports::ports(scene) {
+        for p in graph_ports::ports(&self.editor.scene) {
+            let mine: Vec<usize> = picked
+                .iter()
+                .filter(|(id, _)| *id == p.id)
+                .map(|(_, n)| *n)
+                .collect();
+            let unbinds = mine
+                .iter()
+                .any(|n| p.instances.get(*n).is_some_and(|i| i.receiving));
             for (n, i) in p.instances.iter().enumerate() {
-                let gone = removed.contains(&p.id) || picked.contains(&(p.id, n));
-                if !gone {
-                    continue;
-                }
-                for f in &i.feeds {
-                    if let Some(line) = unwire(view, &p.node, &p.channel, f) {
-                        out.push(line);
-                    }
+                if unbinds || mine.contains(&n) {
+                    out.extend(i.feeds.iter().filter_map(|f| unwire(view, p, f)));
                 }
             }
+            for n in &mine {
+                if p.instances.get(*n).is_some_and(|i| !i.receiving) {
+                    out.push(format!(
+                        "operandi.graph.ngPortUnplace port:{} instance:{n}",
+                        p.id
+                    ));
+                }
+            }
+            if unbinds {
+                out.push(format!("operandi.graph.ngPortUnbind port:{}", p.id));
+            }
         }
-        for (id, n) in &picked {
-            if !removed.contains(id) {
+        out
+    }
+
+    /// *Delete port*: the port, all its instances and the wires they stood
+    /// for, in one undo step (NG-69).
+    fn schematic_port_remove_lines(&self, view: &PageView, id: u64) -> Vec<String> {
+        let Some(p) = graph_ports::ports(&self.editor.scene)
+            .iter()
+            .find(|p| p.id == id)
+        else {
+            return vec![];
+        };
+        let mut out: Vec<String> = p
+            .instances
+            .iter()
+            .flat_map(|i| i.feeds.iter())
+            .filter_map(|f| unwire(view, p, f))
+            .collect();
+        out.push(format!("operandi.graph.ngPortRemove port:{id}"));
+        super::schematic_select::folded("Delete Nodegraph Port", out)
+    }
+
+    /// A selected instance's port, in a box at the canvas's top right
+    /// (NG-189): its name and scope to edit, its type, source, instances
+    /// and inputs fed, and *Delete port*.
+    pub(super) fn schematic_port_properties(
+        &mut self,
+        ui: &mut Ui,
+        canvas: Rect,
+        view: &PageView,
+        lines: &mut Vec<String>,
+    ) {
+        let mut keys = self
+            .schematic
+            .selected_nodes
+            .iter()
+            .filter_map(|k| graph_ports::parse_key(k));
+        let (Some((id, _)), None) = (keys.next(), keys.next()) else {
+            self.schematic.port_name = None;
+            return;
+        };
+        let scene = &self.editor.scene;
+        let Some(p) = graph_ports::ports(scene).iter().find(|p| p.id == id) else {
+            return;
+        };
+        let facts = port_facts(scene, view, p);
+        let (name, global) = (p.name.clone(), p.global);
+        if self
+            .schematic
+            .port_name
+            .as_ref()
+            .is_none_or(|(i, _)| *i != id)
+        {
+            self.schematic.port_name = Some((id, name.clone()));
+        }
+        let area = Rect::from_min_size(
+            pos2(
+                canvas.right() - PROPS_W - PROPS_MARGIN,
+                canvas.top() + PROPS_MARGIN,
+            ),
+            vec2(PROPS_W, canvas.height() - 2. * PROPS_MARGIN),
+        );
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+        let mut out = vec![];
+        let mut remove = false;
+        super::schematic_menu_list::menu_frame(&child).show(&mut child, |ui| {
+            ui.set_width(PROPS_W - 2. * super::schematic_menu_list::MENU_MARGIN);
+            ui.strong("Nodegraph port");
+            let typed = &mut self.schematic.port_name.as_mut().expect("set above").1;
+            let field = ui.add(egui::TextEdit::singleline(typed).desired_width(f32::INFINITY));
+            crate::controls::numeric_tab::register(ui, &field, Some(typed));
+            let done = field.lost_focus() || ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let trimmed = typed.trim().to_owned();
+            if done && !trimmed.is_empty() && trimmed != name {
                 out.push(format!(
-                    "operandi.graph.ngPortUnplace port:{id} instance:{n}"
+                    "operandi.graph.ngPortSet port:{id} name:{{{trimmed}}}"
                 ));
             }
+            let mut g = global;
+            ui.horizontal(|ui| {
+                ui.radio_value(&mut g, false, "Local")
+                    .on_hover_text("Usable on this level only");
+                ui.radio_value(&mut g, true, "Global")
+                    .on_hover_text("Also usable inside the groups on this level");
+            });
+            if g != global {
+                let scope = if g { "global" } else { "local" };
+                out.push(format!("operandi.graph.ngPortSet port:{id} scope:{scope}"));
+            }
+            for line in &facts {
+                ui.label(line);
+            }
+            remove = ui.button("Delete port").clicked();
+        });
+        if remove {
+            out = self.schematic_port_remove_lines(view, id);
+            self.schematic.selected_nodes.clear();
         }
-        let mut ports = removed;
-        ports.dedup();
-        out.extend(
-            ports
-                .iter()
-                .map(|id| format!("operandi.graph.ngPortRemove port:{id}")),
-        );
-        out
+        lines.extend(out);
     }
 }
 
+/// The port's type, source, instances and inputs fed, one line each, for
+/// its tooltip and properties (NG-127c, NG-189).
+fn port_facts(scene: &operandi_core::Scene, view: &PageView, p: &GraphPort) -> Vec<String> {
+    let model = &view.schematic;
+    let source = model
+        .nodes
+        .iter()
+        .find(|n| p.is_bound(model) && n.key == p.node);
+    let (kind, from) = match source {
+        Some(n) => {
+            let look = super::schematic_display::NodeLook {
+                scene,
+                compact: false,
+                expanded: None,
+                metrics: &Default::default(),
+            };
+            (
+                look.port_type(n, &p.channel, true).name().to_owned(),
+                format!("\u{2190} {} \u{b7} {}", n.label, p.channel),
+            )
+        }
+        None => ("\u{2014}".to_owned(), "Unbound".to_owned()),
+    };
+    let fed: usize = p.instances.iter().map(|i| i.feeds.len()).sum();
+    vec![
+        format!("Type: {kind}"),
+        format!("Source: {from}"),
+        format!("Instances: {}", p.instances.len()),
+        format!("Inputs fed: {fed}"),
+    ]
+}
+
+/// The tooltip of a hovered instance (NG-127c): name, type, scope,
+/// source and inputs fed.
+pub(super) fn port_tip(scene: &operandi_core::Scene, view: &PageView, key: &str) -> Option<String> {
+    let (id, _) = graph_ports::parse_key(key)?;
+    let p = graph_ports::ports(scene).iter().find(|p| p.id == id)?;
+    let scope = if p.global { "Global" } else { "Local" };
+    let mut tip = format!("{}\n{scope}", p.name);
+    for line in port_facts(scene, view, p) {
+        tip.push('\n');
+        tip.push_str(&line);
+    }
+    Some(tip)
+}
+
 /// The line removing the rig wire from the source to the fed input `f`.
-fn unwire(view: &PageView, node: &str, channel: &str, f: &str) -> Option<String> {
+fn unwire(view: &PageView, p: &GraphPort, f: &str) -> Option<String> {
+    let (node, channel) = (p.node.as_str(), p.channel.as_str());
     let (to, port) = split_feed(f)?;
     let w =
         view.schematic.wires.iter().find(|w| {
