@@ -594,7 +594,11 @@ impl Editor {
             params
         };
         let params = if t == Tool::Extrude {
-            self.presets.get::<crate::ExtrudePreset>().clone()
+            // Each new activation starts at zero extent (#1462).
+            Parameters {
+                extent: DVec3::ZERO,
+                ..self.presets.get::<crate::ExtrudePreset>().clone()
+            }
         } else {
             params
         };

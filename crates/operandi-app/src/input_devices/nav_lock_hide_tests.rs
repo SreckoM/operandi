@@ -565,3 +565,54 @@ fn items_list_right_click_sets_the_render_camera() {
     let (disabled, _) = entry(&mut a, second);
     assert!(disabled, "greyed on the render camera's row");
 }
+
+/// #1505, HID-03: hidden points and edges don't light up or pick in
+/// Vertex and Edge mode, so a shown point or edge in the same place is the
+/// one the pointer reaches.
+#[test]
+fn hidden_points_and_edges_do_not_pick_under_the_pointer() {
+    let ctx = Context::default();
+    let mut a = box_app();
+    // Two quads in the same place: points 0-3 (polygon 0), 4-7 (polygon 1).
+    let mut mesh = operandi_core::Mesh::default();
+    for _ in 0..2 {
+        for (x, z) in [(0., 0.), (0., 1.), (1., 1.), (1., 0.)] {
+            mesh.vertices.push(glam::DVec3::new(x, 0., z));
+        }
+    }
+    mesh.faces.push(crate::tests::face(vec![0, 1, 2, 3]));
+    mesh.faces.push(crate::tests::face(vec![4, 5, 6, 7]));
+    a.editor.scene.active_mut().unwrap().mesh = mesh.into();
+    let id = a.editor.scene.active().unwrap().id;
+    polygons(&mut a);
+    a.run(Command::Select {
+        item: id,
+        hit: operandi_core::Component::Polygon(0),
+        replace: true,
+        remove: false,
+    });
+    a.run(Command::EditElements {
+        kind: operandi_core::ElementKind::Hide,
+        op: operandi_core::ElementOp::Selected,
+    });
+    draw(&mut a, &ctx, SIZE, vec![]);
+    let r = a.viewport_rect;
+    let corner = a.camera.project(glam::DVec3::ZERO, r).unwrap().0;
+    let middle = a
+        .camera
+        .project(glam::DVec3::new(0., 0., 0.5), r)
+        .unwrap()
+        .0;
+    a.run(Command::Mode(Mode::Vertex));
+    let points = a.pick_candidates(corner, corner, r).points;
+    assert!(points.iter().any(|&(_, v, _, _)| v == 4), "{points:?}");
+    assert!(points.iter().all(|&(_, v, _, _)| v >= 4), "{points:?}");
+    assert_eq!(
+        a.pick_component(corner, r),
+        Some((id, Component::Vertex(4)))
+    );
+    a.run(Command::Mode(Mode::Edge));
+    let edges = a.pick_candidates(middle, middle, r).edges;
+    assert!(!edges.is_empty());
+    assert!(edges.iter().all(|e| e.1 >= 4 && e.2 >= 4), "{edges:?}");
+}

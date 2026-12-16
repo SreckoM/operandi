@@ -5,8 +5,7 @@ use super::*;
 
 impl Operandi {
     fn viewport_pointer_blocked(&self, ui: &Ui) -> bool {
-        self.show_plane
-            || self.show_diagnostics
+        self.show_diagnostics
             || self.show_about
             || self.modal_owned_input
             || self.menu_owned_input

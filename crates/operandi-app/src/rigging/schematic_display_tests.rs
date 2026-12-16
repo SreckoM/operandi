@@ -78,7 +78,7 @@ impl Rig {
     /// A fan dot from its label pill: the pill sits `PILL_GAP` past the
     /// dot's edge (4-point dot, 5-point gap, 5-point pad), on the right of
     /// an output's dot and the left of an input's.
-    fn fan_dot(&mut self, label: &str, output: bool) -> Pos2 {
+    pub(super) fn fan_dot(&mut self, label: &str, output: bool) -> Pos2 {
         let texts = self.texts();
         let (_, r) = texts
             .iter()

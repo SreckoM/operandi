@@ -76,7 +76,8 @@ pub(crate) fn entries() -> Vec<Arc<dyn OpDef>> {
             "setvmap.vnorm.item",
             "Set Vertex Normals",
             "Vertex Map",
-            true,
+            // G5 (MFP-11): no Selection input; it sets every corner.
+            false,
             vec![
                 Field::new("MapName", "Map Name", FieldKind::Text),
                 hidden("tolerance"),

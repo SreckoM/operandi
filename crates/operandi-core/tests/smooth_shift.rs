@@ -388,8 +388,7 @@ fn sst_both_identities_all_checkbox_combinations_signed_zero_apply_and_roundtrip
 fn sst_default_action_center_scales_about_the_selection() {
     // User correction 2026-10-30: with the default action center, Scale
     // alone keeps a lifted cap in its plane and Offset alone keeps its size.
-    // Q-SS-04 (2026-11-18): Selection gives the same centre as no action
-    // centre.
+    // For a single island, Selection and the default use the same centre.
     for (tool, center) in [Tool::SmoothShift, Tool::Thicken]
         .into_iter()
         .flat_map(|t| [(t, CenterMode::None), (t, CenterMode::Selection)])
@@ -421,7 +420,7 @@ fn sst_default_action_center_scales_about_the_selection() {
 }
 
 /// Two unit quads facing +Z, centred at x = -3 and x = +3, both selected.
-fn two_quads(tool: Tool, center: CenterMode, symmetry: Symmetry) -> Editor {
+fn two_quad_editor() -> Editor {
     let face = |v: [u32; 4]| Face {
         vertices: v.to_vec(),
         uv: None,
@@ -446,6 +445,11 @@ fn two_quads(tool: Tool, center: CenterMode, symmetry: Symmetry) -> Editor {
     .into();
     e.scene.selection.mode = Mode::Polygon;
     e.scene.selection.faces = vec![0, 1].into();
+    e
+}
+
+fn two_quads(tool: Tool, center: CenterMode, symmetry: Symmetry) -> Editor {
+    let mut e = two_quad_editor();
     e.symmetry = symmetry;
     e.action_context.center = center;
     e.history.undo.clear();
@@ -477,15 +481,42 @@ fn cap_xs(e: &Editor) -> Vec<f64> {
 }
 
 #[test]
+fn thicken_default_scale_keeps_islands_in_place() {
+    let mut e = two_quad_editor();
+    e.dispatch(Command::Activate(Tool::Thicken)).unwrap();
+    e.dispatch(Command::ConfigureSmoothShift(SmoothShiftParameters {
+        offset: 0.25,
+        scale: 0.5,
+        ..SmoothShiftParameters::thicken_initial()
+    }))
+    .unwrap();
+    let params = e.session.live.as_ref().unwrap().params.clone();
+    let mut typed = e.clone();
+    e.dispatch(Command::Preview(params)).unwrap();
+    assert_eq!(cap_xs(&e), [-3.5, -2.5, 2.5, 3.5]);
+    let preview = e.scene.clone();
+    e.dispatch(Command::Drop).unwrap();
+    assert_eq!(e.scene, preview);
+    typed.dispatch(Command::Apply).unwrap();
+    assert_eq!(typed.scene, preview);
+}
+
+#[test]
 fn sst_scale_follows_the_action_center() {
     // Q-SS-04 (Jason, 2026-11-18): Scale pivots on the selected action
     // centre (an intentional difference from the reference).
     for tool in [Tool::SmoothShift, Tool::Thicken] {
         let off = Symmetry::OFF;
-        // None and Selection: the two caps' shared box middle, x = 0.
+        // Selection uses the shared box middle. With no action centre,
+        // Thicken defaults to each cap's own middle (#1503).
         for center in [CenterMode::None, CenterMode::Selection] {
             let e = two_quads(tool, center, off);
-            assert_eq!(cap_xs(&e), [-2., -1., 1., 2.], "{tool:?} {center:?}");
+            let expected = if tool == Tool::Thicken && center == CenterMode::None {
+                [-3.5, -2.5, 2.5, 3.5]
+            } else {
+                [-2., -1., 1., 2.]
+            };
+            assert_eq!(cap_xs(&e), expected, "{tool:?} {center:?}");
         }
         // Local: each cap about its own middle.
         let e = two_quads(tool, CenterMode::Local, off);

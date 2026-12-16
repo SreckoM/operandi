@@ -188,17 +188,31 @@ checks. Never without that OK. Never rebase anyone's branch.
 
 ### "Make a test build"
 
-From the Mac, after `main` has what should be in it:
-`OPERANDI_WINDOWS_SSH=<Windows machine from the status file> scripts/test-build.sh`.
-It builds GitHub's `main` for Mac, Windows and Linux (Linux on GitHub) and
-replaces the files on the `test-build` pre-release. If the Windows machine
-is off, ask before building only some platforms
-(`--platforms mac,linux`). Report the commit it built and the release link.
+Test builds are local until the maintainer has checked one by hand and
+approved it (the maintainer, 2026-12-16). Every night main moved and the
+tests passed, the nightly run builds main for Mac, Windows and Linux into
+`~/Developer/Operandi-Builds/nightly/<date> <commit>/` (Windows also
+unzipped on the Windows machine) with a `CHECK.md` "what to check" list:
+the open Things to try cards for the pull requests merged since the public
+build, then the list of those pull requests
+(`scripts/nightly-test-build.sh`; `latest-test-build.md` in the test
+results folder says where). For one in between, run
+`OPERANDI_WINDOWS_SSH=<Windows machine from the status file> scripts/test-build.sh`;
+it builds and publishes nothing.
+
+When you add or change a Things to try card, also replace the cards' JSON
+in `~/Developer/Operandi-Handoff/things-to-try.html` (on the maintainer's
+Mac) so the next list has it.
+
+**"Publish it" / "push the test build"**: only for the build the
+maintainer approved, in his own words. Upload that same build, no rebuild:
+`scripts/test-build.sh --publish "<its folder>"`. It refuses a build that
+lacks any of the three systems. Report the commit and the release link.
 
 Only these public test releases go on GitHub Releases (the maintainer,
 2026-12-09). A build of a branch the maintainer wants to try first
-stays local: `scripts/test-build.sh <branch> --platforms mac,windows
---no-upload`, then put the Mac app in the build output folder next to
+stays local: `scripts/test-build.sh <branch> --platforms mac,windows`,
+then put the Mac app in the build output folder next to
 the checkout and unzip the Windows build into a folder on the Windows
 machine (both named after the branch and commit), and give the
 maintainer the two paths.

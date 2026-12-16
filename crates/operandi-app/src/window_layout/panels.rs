@@ -1,3 +1,4 @@
+use crate::link_mode::LinkMode;
 use crate::unavailable::Gate;
 use crate::*;
 
@@ -24,6 +25,12 @@ pub(crate) enum ToolPanel {
     Live,
     EdgeInsert,
     None,
+}
+
+fn links_radial_primitive_radii(tool: Option<Tool>, base: &str, mode: LinkMode) -> bool {
+    matches!(tool, Some(Tool::Sphere | Tool::Cylinder))
+        && base == "radius"
+        && matches!(mode, LinkMode::Relative | LinkMode::Proportional)
 }
 
 impl Operandi {
@@ -185,19 +192,24 @@ impl Operandi {
     /// `mode` spreads the typed value of row `axis` (UIC-56/57). Rows whose
     /// confirmed text doesn't read as a number are left alone, and so is
     /// everything when the typed text doesn't; the form's own checks then
-    /// confirm or refuse the lot. Whole-number groups round.
+    /// confirm or refuse the lot. Whole-number groups round. Returns false
+    /// when linked radii collapse below a disc during a scrub.
     fn spread_link(
         &mut self,
         key: &str,
         base: &str,
         axis: usize,
         unit: &str,
-        mode: crate::link_mode::LinkMode,
-    ) {
-        if mode == crate::link_mode::LinkMode::Independent {
-            return;
+        mode: LinkMode,
+    ) -> bool {
+        if mode == LinkMode::Independent {
+            return true;
         }
         let tool = self.editor.session.live.as_ref().map(|l| l.tool);
+        let linked_radii = links_radial_primitive_radii(tool, base, mode);
+        // UIC-56: keep the starting radii through a zero so a drag can
+        // retain its proportions or recover an axis that reached its limit.
+        let scrub = self.scrub.as_ref().filter(|s| linked_radii && s.key == key);
         let kind = self.scrub_kind(key, unit, tool);
         let quantity = if crate::live_fields::scale_factor_field(self, key) {
             numeric::Quantity::ScaleFactor
@@ -206,19 +218,37 @@ impl Operandi {
         };
         let parse = |t: &String| numeric::parse_quantity(t, quantity).ok();
         let Some(typed) = self.fields.get(key).and_then(parse) else {
-            return;
+            return true;
         };
         let mut old = [0.; 3];
         for (i, slot) in old.iter_mut().enumerate() {
             let row = format!("{base}{i}");
-            match self.confirmed_fields.get(&row).and_then(parse) {
+            let text = match scrub {
+                Some(s) if i == axis => Some(&s.start_text),
+                Some(s) => s
+                    .linked_start
+                    .iter()
+                    .find(|(k, _)| k == &row)
+                    .map(|(_, t)| t),
+                None => self.confirmed_fields.get(&row),
+            };
+            match text.and_then(parse) {
                 Some(v) => *slot = v,
-                None => return,
+                None => return true,
             }
         }
-        let new = mode.apply(old, axis, typed);
+        let mut new = mode.apply(old, axis, typed);
+        if linked_radii {
+            // Radii are lengths. Relative can flatten one axis at a
+            // time, while Proportional grows in the same ratio past zero.
+            new = match mode {
+                LinkMode::Relative => new.map(|v| v.max(0.)),
+                LinkMode::Proportional => new.map(f64::abs),
+                _ => new,
+            };
+        }
         for (i, v) in new.into_iter().enumerate() {
-            if i == axis {
+            if i == axis && (!linked_radii || v == typed) {
                 continue;
             }
             let v = if kind == scrub::Kind::Count {
@@ -229,6 +259,7 @@ impl Operandi {
             self.fields
                 .insert(format!("{base}{i}"), workspace::number_text(v, unit));
         }
+        scrub.is_none() || new.into_iter().filter(|&v| v > 0.).count() >= 2
     }
     /// Put the confirmed texts back in the other rows of `base`'s group
     /// (a spread the form refused).
@@ -272,6 +303,8 @@ impl Operandi {
         linked: Option<&(String, usize, crate::link_mode::LinkMode)>,
     ) -> bool {
         let tool = self.editor.session.live.as_ref().map(|l| l.tool);
+        let linked_radii =
+            linked.is_some_and(|(base, _, mode)| links_radial_primitive_radii(tool, base, *mode));
         // UIC-53: a click on a whole-number field's arrows steps it by one,
         // as its own undo step.
         let kind = self.scrub_kind(key, unit, tool);
@@ -346,15 +379,15 @@ impl Operandi {
                 let candidate = scrub.start + change;
                 self.fields
                     .insert(key.into(), workspace::number_text(candidate, unit));
-                if let Some((base, axis, mode)) = linked {
-                    self.spread_link(key, base, *axis, unit, *mode);
-                }
+                let can_preview = linked.is_none_or(|(base, axis, mode)| {
+                    self.spread_link(key, base, *axis, unit, *mode)
+                });
                 // The drag's steps fold into one (Guides records a step
                 // per change; field sweep, 2026-12-14).
                 let gesture = self.scrub.as_ref().map(|s| s.gesture);
                 let previous = self.editor.history.undo_fold;
                 self.editor.history.undo_fold = gesture.or(previous);
-                let confirmed = self.confirm_fields();
+                let confirmed = can_preview && self.confirm_fields();
                 self.editor.history.undo_fold = previous;
                 if confirmed {
                     // A tool may clamp what it takes (Bevel Segments at 1);
@@ -365,7 +398,12 @@ impl Operandi {
                         .get(key)
                         .and_then(|t| numeric::parse_quantity(t, kind.quantity()).ok());
                     if let Some(scrub) = self.scrub.as_mut() {
-                        scrub.accept(change, shown.map_or(change, |v| v - scrub.start));
+                        let shown_change = if linked_radii {
+                            change
+                        } else {
+                            shown.map_or(change, |v| v - scrub.start)
+                        };
+                        scrub.accept(change, shown_change);
                     }
                 } else {
                     // Stop at the last value the tool took; its message
@@ -379,7 +417,9 @@ impl Operandi {
                         self.unspread_link(base, *axis);
                     }
                     self.field_errors.remove(key);
-                    if let Some(scrub) = self.scrub.as_mut() {
+                    // A point or line has no primitive preview. Keep the
+                    // drag's travel so the next valid size can still appear.
+                    if can_preview && let Some(scrub) = self.scrub.as_mut() {
                         scrub.refuse();
                     }
                 }

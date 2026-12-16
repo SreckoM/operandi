@@ -19,10 +19,10 @@ polygon, or every edge for the edge steps.
 | **Bridge** | Edit | Edges | Joins two edge runs or loops with new polygons, as [Bridge](../duplicate/bridge.md). With nothing selected it bridges the mesh's open borders, so two loose pieces with one open border each join up. |
 | **Loop Slice** | Edit | Edges | Cuts loops across the ring of each chosen edge, as [Loop Slice](../edit/slice-tools.md). With a **Count** above 1 the loops are spaced evenly and **Position** is set aside. |
 | **Hard Edge** | Edit | Edges | Marks the chosen edges hard (or, with **Hardness** set to **Soft**, soft) and rebuilds the vertex normals. **Mode: By Angle** takes only the chosen edges sharper than **Angle**. **Clear Other Hard Edges** softens the rest. |
-| **Hard Edge Convert** | Edit | Whole mesh | Turns every edge where the shading splits into a hard edge. It can also remove the normal map and the smoothing groups. |
+| **Hard Edge Convert** | Edit | Edges | Turns every chosen edge where the shading splits into a hard edge; other edges keep what they had. It can also remove the normal map and the smoothing groups (always for the whole mesh). |
 | **Edge Slide** | Edge | Edges | Slides the chosen edges along their neighboring edges, as [Slide](../edit/slide.md), by **Percent** or by **Distance**. |
 | **Chamfer Edit** | Edge | Polygons | Reworks a chamfer or bevel made lower in the stack: pick its strip polygons, then change **Offset**, **Segments** and **Depth**. |
-| **Polygon Bevel** | Polygon | [Bevel](../modeling/polygon-bevel.md) with **Segments**, **Auto Weld**, **Weld Range**, **Falloff Shift** and **Falloff Inset**. Weld Range is active with Auto Weld on. Turn either falloff switch off to apply its amount at full strength. |
+| **Polygon Bevel** | Polygon | [Bevel](../modeling/polygon-bevel.md) with every option of the tool: **Shift** and **Inset** with their **+/-** random ranges, **Edges**, **Use Material** and **Material Name**, **Group Polygons**, **Segments**, **Square Corner**, **Edge Rail**, **Offset Even**, **Thicken Polygons**, **Max. Smoothing Angle**, **Use Vertex Normal Map**, **Open Boundary**, **Auto Weld** and **Weld Range**, **Falloff Weight**, **Falloff Shift**, **Falloff Inset** and **Make UVs**. Rows that do nothing with the current values are greyed, with the reason, as in the tool panel. **Reverse Direction**, **Reverse Inset**, **Keep Aspect** and **Profile Start Index** shape a bevel profile; a step has no profile yet, so they stay greyed. Turn either falloff switch off to apply its amount at full strength. |
 | **Thicken** | Polygon | Polygons | [Smooth Shift](../polygon/smooth-shift.md) with **Thicken** on: a sheet gets a back side and walls. **Offset** sets the thickness. |
 | **Set Polygon Type** | Polygon | Polygons | Makes the chosen polygons plain faces, **Subdivision** polygons or **Catmull-Clark** polygons. It sets the type rather than switching it, so it gives the same result every time. |
 | **Part Tag** | Polygon | Polygons | Gives the chosen polygons a part name, as [Set Part](../polygon/part-material.md). |
@@ -36,7 +36,9 @@ polygon, or every edge for the edge steps.
 
 These steps work on the curves in the mesh. Polygons among the chosen
 elements pass through unchanged, and with nothing selected a step uses
-every curve.
+every curve. **Curve Sweep**, **Curve Fill** and **Curve Rebuild** have no
+**Selection**: they always use every curve (Curve Sweep's **Curve Index**
+picks some).
 
 | Step | Works on | What it does |
 |---|---|---|
@@ -70,7 +72,7 @@ map in **UV Map** or **Map Name**; a map that doesn't exist yet is made.
 | **Set RGB** | Points | Gives the chosen points a colour in a colour map; **Map Type: RGBA** uses **Value A** too. |
 | **Geodesic Weight** | Points | Makes a weight map of each point's distance from the chosen points, measured along the edges. **Normalize** makes the farthest point 100%; **Invert** turns it round. |
 | **Set Seam** | Edges | Adds the chosen edges to a UV seam map, so a UV Unwrap above can cut there. |
-| **Set Vertex Normals** | Points | Rebuilds the vertex normal map on the chosen points, splitting at hard edges. |
+| **Set Vertex Normals** | Whole mesh | Rebuilds the vertex normal map, splitting at hard edges. It has no **Selection**. |
 
 ## Slice steps
 
@@ -140,7 +142,7 @@ With no curve to follow, the curve deformers pass the mesh through.
 |---|---|
 | **Bend** | Curls the points into an arc along **Axis**, from **Center**. With **Use Length** on, the bend builds up over **Length** to the full **Angle**; with it off, **Radius** sets the arc's radius instead (it is greyed while Use Length is on). Points beyond carry on bent at the full amount; points behind the center stay. A new Bend (Angle 0°) changes nothing. |
 | **Twist** | Turns the points around a line through **Center** along **Axis**. **Twist Per Unit** turns them more for every metre along the axis; **Taper Per Unit** widens (or, below 0%, narrows) them for every metre along it; **Spiral Amount** turns them more the further they are from the axis, by the full amount at **Spiral Radius**. With **Spiral Decay** on, the spiral fades with distance along the axis. A new Twist changes nothing. |
-| **Transform Effector** | Moves, turns and scales the points about **Center**: scaled by **Scale X/Y/Z** first, then turned by **Rotation X**, then **Y**, then **Z**, then moved by **Position X/Y/Z**. A new step changes nothing. |
+| **Transform Effector** | Moves, turns and scales the points about **Center**: scaled by **Scale X/Y/Z** first, then turned by **Rotation X**, then **Y**, then **Z**, then moved by **Position X/Y/Z**. A new step changes nothing. Select the step and press **W**, **E** or **R** to move, turn or scale the effector with handles in the view, the same handles as the Move, Rotate and Scale tools; **Space** puts them away. |
 | **Rotate Effector** | Turns the points by **Angle** around a line through **Center** along **Axis**. |
 | **Magnet** | Pulls the points near **Center** by **Offset X/Y/Z**: fully at the center, fading smoothly to nothing at **Radius**. |
 | **Push Influence** | Pushes each point out along its normal by **Distance**. With a **Map Name**, each point is pushed by its share of that weight map. |

@@ -89,7 +89,8 @@ pub(crate) fn entries() -> Vec<Arc<dyn OpDef>> {
             "curvefill",
             "Curve Fill",
             "Curves",
-            true,
+            // G5 (MFP-11): no Selection input; it fills every closed curve.
+            false,
             vec![
                 choice(
                     "polygon_type",

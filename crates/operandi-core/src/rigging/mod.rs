@@ -47,6 +47,7 @@ pub mod acs3_templates;
 pub mod acs3_twist;
 pub mod character_rig;
 pub mod character_rig_commands;
+pub mod graph_ports;
 pub mod ik;
 pub mod ik_body;
 pub mod ik_commands;

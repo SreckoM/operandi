@@ -69,6 +69,9 @@ Rows in grey aren't available yet; they show their value only. They are **Edge W
 
 ## Tips
 
+- With the **Radius** link set to **Relative**, a radius can stay at zero
+  while the others keep changing. With **Proportional**, dragging past
+  zero grows the cylinder again in its original proportions.
 - **Top Cap** set to **None** leaves that end open, for a pipe or a cup.
 - Right-drag in the **3D view**, away from the handles: left and right change **Sides**, up and down change **Segments**.
 

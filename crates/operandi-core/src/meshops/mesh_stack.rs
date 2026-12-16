@@ -692,6 +692,15 @@ fn run_op(
         reads,
     };
     chain.validate()?;
+    // G5 (MFP-11): a file or script can leave a Selection link on an op
+    // that has no Selection input (some lost theirs); it isn't used.
+    if !def.takes_selection() && selection_len > 0 {
+        notes.push(crate::meshop_types::OpNote {
+            item: 0,
+            text: "Its Selection isn't used: this operation works on the whole mesh".into(),
+            problem: false,
+        });
+    }
     if def.takes_selection() && rows.len() < selection_len {
         notes.push(crate::meshop_types::OpNote {
             item: 0,

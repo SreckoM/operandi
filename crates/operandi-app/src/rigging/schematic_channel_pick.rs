@@ -1,13 +1,15 @@
 //! The channel menu on an item node's "+" (node graph plan 2.2b, #1394;
-//! NG-178, NG-178a, NG-179). A wire dropped on "+" or a click on it opens
-//! a menu at the pointer: a focused search field, then the item's
-//! channels not yet on that side of the node, in Properties order. With a
+//! NG-178, NG-178a, NG-179). A wire dropped on "+", or a press on it,
+//! opens a menu under the pointer. Pressed, the button can stay down: the
+//! row under the pointer lights up and letting go on it picks it
+//! (Sylvain, 2026-12-15); let go where it was pressed and the menu stays
+//! open for a click. The menu has a focused search field, then the item's
+//! channels (those already on that side greyed), in Properties order. With a
 //! wire, channels whose type doesn't fit it (NG-22) are listed faded with
 //! the reason. Picking one connects the wire (one undo step), or with no
 //! wire maps the channel on that side (`operandi.graph.map`, one undo
 //! step). Esc or a click outside cancels and changes nothing.
 
-use crate::controls::unavailable::Gate;
 use crate::node_canvas::geometry::Hits;
 use crate::node_canvas::model::Side;
 use crate::*;
@@ -28,7 +30,7 @@ pub(crate) struct ChannelPick {
     pub(crate) line: Option<String>,
     /// The type at the wire's other end.
     pub(crate) wire: Option<PortType>,
-    /// Channels already on that side of the node: not offered again.
+    /// Channels already on that side of the node: listed greyed.
     pub(crate) taken: Vec<String>,
     /// Kit driver wires also take the world matrix channels.
     pub(crate) matrix: bool,
@@ -36,6 +38,9 @@ pub(crate) struct ChannelPick {
     pub(crate) at: Pos2,
     /// The search text.
     pub(crate) search: String,
+    /// Opened by a press that is still down: letting go over a row picks
+    /// it.
+    pub(crate) held: bool,
 }
 
 /// One row of the menu: a channel, and why it can't take the wire.
@@ -45,10 +50,9 @@ pub(crate) struct PickRow {
     pub(crate) refused: Option<String>,
 }
 
-/// Most rows the menu shows before it scrolls, in points.
-const MENU_HEIGHT: f32 = 260.;
-/// The menu's width, so it doesn't jump as the search narrows it.
-const MENU_WIDTH: f32 = 200.;
+/// How far a held press may move and still count as a click, in points:
+/// letting go there leaves the menu open.
+const CLICK_SLOP: f32 = 4.;
 
 /// The menu's rows for the current search (case-insensitive, anywhere in
 /// the name).
@@ -60,9 +64,14 @@ pub(crate) fn pick_rows(scene: &Scene, pick: &ChannelPick) -> Vec<PickRow> {
     let search = pick.search.trim().to_lowercase();
     names
         .into_iter()
-        .filter(|n| !pick.taken.iter().any(|t| t.eq_ignore_ascii_case(n)))
         .filter(|n| search.is_empty() || n.to_lowercase().contains(&search))
         .map(|name| {
+            // Already on that side: listed greyed (Sylvain's sketch,
+            // 2026-12-15); its dot still starts a wire.
+            if pick.taken.iter().any(|t| t.eq_ignore_ascii_case(&name)) {
+                let refused = Some("Already on this side of the node".to_owned());
+                return PickRow { name, refused };
+            }
             let refused = pick.wire.as_ref().and_then(|wire| {
                 let ty = item_channel_type(scene, pick.item, &name);
                 // The wire drives the channel (input) or the channel
@@ -136,6 +145,10 @@ impl Operandi {
         let Some(port) = hits.port.as_ref().filter(|p| p.port == ADD) else {
             return false;
         };
+        // Already open: the press opened it (schematic_add_pressed).
+        if self.schematic.pick.is_some() {
+            return true;
+        }
         let key = &port.node.0;
         let item = key
             .strip_prefix("item:")
@@ -153,75 +166,206 @@ impl Operandi {
             matrix: false,
             at: at.unwrap_or_default(),
             search: String::new(),
+            held: false,
         });
         true
     }
 
+    /// A press on an item node's "+" opens its channel menu right away,
+    /// under the pointer, with the button still down (Sylvain,
+    /// 2026-12-15). The click that follows doesn't open it again.
+    pub(super) fn schematic_add_pressed(
+        &mut self,
+        shown: &crate::node_canvas::canvas::CanvasOutput,
+        model: &Schematic,
+    ) {
+        let pressed = shown.response.ctx.input(|i| {
+            i.pointer
+                .primary_pressed()
+                .then(|| i.pointer.press_origin())
+                .flatten()
+        });
+        let Some(at) = pressed.filter(|p| shown.response.rect.contains(*p)) else {
+            return;
+        };
+        if self.schematic.pick.is_none()
+            && self.schematic_add_clicked(&shown.hover, model, Some(at))
+            && let Some(pick) = &mut self.schematic.pick
+        {
+            pick.held = true;
+        }
+    }
+
     /// Draws the open channel menu; a pick or a cancel closes it.
-    pub(super) fn schematic_channel_menu(&mut self, ui: &Ui, lines: &mut Vec<String>) {
+    pub(super) fn schematic_channel_menu(
+        &mut self,
+        ui: &Ui,
+        model: &Schematic,
+        lines: &mut Vec<String>,
+    ) {
         let Some(mut pick) = self.schematic.pick.take() else {
             return;
         };
         let rows = pick_rows(&self.editor.scene, &pick);
+        let pointer = ui.input(|i| i.pointer.latest_pos());
         let mut chosen = None;
-        let mut close = false;
+        let mut released_on = None;
+        let mut wire_from = None;
+        // Each channel has a port dot to drag a wire from, unless the menu
+        // finishes a wire already (NG-178).
+        let dots = pick.line.is_none();
+        let scene = &self.editor.scene;
+        let colour = |name: &str| {
+            crate::node_canvas::port_looks::port_look(&item_channel_type(scene, pick.item, name)).0
+        };
+        use super::schematic_menu_list::{
+            MENU_BESIDE, MENU_MARGIN, MENU_W, RowLook, menu_frame, menu_row, scrolled_rows,
+        };
+        // Beside the "+": the OUT menu to its right, the IN menu to its
+        // left, centred on it (Sylvain's sketch, 2026-12-15).
+        // Flipped to the other side when it wouldn't fit on screen, so it
+        // never lands on the pointer that opened it.
+        let room = MENU_W + MENU_BESIDE + 2. * MENU_MARGIN;
+        let screen = ui.ctx().content_rect();
+        let left = if pick.input {
+            pick.at.x - room >= screen.left()
+        } else {
+            pick.at.x + room > screen.right()
+        };
+        let (pivot, beside) = if left {
+            (Align2::RIGHT_CENTER, -MENU_BESIDE)
+        } else {
+            (Align2::LEFT_CENTER, MENU_BESIDE)
+        };
+        // The list keeps the height of the unfiltered menu, so it doesn't
+        // move while typing.
+        let all = pick_rows(
+            &self.editor.scene,
+            &ChannelPick {
+                search: String::new(),
+                ..pick.clone()
+            },
+        )
+        .len();
         let shown = egui::Area::new(egui::Id::new("schematic-pick"))
-            .fixed_pos(pick.at)
+            .pivot(pivot)
+            .fixed_pos(pick.at + vec2(beside, 0.))
             .order(egui::Order::Foreground)
             .show(ui.ctx(), |ui| {
-                egui::Frame::menu(ui.style()).show(ui, |ui| {
-                    ui.set_width(MENU_WIDTH);
-                    ui.label(if pick.input {
-                        "Add Input"
-                    } else {
-                        "Add Output"
-                    });
+                menu_frame(ui).show(ui, |ui| {
+                    ui.set_width(MENU_W);
                     let field = ui.add(
                         egui::TextEdit::singleline(&mut pick.search)
-                            .hint_text("Search channels")
+                            .hint_text("Search")
+                            .frame(false)
                             .desired_width(f32::INFINITY),
                     );
                     crate::controls::numeric_tab::register(ui, &field, Some(&pick.search));
                     field.request_focus();
+                    ui.separator();
                     // Enter takes the first channel that fits.
                     if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                         chosen = rows.iter().find(|r| r.refused.is_none()).cloned();
                     }
-                    egui::ScrollArea::vertical()
-                        .max_height(MENU_HEIGHT)
-                        .show(ui, |ui| {
-                            if rows.is_empty() {
-                                ui.weak("No channels to add");
+                    scrolled_rows(ui, all, |ui| {
+                        ui.spacing_mut().item_spacing.y = 0.;
+                        if rows.is_empty() {
+                            ui.weak("No channels to add");
+                        }
+                        for row in &rows {
+                            let look = RowLook {
+                                input: pick.input,
+                                held: pick.held,
+                                pointer,
+                                dot: dots.then(|| colour(&row.name)),
+                            };
+                            let hit = menu_row(ui, row, &look);
+                            if hit.clicked {
+                                chosen = Some(row.clone());
                             }
-                            for row in &rows {
-                                // Greyed with its reason (NG-179, UIC-92).
-                                let button = ui.gated(
-                                    row.refused.as_deref(),
-                                    egui::Button::new(&row.name).frame(false),
-                                );
-                                if button.clicked() {
-                                    chosen = Some(row.clone());
-                                }
+                            if hit.under_pointer {
+                                released_on = Some(row.clone());
                             }
-                        });
+                            if let Some(start) = hit.wire_from {
+                                wire_from = Some((row.name.clone(), start));
+                            }
+                        }
+                    });
                 });
             });
-        // Esc, or a press outside the menu, cancels (NG-178).
-        let outside = ui.input(|i| {
-            i.pointer.any_pressed()
-                && i.pointer
-                    .press_origin()
-                    .is_some_and(|p| !shown.response.rect.contains(p))
-        });
-        if ui.input(|i| i.key_pressed(egui::Key::Escape)) || outside {
-            close = true;
+        let menu = shown.response.rect;
+        if let Some((channel, start)) = wire_from {
+            let side = if pick.input {
+                Side::Input
+            } else {
+                Side::Output
+            };
+            self.schematic.menu_wire = Some(super::schematic_menu_wire::MenuWire {
+                from: crate::node_canvas::model::PortRef::new(
+                    format!("item:{}", pick.item),
+                    channel,
+                    side,
+                ),
+                start,
+            });
         }
+        if self.schematic.menu_wire.is_some() {
+            self.schematic_paint_menu_wire(ui);
+            if ui.input(|i| i.pointer.primary_released()) {
+                let over_menu = pointer.is_some_and(|p| menu.contains(p));
+                if self.schematic_drop_menu_wire(model, over_menu, pointer, lines) {
+                    // Linked, or the other node's menu took over.
+                    return;
+                }
+            }
+            self.schematic.pick = Some(pick);
+            return;
+        }
+        let close = self.schematic_menu_settle(ui, &mut pick, menu, released_on, &mut chosen);
         if let Some(row) = chosen {
             lines.push(pick_line(&pick, &row.name));
-            close = true;
-        }
-        if !close {
+        } else if !close {
             self.schematic.pick = Some(pick);
         }
+    }
+
+    /// What this frame's input does to the open menu: a held press let go
+    /// over a fitting row picks it, let go where it was pressed leaves the
+    /// menu open for a click, let go elsewhere closes it; Esc, or a new
+    /// press outside the menu, cancels (NG-178). Returns whether it
+    /// closes.
+    fn schematic_menu_settle(
+        &self,
+        ui: &Ui,
+        pick: &mut ChannelPick,
+        menu: Rect,
+        released_on: Option<PickRow>,
+        chosen: &mut Option<PickRow>,
+    ) -> bool {
+        let (released, pointer, escape) = ui.input(|i| {
+            (
+                i.pointer.primary_released(),
+                i.pointer.latest_pos(),
+                i.key_pressed(egui::Key::Escape),
+            )
+        });
+        if escape {
+            return true;
+        }
+        if pick.held {
+            if !released {
+                return false;
+            }
+            pick.held = false;
+            if let Some(row) = released_on.filter(|r| r.refused.is_none()) {
+                *chosen = Some(row);
+                return false;
+            }
+            let still = pointer.is_some_and(|p| p.distance(pick.at) <= CLICK_SLOP);
+            return !(still || pointer.is_some_and(|p| menu.contains(p)));
+        }
+        ui.input(|i| {
+            i.pointer.any_pressed() && i.pointer.press_origin().is_some_and(|p| !menu.contains(p))
+        })
     }
 }

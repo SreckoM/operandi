@@ -5,17 +5,20 @@
 //! across polygons. Each consecutive pair in the ordered vertex selection is
 //! one cut, applied in order to the mesh produced by the previous cuts:
 //!
-//! * A pair that is already joined by an edge, or shares no polygon, needs
-//!   no cut and is skipped; when no pair cuts, nothing changes and there is
-//!   no message (make-split-2026-11-05 rule 14).
-//! * Otherwise the pair must be two nonadjacent corners of exactly one surface
-//!   polygon, which is divided into two polygons that keep its winding.
+//! * A pair that is already joined by an edge is skipped. If the points
+//!   share no polygon, a straight cut can follow connected planar polygons,
+//!   adding a shared point where it crosses an edge. Without a continuous
+//!   cut between the points, the pair is skipped.
+//! * A pair on the same polygon must be nonadjacent corners of exactly one
+//!   surface polygon, which is divided into two polygons that keep its winding.
 //! * A cut is refused when its pieces would lose area or reverse orientation,
 //!   or, for a planar polygon, when the new edge would leave the polygon
 //!   (a concave corner in the way). Nonplanar polygons are cut on the Newell
 //!   orientation test alone.
 //!
 //! All cuts form one undoable edit; any refusal leaves the scene unchanged.
+mod crossings;
+
 use crate::{
     Editor, Mesh, Mode, Result,
     polygon_triple::{
@@ -115,7 +118,7 @@ impl Editor {
             .meshes
             .get(&item_id)
             .ok_or("Missing mesh identity owner")?;
-        let mut ids: crate::MeshIdentity = (**ids).clone();
+        let mut ids = Some((**ids).clone());
         let mut mesh = source_mesh;
         let mut face_selection = self.scene.selection.faces.clone();
         let mut cuts = 0usize;
@@ -139,9 +142,21 @@ impl Editor {
                 })
                 .collect();
             let (face_index, a, b) = match candidates[..] {
-                // No polygon in common: nothing to cut, no message
-                // (make-split-2026-11-05 rule 14).
-                [] => continue,
+                [] => {
+                    if let Some(cut) = crossings::cut_across_faces(&mesh, p, q)? {
+                        for (appended, source) in cut.piece_sources {
+                            if face_selection.contains(&source) {
+                                face_selection.push(appended);
+                            }
+                        }
+                        mesh = cut.mesh;
+                        // As with Add Point, inserting points on edges uses
+                        // fresh component identities for this mesh.
+                        ids = None;
+                        cuts += 1;
+                    }
+                    continue;
+                }
                 [one] => one,
                 _ => {
                     return Err(format!(
@@ -169,30 +184,40 @@ impl Editor {
             pieces.insert(face_index as u32, vec![face_index as u32, appended]);
             let next = remap_mesh(&mesh, &origins, &pieces)?;
             next.validate()?;
-            ids = self
-                .identities
-                .with_ids(|n| ids.split_faces(&mesh, &next, &origins, n))?;
+            if let Some(current) = &mut ids {
+                *current = self
+                    .identities
+                    .with_ids(|n| current.split_faces(&mesh, &next, &origins, n))?;
+            }
             if face_selection.contains(&(face_index as u32)) {
                 face_selection.push(appended);
             }
             mesh = next;
             cuts += 1;
         }
-        // Already connected, or nothing in common: nothing changes and no
-        // message (rule 14).
+        // No cut: nothing changes and no message.
         if cuts == 0 {
             return Ok(());
         }
         let before = self.scene.clone();
         let identities_before = self.identities.current.clone();
+        if ids.is_none() {
+            let edges = mesh.edge_counts();
+            self.scene
+                .selection
+                .edges
+                .retain(|edge| edges.contains_key(edge));
+        }
         self.scene.active_mut().ok_or("Select a mesh")?.mesh = mesh.into();
         self.scene.selection.faces = face_selection;
-        self.identities.current.meshes.insert(item_id, ids.into());
-        if let Err(e) = self
-            .scene
-            .validate()
-            .and_then(|()| self.identities.observe(&self.scene))
-        {
+        let checked = self.scene.validate().and_then(|()| match ids {
+            Some(ids) => {
+                self.identities.current.meshes.insert(item_id, ids.into());
+                self.identities.observe(&self.scene)
+            }
+            None => self.identities.invalidate_mesh(&self.scene, item_id),
+        });
+        if let Err(e) = checked {
             self.scene = before;
             self.identities.current = identities_before;
             return Err(e);

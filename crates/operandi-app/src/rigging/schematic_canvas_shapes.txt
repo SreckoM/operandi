@@ -9,12 +9,8 @@ zoom 1: rect (20.0,46.0)-(190.0,110.0) round CornerRadius { nw: 4, ne: 4, sw: 4,
 zoom 1: rect (20.0,46.0)-(190.0,110.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #00_00_00_00 stroke 1.0 #3C_3C_3C_FF Inside
 zoom 1: text (26.0,50.0) "Mesh" size 13.00 #E9_ED_F2_FF
 zoom 1: rect (20.0,46.0)-(190.0,49.0) round CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 } fill #6E_96_C8_FF stroke 0.0 #00_00_00_00 Outside
-zoom 1: circle (20.0,95.0) r 4.00 fill #00_00_00_00 stroke 1.5 #A0_A4_AA_FF
-zoom 1: text (28.0,88.5) "+" size 11.00 #E9_ED_F2_FF
 zoom 1: circle (190.0,77.0) r 4.00 fill #A0_A4_AA_FF stroke 0.0 #00_00_00_00
 zoom 1: text (155.3,70.5) "pos.X" size 11.00 #E9_ED_F2_FF
-zoom 1: circle (190.0,95.0) r 4.00 fill #00_00_00_00 stroke 1.5 #A0_A4_AA_FF
-zoom 1: text (175.8,88.5) "+" size 11.00 #E9_ED_F2_FF
 zoom 1: rect (620.0,46.0)-(790.0,128.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #1B_1B_1B_FF stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (620.0,46.0)-(790.0,128.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #00_00_00_00 stroke 2.0 #7F_B6_E6_FF Inside
 zoom 1: text (626.0,50.0) "Mesh (3)" size 13.00 #E9_ED_F2_FF
@@ -23,10 +19,6 @@ zoom 1: circle (620.0,77.0) r 4.00 fill #A0_A4_AA_FF stroke 0.0 #00_00_00_00
 zoom 1: text (628.0,70.5) "rot.Y" size 11.00 #E9_ED_F2_FF
 zoom 1: circle (620.0,95.0) r 4.00 fill #A0_A4_AA_FF stroke 0.0 #00_00_00_00
 zoom 1: text (628.0,88.5) "scl.Z" size 11.00 #E9_ED_F2_FF
-zoom 1: circle (620.0,113.0) r 4.00 fill #00_00_00_00 stroke 1.5 #A0_A4_AA_FF
-zoom 1: text (628.0,106.5) "+" size 11.00 #E9_ED_F2_FF
-zoom 1: circle (790.0,113.0) r 4.00 fill #00_00_00_00 stroke 1.5 #A0_A4_AA_FF
-zoom 1: text (775.8,106.5) "+" size 11.00 #E9_ED_F2_FF
 zoom 1: rect (320.0,46.0)-(490.0,124.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #3D_44_4F_FF stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (320.0,46.0)-(490.0,124.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #00_00_00_00 stroke 2.0 #7F_B6_E6_FF Inside
 zoom 1: text (326.0,50.0) "Math" size 13.00 #E9_ED_F2_FF
@@ -47,6 +39,22 @@ zoom 1: circle (395.0,167.0) r 4.00 fill #A0_A4_AA_FF stroke 0.0 #00_00_00_00
 zoom 1: text (403.0,160.5) "driver" size 11.00 #E9_ED_F2_FF
 zoom 1: circle (565.0,167.0) r 4.00 fill #A0_A4_AA_FF stroke 0.0 #00_00_00_00
 zoom 1: text (540.8,160.5) "out" size 11.00 #E9_ED_F2_FF
+zoom 1: circle (35.0,95.0) r 7.00 fill #2E_33_3B_FF stroke 1.5 #78_78_78_FF
+zoom 1: line (31.1,95.0) (38.8,95.0) stroke 1.50 #78_78_78_FF
+zoom 1: line (35.0,91.2) (35.0,98.8) stroke 1.50 #78_78_78_FF
+zoom 1: text (46.0,88.5) "IN" size 11.00 #78_78_78_FF
+zoom 1: circle (175.0,95.0) r 7.00 fill #2E_33_3B_FF stroke 1.5 #78_78_78_FF
+zoom 1: line (171.1,95.0) (178.9,95.0) stroke 1.50 #78_78_78_FF
+zoom 1: line (175.0,91.2) (175.0,98.8) stroke 1.50 #78_78_78_FF
+zoom 1: text (142.0,88.5) "OUT" size 11.00 #78_78_78_FF
+zoom 1: circle (635.0,113.0) r 7.00 fill #2E_33_3B_FF stroke 1.5 #78_78_78_FF
+zoom 1: line (631.2,113.0) (638.8,113.0) stroke 1.50 #78_78_78_FF
+zoom 1: line (635.0,109.2) (635.0,116.8) stroke 1.50 #78_78_78_FF
+zoom 1: text (646.0,106.5) "IN" size 11.00 #78_78_78_FF
+zoom 1: circle (775.0,113.0) r 7.00 fill #2E_33_3B_FF stroke 1.5 #78_78_78_FF
+zoom 1: line (771.2,113.0) (778.8,113.0) stroke 1.50 #78_78_78_FF
+zoom 1: line (775.0,109.2) (775.0,116.8) stroke 1.50 #78_78_78_FF
+zoom 1: text (742.0,106.5) "OUT" size 11.00 #78_78_78_FF
 zoom 0.5: rect (0.0,26.0)-(1000.0,640.0) round CornerRadius { nw: 0, ne: 0, sw: 0, se: 0 } fill #25_2A_31_FF stroke 0.0 #00_00_00_00 Outside
 zoom 0.5: bezier (105.0,61.5) (137.5,61.5) (137.5,68.5) (170.0,68.5) stroke 0.75 Solid(#78_7B_80_BF)
 zoom 0.5: path 3 points from (139.6,65.4) closed true fill #78_7B_80_BF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
@@ -58,12 +66,8 @@ zoom 0.5: rect (20.0,46.0)-(105.0,78.0) round CornerRadius { nw: 2, ne: 2, sw: 2
 zoom 0.5: rect (20.0,46.0)-(105.0,78.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #00_00_00_00 stroke 1.0 #3C_3C_3C_FF Inside
 zoom 0.5: text (23.0,48.0) "Mesh" size 6.50 #E9_ED_F2_FF
 zoom 0.5: rect (20.0,46.0)-(105.0,47.5) round CornerRadius { nw: 2, ne: 2, sw: 0, se: 0 } fill #6E_96_C8_FF stroke 0.0 #00_00_00_00 Outside
-zoom 0.5: circle (20.0,70.5) r 2.00 fill #00_00_00_00 stroke 1.5 #A0_A4_AA_FF
-zoom 0.5: text (24.0,67.5) "+" size 5.50 #E9_ED_F2_FF
 zoom 0.5: circle (105.0,61.5) r 2.00 fill #A0_A4_AA_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (87.7,58.5) "pos.X" size 5.50 #E9_ED_F2_FF
-zoom 0.5: circle (105.0,70.5) r 2.00 fill #00_00_00_00 stroke 1.5 #A0_A4_AA_FF
-zoom 0.5: text (97.9,67.5) "+" size 5.50 #E9_ED_F2_FF
 zoom 0.5: rect (320.0,46.0)-(405.0,87.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #1B_1B_1B_FF stroke 0.0 #00_00_00_00 Outside
 zoom 0.5: rect (320.0,46.0)-(405.0,87.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #00_00_00_00 stroke 2.0 #7F_B6_E6_FF Inside
 zoom 0.5: text (323.0,48.0) "Mesh (3)" size 6.50 #E9_ED_F2_FF
@@ -72,10 +76,6 @@ zoom 0.5: circle (320.0,61.5) r 2.00 fill #A0_A4_AA_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (324.0,58.5) "rot.Y" size 5.50 #E9_ED_F2_FF
 zoom 0.5: circle (320.0,70.5) r 2.00 fill #A0_A4_AA_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (324.0,67.5) "scl.Z" size 5.50 #E9_ED_F2_FF
-zoom 0.5: circle (320.0,79.5) r 2.00 fill #00_00_00_00 stroke 1.5 #A0_A4_AA_FF
-zoom 0.5: text (324.0,76.5) "+" size 5.50 #E9_ED_F2_FF
-zoom 0.5: circle (405.0,79.5) r 2.00 fill #00_00_00_00 stroke 1.5 #A0_A4_AA_FF
-zoom 0.5: text (397.9,76.5) "+" size 5.50 #E9_ED_F2_FF
 zoom 0.5: rect (170.0,46.0)-(255.0,85.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #3D_44_4F_FF stroke 0.0 #00_00_00_00 Outside
 zoom 0.5: rect (170.0,46.0)-(255.0,85.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #00_00_00_00 stroke 2.0 #7F_B6_E6_FF Inside
 zoom 0.5: text (173.0,48.0) "Math" size 6.50 #E9_ED_F2_FF
@@ -96,6 +96,22 @@ zoom 0.5: circle (207.5,106.5) r 2.00 fill #A0_A4_AA_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (211.5,103.5) "driver" size 5.50 #E9_ED_F2_FF
 zoom 0.5: circle (292.5,106.5) r 2.00 fill #A0_A4_AA_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (280.4,103.5) "out" size 5.50 #E9_ED_F2_FF
+zoom 0.5: circle (27.5,70.5) r 7.00 fill #2E_33_3B_FF stroke 1.5 #78_78_78_FF
+zoom 0.5: line (23.6,70.5) (31.4,70.5) stroke 1.50 #78_78_78_FF
+zoom 0.5: line (27.5,66.7) (27.5,74.3) stroke 1.50 #78_78_78_FF
+zoom 0.5: text (38.5,64.0) "IN" size 11.00 #78_78_78_FF
+zoom 0.5: circle (97.5,70.5) r 7.00 fill #2E_33_3B_FF stroke 1.5 #78_78_78_FF
+zoom 0.5: line (93.7,70.5) (101.3,70.5) stroke 1.50 #78_78_78_FF
+zoom 0.5: line (97.5,66.7) (97.5,74.3) stroke 1.50 #78_78_78_FF
+zoom 0.5: text (64.5,64.0) "OUT" size 11.00 #78_78_78_FF
+zoom 0.5: circle (327.5,79.5) r 7.00 fill #2E_33_3B_FF stroke 1.5 #78_78_78_FF
+zoom 0.5: line (323.6,79.5) (331.4,79.5) stroke 1.50 #78_78_78_FF
+zoom 0.5: line (327.5,75.7) (327.5,83.3) stroke 1.50 #78_78_78_FF
+zoom 0.5: text (338.5,73.0) "IN" size 11.00 #78_78_78_FF
+zoom 0.5: circle (397.5,79.5) r 7.00 fill #2E_33_3B_FF stroke 1.5 #78_78_78_FF
+zoom 0.5: line (393.6,79.5) (401.4,79.5) stroke 1.50 #78_78_78_FF
+zoom 0.5: line (397.5,75.7) (397.5,83.3) stroke 1.50 #78_78_78_FF
+zoom 0.5: text (364.5,73.0) "OUT" size 11.00 #78_78_78_FF
 zoom 2: rect (0.0,26.0)-(1000.0,640.0) round CornerRadius { nw: 0, ne: 0, sw: 0, se: 0 } fill #25_2A_31_FF stroke 0.0 #00_00_00_00 Outside
 zoom 2: bezier (360.0,108.0) (490.0,108.0) (490.0,136.0) (620.0,136.0) stroke 2.50 Solid(#78_7B_80_BF)
 zoom 2: path 3 points from (494.8,123.0) closed true fill #78_7B_80_BF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
@@ -103,12 +119,8 @@ zoom 2: rect (20.0,46.0)-(360.0,174.0) round CornerRadius { nw: 8, ne: 8, sw: 8,
 zoom 2: rect (20.0,46.0)-(360.0,174.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #00_00_00_00 stroke 1.0 #3C_3C_3C_FF Inside
 zoom 2: text (32.0,54.0) "Mesh" size 26.00 #E9_ED_F2_FF
 zoom 2: rect (20.0,46.0)-(360.0,52.0) round CornerRadius { nw: 8, ne: 8, sw: 0, se: 0 } fill #6E_96_C8_FF stroke 0.0 #00_00_00_00 Outside
-zoom 2: circle (20.0,144.0) r 8.00 fill #00_00_00_00 stroke 1.5 #A0_A4_AA_FF
-zoom 2: text (36.0,131.5) "+" size 22.00 #E9_ED_F2_FF
 zoom 2: circle (360.0,108.0) r 8.00 fill #A0_A4_AA_FF stroke 0.0 #00_00_00_00
 zoom 2: text (290.6,95.5) "pos.X" size 22.00 #E9_ED_F2_FF
-zoom 2: circle (360.0,144.0) r 8.00 fill #00_00_00_00 stroke 1.5 #A0_A4_AA_FF
-zoom 2: text (331.6,131.5) "+" size 22.00 #E9_ED_F2_FF
 zoom 2: rect (620.0,46.0)-(960.0,202.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #3D_44_4F_FF stroke 0.0 #00_00_00_00 Outside
 zoom 2: rect (620.0,46.0)-(960.0,202.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #00_00_00_00 stroke 2.0 #7F_B6_E6_FF Inside
 zoom 2: text (632.0,54.0) "Math" size 26.00 #E9_ED_F2_FF
@@ -127,3 +139,11 @@ zoom 2: rect (770.0,226.0)-(1110.0,232.0) round CornerRadius { nw: 8, ne: 8, sw:
 zoom 2: circle (770.0,288.0) r 10.00 fill #00_00_00_00 stroke 1.5 #7F_B6_E6_FF
 zoom 2: circle (770.0,288.0) r 8.00 fill #A0_A4_AA_FF stroke 0.0 #00_00_00_00
 zoom 2: text (786.0,275.5) "driver" size 22.00 #E9_ED_F2_FF
+zoom 2: circle (50.0,144.0) r 7.00 fill #2E_33_3B_FF stroke 1.5 #78_78_78_FF
+zoom 2: line (46.2,144.0) (53.8,144.0) stroke 1.50 #78_78_78_FF
+zoom 2: line (50.0,140.1) (50.0,147.9) stroke 1.50 #78_78_78_FF
+zoom 2: text (61.0,137.5) "IN" size 11.00 #78_78_78_FF
+zoom 2: circle (330.0,144.0) r 7.00 fill #2E_33_3B_FF stroke 1.5 #78_78_78_FF
+zoom 2: line (326.1,144.0) (333.9,144.0) stroke 1.50 #78_78_78_FF
+zoom 2: line (330.0,140.1) (330.0,147.9) stroke 1.50 #78_78_78_FF
+zoom 2: text (297.0,137.5) "OUT" size 11.00 #78_78_78_FF

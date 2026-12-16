@@ -40,6 +40,8 @@ These are the keys Operandi starts with. You can change any of them in the **Inp
 | Polygons | **3** |
 | Materials | **4** |
 | Items | **5** |
+| Pivot | **6** |
+| Center | **7** |
 | Drop Cube | **Escape** |
 | Vertex Map Set Value | **Shift+W** |
 | Bevel | **B** |

@@ -18,6 +18,7 @@ pub mod part_action_center;
 pub mod pivot_service;
 pub mod selection_axes;
 pub(crate) mod set_position;
+pub(crate) mod symmetrize_region;
 pub mod symmetrize_tool;
 pub mod symmetry;
 pub mod symmetry_fix;

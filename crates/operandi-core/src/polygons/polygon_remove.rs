@@ -252,6 +252,25 @@ impl Editor {
             .ok_or("Select a mesh before Delete")?
             .mesh;
         let selection = &self.scene.selection;
+        // #1502: nothing selected in the mode = everything (the shared
+        // "nothing selected = everything" rule, Jason 2026-12-06, as Cut
+        // and Copy): every polygon, curve and point of the active mesh
+        // goes, hidden ones too.
+        let nothing = match selection.mode {
+            Mode::Polygon => selection.faces.is_empty(),
+            Mode::Vertex => selection.vertices.is_empty(),
+            Mode::Edge => selection.edges.is_empty(),
+            _ => false,
+        };
+        if nothing {
+            let faces: Vec<u32> = (0..mesh.faces.len() as u32).collect();
+            let points: Vec<u32> = (0..mesh.vertices.len() as u32).collect();
+            if faces.is_empty() && points.is_empty() {
+                return Err("Nothing to delete: the mesh is empty".into());
+            }
+            let out = delete_geometry(mesh, &faces, &points)?;
+            return self.publish_vertex_edit(item, out, "Delete", Vec::new());
+        }
         // #1443: selected points leave the curves that use them first, so
         // they become unused and go with the rest. (Before the polygons
         // using them are listed: a curve left too short is gone.)
@@ -261,16 +280,8 @@ impl Editor {
         };
         let mesh = curves_cut.as_ref().unwrap_or(mesh);
         let (faces, points) = match selection.mode {
-            Mode::Polygon => {
-                if selection.faces.is_empty() {
-                    return Err("Select polygons before Delete".into());
-                }
-                (selection.faces.clone(), Vec::new())
-            }
+            Mode::Polygon => (selection.faces.clone(), Vec::new()),
             Mode::Vertex => {
-                if selection.vertices.is_empty() {
-                    return Err("Select points before Delete".into());
-                }
                 if selection
                     .vertices
                     .iter()

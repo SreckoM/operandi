@@ -235,3 +235,24 @@ fn symmetry_cleans_both_sides_in_one_step() {
     assert!(mesh(&e).vertices.is_empty());
     assert!(mesh(&e).faces.is_empty());
 }
+
+/// #1502: nothing selected in Vertex, Edge or Polygon mode deletes the
+/// whole active mesh, the stray line and any loose point included, as one
+/// undo step ("nothing selected = everything", as Cut and Copy).
+#[test]
+fn nothing_selected_deletes_everything_in_every_component_mode() {
+    for mode in [Mode::Vertex, Mode::Edge, Mode::Polygon] {
+        let mut source = quad_and_stray_edge();
+        source.vertices.push(DVec3::new(9., 9., 9.)); // a loose point
+        let mut e = editor(source.clone(), mode);
+        command_exec::run(&mut e, "delete", &Map::new()).unwrap();
+        assert!(mesh(&e).vertices.is_empty(), "{mode:?}");
+        assert!(mesh(&e).faces.is_empty(), "{mode:?}");
+        assert_eq!(e.history.undo.last().unwrap().label, "Delete");
+        e.dispatch(Command::Undo).unwrap();
+        assert_eq!(*mesh(&e), source, "{mode:?}");
+        // An empty mesh has nothing to delete and stays as it was.
+        let mut empty = editor(Mesh::default(), mode);
+        assert!(command_exec::run(&mut empty, "delete", &Map::new()).is_err());
+    }
+}

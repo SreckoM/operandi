@@ -783,9 +783,8 @@ impl Operandi {
         let r = press.r;
         let modifiers = press.modifiers;
         // Armed Edge panel tool (Add Loop / Add Point): a click on
-        // an edge adds one; Ctrl places it at the middle, Shift
-        // is an ordinary click (AL-PHY-02/03), and Command does
-        // nothing and opens no menu (AL-PHY-04).
+        // an edge starts the tool (UIC-77). Command does nothing
+        // and opens no menu (AL-PHY-04).
         if self.edge_click.is_some() && modifiers.mac_cmd && input::navigation(modifiers).is_none()
         {
             return true;
@@ -795,7 +794,7 @@ impl Operandi {
             && !self.editor_owned_input
             && !self.text_editor_focused(ui.ctx())
         {
-            let (taken, slide) = self.edge_click_at(pos, r, modifiers.ctrl);
+            let (taken, slide) = self.edge_insert_press(pos, r, modifiers);
             if let Some(kind) = slide {
                 self.navigation = Some(input::Navigation {
                     kind,

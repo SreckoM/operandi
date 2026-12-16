@@ -94,7 +94,7 @@ pub(crate) mod meshop_text;
 pub(crate) mod meshop_thicken;
 pub mod meshop_tool_chain;
 pub mod meshop_tool_pipe;
-pub(crate) mod meshop_transform_effector;
+pub mod meshop_transform_effector;
 pub(crate) mod meshop_twist;
 pub mod meshop_types;
 pub(crate) mod meshop_uv_flip;

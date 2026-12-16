@@ -1,4 +1,4 @@
-//! MP-C04 Polygon Triple (TRI-001..004): replace each explicitly selected
+//! MP-C04 Polygon Triple (TRI-001..004): replace each targeted
 //! simple polygon of the active mesh (nonplanar ones are triangulated in their
 //! best-fit plane) with `n - 2` triangles over its
 //! existing boundary vertices, as one undoable edit.
@@ -27,7 +27,8 @@
 //! never used, since it would make a non-manifold edge; if every remaining ear
 //! needs such a diagonal the whole edit is refused. Ear search is O(n²) for a
 //! convex n-gon and at worst O(n³) within the 4096-corner face budget.
-use crate::{Editor, Face, Mesh, MeshAttributes, Mode, Result, TypedMap};
+use crate::meshops::mesh_stack_editor::DIRECT_EDIT_REFUSED;
+use crate::{Editor, Face, Mesh, MeshAttributes, Mode, Protection, Result, TypedMap};
 use glam::{DVec2, DVec3};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -601,9 +602,8 @@ pub(crate) fn triple_faces_with_refusals(
 }
 
 impl Editor {
-    /// Read-only TRI-001 eligibility: idle editor, visible active mesh,
-    /// Polygon mode and a nonempty explicit polygon selection (never implicit
-    /// all). Returns the active item and selection order.
+    /// Read-only TRI-001 eligibility: idle editor, visible active mesh and
+    /// Polygon mode. Returns the active item and the ordered targets.
     pub fn triple_target(&self) -> Result<(u64, Vec<u32>)> {
         if self.i2_active() {
             return Err("Finish or Cancel the Extrude stage before Triple".into());
@@ -615,21 +615,42 @@ impl Editor {
         if self.scene.selection.mode != Mode::Polygon {
             return Err("Triple requires Polygon selection mode".into());
         }
-        let item = self.scene.active().ok_or("Select a mesh before Triple")?;
+        let item = self
+            .scene
+            .active()
+            .filter(|item| item.is_mesh())
+            .ok_or("Select a mesh before Triple")?;
         if !self.scene.shows(item) {
             return Err("Show the mesh before Triple".into());
         }
-        if self.scene.selection.faces.is_empty() {
-            return Err("Select polygons before Triple".into());
-        }
-        Ok((item.id, self.scene.selection.faces.to_vec()))
+        let selected = &self.scene.selection.faces;
+        let targets = if selected.is_empty() {
+            if item.mesh_stack.is_some() && self.base_edit != Some(item.id) {
+                return Err(DIRECT_EDIT_REFUSED.into());
+            }
+            let mesh = &item.mesh;
+            let protection = Protection::of(mesh, &item.elements);
+            (0..mesh.faces.len() as u32)
+                .filter(|&face| {
+                    !mesh.is_polyline(face as usize)
+                        && !mesh.attributes.degenerate_faces.contains(&face)
+                        && !protection.as_ref().is_some_and(|p| p.face_blocked(face))
+                })
+                .collect()
+        } else {
+            selected.to_vec()
+        };
+        Ok((item.id, targets))
     }
     /// One atomic edit. Untouched faces keep their indices and identities;
-    /// the selection becomes the resulting triangles in source selection order.
+    /// an explicit selection becomes the resulting triangles in selection order.
     pub(crate) fn triple(&mut self) -> Result<()> {
-        let (item_id, selected) = self.triple_target()?;
+        let (item_id, targets) = self.triple_target()?;
+        if targets.is_empty() {
+            return Ok(());
+        }
         let source: Mesh = (*self.scene.active().ok_or("Select a mesh")?.mesh).clone();
-        let Some(outcome) = triple_faces(&source, &selected)? else {
+        let Some(outcome) = triple_faces(&source, &targets)? else {
             return Ok(());
         };
         let ids = self
@@ -642,7 +663,10 @@ impl Editor {
         let split = self
             .identities
             .with_ids(|next| ids.split_faces(&source, &outcome.mesh, &outcome.origins, next))?;
-        let faces = selected
+        let faces = self
+            .scene
+            .selection
+            .faces
             .iter()
             .flat_map(|f| outcome.pieces.get(f).cloned().unwrap_or_else(|| vec![*f]))
             .collect();

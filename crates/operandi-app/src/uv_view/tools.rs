@@ -31,7 +31,8 @@ fn picks(mode: TweakMode) -> (bool, bool, bool) {
 
 /// The proxy element under `p` (screen): in Automatic mode a point near the
 /// pointer, else an edge near it, else the polygon it is inside; the
-/// fixed modes pick only their kind (UVT-131).
+/// fixed modes pick only their kind (UVT-131). Only eligible components
+/// can supply the press location that starts the drag (UIC-77).
 pub(super) fn pick(
     proxy: &UvProxy,
     mode: TweakMode,
@@ -48,7 +49,7 @@ pub(super) fn pick(
     if points
         && let Some((v, _)) = (0..mesh.vertices.len() as u32)
             .map(|v| (v, screen(v).distance(p)))
-            .filter(|(_, d)| *d <= POINT_PICK)
+            .filter(|(v, d)| *d <= POINT_PICK && proxy.allows_tweak(TweakElement::Vertex(*v)))
             .min_by(|a, b| a.1.total_cmp(&b.1))
     {
         return Some(TweakElement::Vertex(v));
@@ -62,7 +63,7 @@ pub(super) fn pick(
                 (0..v.len()).map(move |i| (v[i], v[(i + 1) % v.len()]))
             })
             .map(|(a, b)| ((a, b), segment_distance(p, screen(a), screen(b))))
-            .filter(|(_, d)| *d <= EDGE_PICK)
+            .filter(|&((a, b), d)| d <= EDGE_PICK && proxy.allows_tweak(TweakElement::Edge(a, b)))
             .min_by(|a, b| a.1.total_cmp(&b.1))
     {
         return Some(TweakElement::Edge(a.min(b), a.max(b)));
@@ -74,13 +75,13 @@ pub(super) fn pick(
             .iter()
             .enumerate()
             .rev()
-            .find(|(_, f)| {
+            .find(|(i, f)| {
                 let poly: Vec<DVec2> = f
                     .vertices
                     .iter()
                     .map(|&v| mesh.vertices[v as usize].truncate())
                     .collect();
-                point_in_polygon(at, &poly)
+                point_in_polygon(at, &poly) && proxy.allows_tweak(TweakElement::Polygon(*i as u32))
             })
             .map(|(f, _)| TweakElement::Polygon(f as u32));
     }
@@ -137,6 +138,9 @@ impl Operandi {
     ) -> Option<(TweakGrab, Option<usize>)> {
         let grab = uv.tweak_clicked?;
         let proxy = self.editor.uv_tool_proxy()?;
+        if grab.item != proxy.item || !proxy.allows_tweak(grab.element) {
+            return None;
+        }
         let c = uv.to_screen(r, Self::uv_element_middle(&proxy, grab.element)?);
         let on = |a: Pos2, b: Pos2| super::segment_distance(p, a, b) <= super::GRAB;
         if c.distance(p) <= super::GRAB + 2. {

@@ -13,7 +13,9 @@ use crate::mesh_stack_builtin::{check, choice};
 use crate::mesh_stack_tools::{chosen_edges, hidden};
 use crate::meshop_types::{Field, FieldKind, OpContext, OpDef, SelElement, Typed, TypedOp};
 use crate::topology::edge_key;
-use crate::vertex_normals::{NormalOptions, convert_to_hard_edges, harden, soften};
+use crate::vertex_normals::{
+    NormalOptions, convert_to_hard_edges, hard_edges, harden, set_hard, soften,
+};
 use crate::{Mesh, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -83,6 +85,17 @@ impl TypedOp for HardEdgeConvertOp {
     fn run(&self, ctx: &OpContext) -> Result<Mesh> {
         let smoothing = crate::shading::SmoothingSettings::default();
         let mut out = convert_to_hard_edges(ctx.input, &smoothing, self.remove_smgp)?;
+        if ctx.selection.is_some() {
+            // G5 (MFP-11): with a Selection, only the chosen edges become
+            // hard; the others keep what they had (provisional, MFP-Q6).
+            let chosen: BTreeSet<(u32, u32)> = chosen_edges(ctx)
+                .into_iter()
+                .map(|(a, b)| edge_key(a, b))
+                .collect();
+            let mut hard = hard_edges(ctx.input);
+            hard.extend(hard_edges(&out).intersection(&chosen).copied());
+            set_hard(&mut out, hard);
+        }
         if self.remove_normal {
             out.attributes.corner_normals.clear();
             out.attributes.normal_map_order.clear();
@@ -111,7 +124,9 @@ pub(crate) fn entries() -> Vec<Arc<dyn OpDef>> {
                 "hardedgeconvert.meshop.item",
                 "Hard Edge Convert",
                 "Edit",
-                false,
+                // G5 (MFP-11): an edge Selection input; none means
+                // every edge.
+                true,
                 vec![
                     check("removeNormal", "Remove Normal Map"),
                     check("removeSMGP", "Remove Smoothing Groups"),

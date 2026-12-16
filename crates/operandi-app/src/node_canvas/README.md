@@ -51,8 +51,13 @@ editor uses yet, which fails the build once it is no longer needed.
 - `dots.rs` (node graph 1.5, #1387): where a box's port dots sit.
   Expanded boxes keep their rows; a `Display::Compact` box gets one dot
   per edge that has wires, on the edge facing its neighbours (free sides,
-  NG-77, inputs only on upstream edges), plus the hover fan (`Fan`,
-  NG-78) of every port, or the ports that accept the wire being drawn.
+  NG-77, inputs only on upstream edges), a hollow dot on the default
+  edge for each `Port::declared` port with no wire, plus the hover fan (`Fan`,
+  NG-78) of every port, or the ports that accept the wire being drawn:
+  a fan port with a dot on the box gets a fan dot on top of it (the
+  painter labels it), the others are buttons under the box (`Dot::button`,
+  the "+" affordances). `CanvasInput::outside_wire` fans and hovers for a
+  wire the level drags from outside the canvas (the rig's channel menu).
   `ScreenGeometry::with_fan` / `port_dot` / `end_dot` read them; a wire
   leaves straight out of its dot's edge (`curve_between`, NG-130).
 - `paint.rs`: drawing. `paint_fan.rs` draws the fan's pills, the
@@ -60,6 +65,14 @@ editor uses yet, which fails the build once it is no longer needed.
   colour and dot shape (placeholder colours, NG-110).
 
 ## Gotchas
+
+- `PortDrag::Hold` makes a press on a port do nothing on the canvas
+  until it is let go (`Gesture::Hold`): the level acts on the press
+  itself (the rig's "+" opens its channel menu under the pointer). While
+  a press that began on the canvas is held, the fan follows the press
+  point, not the pointer, so a menu the press opened over the canvas
+  doesn't take the fan (and the pressed fan dot) away before the drag
+  starts.
 
 - The ✕ that removes a port (`Port::removable`, NG-128b) is hit-tested
   from where the *last* frame drew it (`CanvasState::marks`, returned by
@@ -99,3 +112,8 @@ editor uses yet, which fails the build once it is no longer needed.
 board's options, each on and off), `style_tests.rs` and `canvas_tests.rs`
 (real egui input, and drawing odd models), `marking_tests.rs` (selection
 drags, the cut line and chain drags).
+
+- `Display::Pin` is a box drawn as nothing but its dot, centred on the
+  edge the flow gives its side; the level paints its label in the box
+  extras. `CanvasModel::links` are dashed links painted under the wires
+  between two boxes (nodegraph port links, NG-127d).

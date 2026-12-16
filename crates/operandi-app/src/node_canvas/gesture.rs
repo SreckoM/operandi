@@ -133,6 +133,9 @@ enum Gesture {
     },
     /// The cut line (NG-184a), on screen.
     Cut { from: Pos2, at: Pos2 },
+    /// A press on a port the level handles itself (`PortDrag::Hold`):
+    /// nothing happens until it is let go.
+    Hold,
     /// `at` is the loose end on screen.
     DrawWire {
         from: PortRef,
@@ -287,6 +290,7 @@ impl CanvasState {
             // nothing (a cut still reports, so the level's tool resets).
             Gesture::Mark { .. } => vec![],
             Gesture::Cut { .. } => vec![CanvasEvent::Cut { wires: vec![] }],
+            Gesture::Hold => vec![],
         }
     }
 
@@ -417,6 +421,10 @@ impl CanvasState {
                     self.gesture = pan;
                     return vec![];
                 }
+                PortDrag::Hold => {
+                    self.gesture = Gesture::Hold;
+                    return vec![];
+                }
             }
         }
         let movable = hits
@@ -491,6 +499,7 @@ impl CanvasState {
                 }
             }
             Gesture::Cut { at, .. } => *at = f.pos.unwrap_or(*at),
+            Gesture::Hold => {}
         }
         vec![]
     }

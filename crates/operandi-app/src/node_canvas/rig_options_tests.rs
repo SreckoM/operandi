@@ -219,6 +219,7 @@ fn painted(model: &CanvasModel, style: &CanvasStyle, zoom: f32) -> Vec<Shape> {
                 nav: &SimpleNav,
                 accepts: &accepts,
                 tool: None,
+                outside_wire: None,
             };
             show(ui, &mut state, &mut view, &input);
         });

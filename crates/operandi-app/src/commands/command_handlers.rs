@@ -889,6 +889,9 @@ fn schematic_panels(r: &mut Commands) {
     on(r, &["operandi.graph.panels"], |a, _| {
         a.status = a.schematic_panels_text()
     });
+    on_words(r, &["operandi.graph.portLinks"], |a, c| {
+        a.graph_port_links_command(c.rest)
+    });
     on_words(r, &["operandi.graph.tool"], |a, c| {
         a.graph_tool_command(c.rest)
     });

@@ -212,6 +212,12 @@ pub(super) struct RigModel {
 }
 
 impl RigModel {
+    /// A wire that is only drawn: it selects nothing.
+    pub(super) fn push_display_wire(&mut self, wire: Wire) {
+        self.model.wires.push(wire);
+        self.wires.push(None);
+    }
+
     /// What selecting canvas wire `i` selects; `None` for a kit driver's.
     pub(super) fn wire_key(&self, i: usize) -> Option<WireSelection> {
         self.wires.get(i).cloned().flatten()
@@ -348,18 +354,26 @@ fn rig_box(
                 name: port.clone(),
                 side: side(output),
                 y,
-                label: Some(port.clone()),
+                // The "+" buttons read IN and OUT (Sylvain, 2026-12-15).
+                label: Some(match (port == ADD, output) {
+                    (true, false) => "IN".to_owned(),
+                    (true, true) => "OUT".to_owned(),
+                    _ => port.clone(),
+                }),
                 label_colour: None,
                 colour,
-                // Only a drag from an output draws a wire; one from an
-                // input moves its node (or pans off it).
-                drag: if output {
-                    PortDrag::StartWire
+                // "+" opens its channel menu on the press (it holds the
+                // pointer). A drag from any other port draws a wire, from
+                // an input as from an output (Sylvain, 2026-12-16).
+                drag: if port == ADD {
+                    PortDrag::Hold
                 } else {
-                    PortDrag::None
+                    PortDrag::StartWire
                 },
                 drops_ignored: false,
                 removable: mapped(port, output),
+                declared: port != ADD,
+                button: port == ADD,
             });
         }
     }
@@ -443,7 +457,20 @@ impl Operandi {
             expanded: self.schematic.expanded.as_deref(),
             metrics: &metrics,
         };
-        let built = rig_model(ui, &look, view, &lit);
+        let mut built = rig_model(ui, &look, view, &lit);
+        super::schematic_ng_ports::add_instances(
+            ui,
+            &look,
+            view,
+            page,
+            &self.schematic.selected_nodes,
+            (
+                self.ui_preferences.rig_vertical,
+                self.ui_preferences.graph_port_links,
+                self.schematic.port_hover,
+            ),
+            &mut built,
+        );
         let fit = self
             .schematic
             .fit
@@ -458,6 +485,7 @@ impl Operandi {
             nav: &PresetNav(&self.input_preferences),
             accepts: &accepts,
             tool: Some(self.schematic_tool()),
+            outside_wire: self.schematic.menu_wire.as_ref().map(|w| w.from.clone()),
         };
         let (pan, zoom) = self.schematic.view(page);
         let mut canvas_view = CanvasView {
@@ -472,15 +500,39 @@ impl Operandi {
             .filter_map(|n| Some((n.key.as_str(), n.detail.as_deref()?)))
             .collect();
         let weak = ui.visuals().weak_text_color();
-        let mut extras = |_: &mut Ui, f: BoxFrame| paint_detail(&f, &details, &metrics, weak);
+        let rings = super::schematic_ng_ports::rings(
+            &self.editor.scene,
+            &view.schematic,
+            self.schematic.port_hover,
+        );
+        let vertical = self.ui_preferences.rig_vertical;
+        let mut extras = |_: &mut Ui, f: BoxFrame| {
+            paint_detail(&f, &details, &metrics, weak);
+            if let Some(ring) = rings.get(f.canvas_box.id.0.as_str()) {
+                super::schematic_ng_ports::paint_ring(&f, *ring, vertical);
+            }
+        };
         let state = &mut self.schematic.canvas;
         let shown = show_with_box_extras(ui, state, &mut canvas_view, &input, fit, &mut extras);
         self.schematic
             .set_view(page, canvas_view.pan, canvas_view.zoom);
+        self.schematic.transform = Some(shown.transform);
         self.schematic_dropped_channels(ui, &shown, &built, page, view, lines);
         self.schematic_dropped_items(ui, &shown, page, view, lines);
+        self.schematic_add_pressed(&shown, &view.schematic);
+        self.schematic.wire_target =
+            self.schematic.menu_wire.as_ref().and_then(|w| {
+                super::schematic_menu_wire::wire_target(w, shown.hover.port.as_ref())
+            });
         self.schematic_events(&shown, &built, page, view, &metrics, lines);
         self.schematic_hover(&shown, view);
+        self.schematic.port_hover = shown
+            .hover
+            .node
+            .as_ref()
+            .and_then(|b| operandi_core::rigging::graph_ports::parse_key(&b.0))
+            .map(|(id, _)| id);
+        self.schematic_port_properties(ui, shown.response.rect, view, lines);
         self.schematic_note(ui, &shown);
         let mid = shown.transform.to_page(shown.response.rect.center());
         self.schematic.centre = [mid.x, mid.y];
@@ -623,24 +675,56 @@ impl Operandi {
                     for (key, at) in &mut places {
                         *at = built.saved_place(key, *at);
                     }
-                    let line = self.schematic_save_line(page, view, &places);
-                    lines.push(line);
+                    // Nodegraph port instances move by their own command.
+                    Self::schematic_port_moves(page, &mut places, lines);
+                    if !places.is_empty() {
+                        let line = self.schematic_save_line(page, view, &places);
+                        lines.push(line);
+                    }
                 }
                 CanvasEvent::WireDropped {
                     from,
                     drop: WireDrop::Compatible { to },
                     ..
-                } if to.side == Side::Input => {
+                } if to.side != from.side => {
+                    // Drawn from either end: the output feeds the input.
+                    let (out, inp) = if from.side == Side::Output {
+                        (from, to)
+                    } else {
+                        (to, from)
+                    };
+                    // From a nodegraph port's giving instance: one more
+                    // input fed from it (NG-189).
+                    if self.schematic_port_dropped(page, view, out, inp, lines) {
+                        continue;
+                    }
                     let pointer = shown.response.hover_pos();
                     let model = &view.schematic;
-                    let (from_key, to_key) = (&from.node.0, &to.node.0);
+                    let (from_key, to_key) = (&out.node.0, &inp.node.0);
                     self.schematic_drop(
-                        model, from_key, &from.port, to_key, &to.port, pointer, lines,
+                        model, from_key, &out.port, to_key, &inp.port, pointer, lines,
                     );
+                }
+                // NG-188: an output's wire let go on empty background
+                // offers a new nodegraph port; NG-189: an input's lists
+                // the ports it can use.
+                CanvasEvent::WireDropped {
+                    from,
+                    lifted: None,
+                    drop: WireDrop::Empty,
+                } if operandi_core::rigging::graph_ports::parse_key(&from.node.0).is_none() => {
+                    if let Some(at) = shown.response.ctx.input(|i| i.pointer.latest_pos()) {
+                        self.schematic_port_draft(from, at, shown.transform);
+                        self.schematic_port_choice_open(from, at, shown.transform);
+                    }
                 }
                 CanvasEvent::Clicked(hits) if !stub_double => {
                     let at = shown.response.hover_pos();
-                    if self.schematic_add_clicked(hits, &view.schematic, at) {
+                    // A click while the channel menu is open only closes
+                    // it; it doesn't also select or deselect.
+                    if self.schematic_add_clicked(hits, &view.schematic, at)
+                        || self.schematic.pick.is_some()
+                    {
                         continue;
                     }
                     self.schematic_clicked(hits, built, mods, lines);
@@ -729,6 +813,10 @@ impl Operandi {
             for w in model.wires.iter().filter(|w| w.from == n.key) {
                 tip.push_str(&format!("\nDrives {} {}", label(&w.to), w.to_port));
             }
+            shown.response.clone().on_hover_text_at_pointer(tip);
+        } else if let Some(tip) =
+            hovered.and_then(|k| super::schematic_ng_ports::port_tip(&self.editor.scene, view, k))
+        {
             shown.response.clone().on_hover_text_at_pointer(tip);
         } else if let Some(stub) = stub_of(view, &shown.hover) {
             shown.response.clone().on_hover_text_at_pointer(format!(
