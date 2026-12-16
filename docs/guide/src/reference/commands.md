@@ -2,7 +2,7 @@
 <!-- Written by crates/operandi-app/src/commands/guide_commands_tests.rs from the command registry. Don't edit by hand: run OPERANDI_BLESS_GUIDE=1 scripts/check-fast.sh guide_commands -->
 # Commands
 
-Every button, menu entry, key and script in Operandi runs a command. This page lists all 1503 of them: 1067 script commands (dotted names such as `poly.flip`) and 436 action phrases (the plain names the **Input Map** and menus use, such as `Grow`). It is made from Operandi's own command list, so it matches the version it came with.
+Every button, menu entry, key and script in Operandi runs a command. This page lists all 1504 of them: 1068 script commands (dotted names such as `poly.flip`) and 436 action phrases (the plain names the **Input Map** and menus use, such as `Grow`). It is made from Operandi's own command list, so it matches the version it came with.
 
 ## How to run a command
 
@@ -1535,6 +1535,7 @@ Typing `help <command>` in the command line shows one command's help, and `comma
 | `operandi.kit.reload` | Reads the Kits folder again, after adding or changing a kit by hand. Not undoable. | `operandi.kit.reload` |
 | `operandi.kit.remove id:text` | Removes a kit (id:): turns it off, deletes its folder from the Kits folder and forgets it in kits.toml. Not undoable. | `operandi.kit.remove id:off_import` |
 | `operandi.kit.tool id:text` | Starts or drops a running kit's viewport tool. Needs the window. | `operandi.kit.tool id:loom_worker` |
+| `operandi.lwoLink [action:status\|create\|import\|reconnect\|checkpoint\|send\|receive\|detach=status] [file:path] [shot:path] [channels:text=geometry] [replace:bool=false]` | Link selected meshes to an LWO3 file or transfer selected channels. Sends publish new copies. Use status to check both sides. | `operandi.lwoLink action:status` |
 | `operandi.obj.import [filename:path] [units:m\|cm\|mm\|in] [groups:bool] [into:new\|current=new]` | Imports an OBJ file with these options and never asks: units m/cm/mm/in (the unit the file's numbers are in) and groups true/false (every g group its own mesh, not only every o object); either left out follows Preferences > File I/O > Wavefront OBJ. into:new (default) opens it as a new unsaved scene, into:current adds it to this one. Without a filename opens the file panel, whose OBJ files ask the Import OBJ options. | `operandi.obj.import` |
 | `operandi.project.new [path:path] [name:text]` | Makes a project folder at path: called name: and sets it; without path: opens the New Project dialog. Needs the window. | `operandi.project.new` |
 | `operandi.project.openRecent [index:int]` | Sets the project to Recent Projects' entry index: (from 0, newest first). Needs the window. | `operandi.project.openRecent index:0` |
