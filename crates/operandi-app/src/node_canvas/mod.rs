@@ -32,6 +32,8 @@ pub(crate) mod paint_fan;
 pub(crate) mod port_looks;
 #[cfg(test)]
 pub(crate) mod rig_options_tests;
+#[cfg(test)]
+pub(crate) mod robustness_tests;
 pub(crate) mod style;
 #[cfg(test)]
 pub(crate) mod style_tests;
