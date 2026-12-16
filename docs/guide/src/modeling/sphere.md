@@ -116,8 +116,9 @@ You can also add a Sphere as a step of a mesh's **Mesh Stack**: choose
 list. It has the same properties as the tool, and the tool and the stack
 step build exactly the same sphere from the same values, so you can
 change it later without rebuilding the mesh. A **Falloff** step below it in the stack shapes it (see Mesh Stack tool
-steps): its **Falloff** rows work as above, with that step's falloff. Rows that only steer the
-tool's handles (**Handle Mode**, **Min** and **Max**) aren't there. Scripts
+steps): its **Falloff** rows work as above, with that step's falloff. **Handle Mode** only steers the tool's handles, so it isn't there. On the step, **Min** and **Max** don't change **Position** or **Size**: a side you set away from its starting value sits exactly there, and a side left at its starting value follows **Position** and **Size**. The step also has **Polygon Type** (**Face**, **Subdivs** or
+**Catmull-Clark**), which the tool doesn't offer yet; a new step starts at
+the **Default Primitive Polygon** preference. Scripts
 add it with `meshop.create type:prim.sphere.item`.
 
 With the step selected in the stack and no tool on, its handles show in the
