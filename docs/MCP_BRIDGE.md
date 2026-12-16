@@ -79,10 +79,14 @@ claude mcp add operandi-live -- /path/to/target/debug/operandi-mcp --attach
 - **Toggle:** Window > MCP Bridge (checkmark). While on, the window title ends
   in `· MCP` (`· MCP 2` and so on for a later copy, below) and the status
   bar names the socket.
-- **Socket:** a Unix domain socket, owner-only (0600), at
-  `$TMPDIR/operandi-mcp.sock` or `OPERANDI_MCP_SOCKET`. Not a network port:
-  nothing off the machine, and no other user on it, can connect. A stale
-  socket from a crash is replaced. macOS and Linux only for now.
+- **Socket:** a Unix domain socket at `$TMPDIR/operandi-mcp.sock` (Windows:
+  `%TEMP%\operandi-mcp.sock`) or `OPERANDI_MCP_SOCKET`. Not a network port:
+  nothing off the machine, and no other user on it, can connect. On macOS
+  and Linux the file is owner-only (0600). On Windows (10 version 1803 or
+  later, which have AF_UNIX sockets) it gets a protected access list with
+  one entry, full control for the user running the app, and nothing
+  inherited from its folder; Windows checks that list on every connect
+  (`socket_access.rs`). A stale socket from a crash is replaced.
 - **Several copies at once** (2026-12-04): a copy that finds the default
   socket live takes the next free one, `operandi-mcp-2.sock`, `-3` and so on
   (up to 16), and its title says `· MCP 2`. A copy launched with
@@ -90,7 +94,8 @@ claude mcp add operandi-live -- /path/to/target/debug/operandi-mcp --attach
   `--attach` with no argument connects to the lowest-numbered running copy
   (and says so on stderr when there are several); `--attach 2` picks the
   second; `--list` shows them all. A socket is "running" while its
-  `<socket>.lock` is locked; the lock also holds the serving process id.
+  `<socket>.lock` is locked; the lock also holds the serving process id
+  (on Windows, where a locked file can't be read, `<socket>.pid` does).
   Copies share one data folder: the Render window's Recent Frames are
   safe to share (each render claims its own slot id, and saving the list
   keeps the other copies' renders), but preferences are still written

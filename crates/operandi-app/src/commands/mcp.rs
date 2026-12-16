@@ -10,11 +10,11 @@
 //! builds (an always-open control port is not something to ship switched
 //! on). `OPERANDI_MCP=1` or `=0` overrides the default at launch.
 //!
-//! The server listens on a Unix socket, so on Windows the bridge can't be
-//! switched on yet and nothing reaches the request handling below. It is
-//! kept compiling there (not cfg'd out) so a Windows transport only has to
-//! feed `mcp_queue`.
-#![cfg_attr(not(unix), allow(dead_code))]
+//! The server listens on a Unix domain socket: macOS, Linux, and Windows
+//! (AF_UNIX, Windows 10 1803 and later). On any other system the bridge
+//! can't be switched on and nothing reaches the request handling below; it
+//! is kept compiling there (not cfg'd out).
+#![cfg_attr(not(any(unix, windows)), allow(dead_code))]
 use crate::*;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -30,7 +30,7 @@ const RENDER_WAIT: f64 = 120.;
 
 #[derive(Default)]
 pub(crate) struct McpState {
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     server: Option<operandi_mcp::server::Server>,
     /// Why the last attempt to switch on failed, shown in the status bar.
     pub error: Option<String>,
@@ -115,20 +115,20 @@ pub(crate) fn packaged_release() -> bool {
 
 impl McpState {
     pub fn is_on(&self) -> bool {
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         return self.server.is_some();
-        #[cfg(not(unix))]
+        #[cfg(not(any(unix, windows)))]
         false
     }
     pub fn available() -> bool {
-        cfg!(unix)
+        cfg!(any(unix, windows))
     }
 }
 
 impl Operandi {
     /// Switch the bridge on or off and say so in the status bar.
     pub(crate) fn set_mcp(&mut self, ctx: &Context, on: bool) {
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         {
             if on == self.mcp.is_on() {
                 return;
@@ -161,10 +161,10 @@ impl Operandi {
                 }
             }
         }
-        #[cfg(not(unix))]
+        #[cfg(not(any(unix, windows)))]
         {
             let _ = (ctx, on);
-            self.status = "MCP bridge needs macOS or Linux".into();
+            self.status = "MCP bridge needs macOS, Linux or Windows 10 (1803) or later".into();
         }
     }
 
@@ -191,7 +191,7 @@ impl Operandi {
             self.mcp_screenshot(tag, &image, ctx.pixels_per_point());
         }
         self.mcp_check_waiting();
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         {
             let requests = match &self.mcp.server {
                 Some(server) => server.take_requests(),
@@ -1028,7 +1028,7 @@ impl Operandi {
     /// on the second address, so the person can tell which copy an agent's
     /// `--attach 2` reaches.
     pub(crate) fn mcp_title(&self) -> String {
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         if let Some(server) = &self.mcp.server {
             return match server.number() {
                 1 => " · MCP".into(),
@@ -1039,7 +1039,7 @@ impl Operandi {
     }
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn request_line(request: &operandi_mcp::server::Request) -> String {
     request.line.clone()
 }

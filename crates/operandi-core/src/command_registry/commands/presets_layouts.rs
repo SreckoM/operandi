@@ -515,7 +515,7 @@ pub(super) const COMMANDS: &[Entry] = &[
         .operandi()
         .args(&[opt("on", BOOL, N, None)])
         .ui(),
-    script("operandi.mcp.bridge", Debug, "Turns the MCP bridge (scripting from outside the app) on or off; bare toggles. macOS and Linux only.")
+    script("operandi.mcp.bridge", Debug, "Turns the MCP bridge (scripting from outside the app) on or off; bare toggles. macOS, Linux and Windows.")
         .operandi()
         .args(&[opt("on", BOOL, N, None)])
         .ui().side_effect(),
