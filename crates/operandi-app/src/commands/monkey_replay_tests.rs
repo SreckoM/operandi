@@ -83,16 +83,34 @@ pub(crate) fn replay(setup: Setup, steps: &[String]) -> Option<(usize, String)> 
 
 /// Removes steps one at a time (repeating until nothing more can go)
 /// while the replay still fails with `kind`.
-pub(crate) fn minimize(setup: Setup, mut steps: Vec<String>, kind: &str) -> Vec<String> {
+pub(crate) fn minimize(setup: Setup, steps: Vec<String>, kind: &str) -> Vec<String> {
+    minimize_with(steps, kind, |fewer| replay(setup, fewer))
+}
+
+/// Removes single steps while `run` still fails the same way as the full
+/// run: the same message (`kind`) at the same command. The message alone
+/// isn't enough: "saves and reopens differently" after one command is a
+/// different defect from the same words after another (independent
+/// review, 2026-12-16). The result is single-deletion minimal: no one
+/// step can be removed, though removing two at once might still fail.
+fn minimize_with(
+    mut steps: Vec<String>,
+    kind: &str,
+    run: impl Fn(&[String]) -> Option<(usize, String)>,
+) -> Vec<String> {
+    let Some(last) = steps.last().cloned() else {
+        return steps;
+    };
+    let same = |s: &[String], (at, k): &(usize, String)| k == kind && s[*at] == last;
     loop {
         let before = steps.len();
         let mut i = 0;
         while i < steps.len() {
             let mut fewer = steps.clone();
             fewer.remove(i);
-            match replay(setup, &fewer) {
-                Some((at, k)) if k == kind => {
-                    fewer.truncate(at + 1);
+            match run(&fewer) {
+                Some(found) if same(&fewer, &found) => {
+                    fewer.truncate(found.0 + 1);
                     steps = fewer;
                 }
                 _ => i += 1,
@@ -102,6 +120,36 @@ pub(crate) fn minimize(setup: Setup, mut steps: Vec<String>, kind: &str) -> Vec<
             return steps;
         }
     }
+}
+
+#[test]
+fn minimizing_keeps_the_failing_command() {
+    let steps: Vec<String> = ["poly.bevel", "poly.extrude", "Undo"]
+        .map(str::to_owned)
+        .to_vec();
+    let kind = "saves and reopens differently";
+    // The full run fails at Undo. Without Undo, the same words come at
+    // the extrude: another defect, which must not replace the first.
+    let run = |s: &[String]| -> Option<(usize, String)> {
+        let at = s.iter().position(|x| x == "Undo" || x == "poly.extrude")?;
+        let undo_after_bevel = s[at] == "Undo" && s.contains(&"poly.bevel".to_owned());
+        (undo_after_bevel || s[at] == "poly.extrude").then(|| (at, kind.to_owned()))
+    };
+    let cut = minimize_with(steps, kind, run);
+    assert_eq!(cut, ["poly.bevel", "Undo"].map(str::to_owned).to_vec());
+    // Steps that aren't needed go, wherever they are.
+    let spread: Vec<String> = ["a", "poly.bevel", "b", "c", "Undo"]
+        .map(str::to_owned)
+        .to_vec();
+    let needs_bevel = |s: &[String]| {
+        let at = s.iter().position(|x| x == "Undo")?;
+        s.contains(&"poly.bevel".to_owned())
+            .then(|| (at, kind.to_owned()))
+    };
+    assert_eq!(
+        minimize_with(spread, kind, needs_bevel),
+        ["poly.bevel", "Undo"].map(str::to_owned).to_vec()
+    );
 }
 
 #[test]
