@@ -1109,9 +1109,28 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `name` (string): The group's name (Group, Group 2... by default).
 - **`operandi.graph.ungroup`** — Ungroup, one undo step: the group's nodes and groups go back where the group was. The wires never change (NG-57).
   - `group` (string, required): The group: group:<id> or its id.
+- **`operandi.graph.groupPortAdd`** — Add a kept group port, one undo step: an input (with the member inputs it feeds, and the outside output wired to it, if any) or an output (with the member output that feeds it, if any). Graph data only: the rig's wires are added by their own commands.
+  - `group` (string, required): The group: group:<id> or its id.
+  - `side` (string): input (the default) or output.
+  - `name` (string): The port's name (its channel by default).
+  - `source` (string): The output it carries: node|channel (outside for an input, a member's for an output).
+  - `feeds` (string): An input's member inputs, node|channel, comma-separated.
+- **`operandi.graph.groupPortRemove`** — Remove the kept port, one undo step. Graph data only: the rig wires through it are removed by their own commands.
+  - `group` (string, required): The group: group:<id> or its id.
+  - `port` (string, required): The port: #<id>.
+- **`operandi.graph.groupPortSet`** — Change the port, one undo step: a worked-out port (named by its source) becomes a kept one the first time. Graph data only.
+  - `group` (string, required): The group: group:<id> or its id.
+  - `port` (string, required): The port: #<id>, or a worked-out port's source node|channel.
+  - `name` (string): A new name.
+  - `source` (string): The output it carries, node|channel; empty clears it.
+  - `feeds` (string): An input's member inputs, node|channel, comma-separated (replaces the list).
+  - `index` (integer): Its new place among the ports on its side, from 0.
 - **`operandi.graph.groupRename`** — Rename the group, one undo step. Refused when the name is empty.
   - `group` (string, required): The group: group:<id> or its id.
   - `name` (string, required): The new name.
+- **`operandi.graph.groupMove`** — Move the nodes, one undo step: they leave their groups and go into the given group (or the top with group:level). The wires never change (NG-57); the group ports follow them, and a group left empty is removed. Refused when a group would go inside itself.
+  - `nodes` (string, required): Node or group keys, comma-separated: item:3,piece:7,group:12.
+  - `group` (string): The group to move into: group:<id>, or level (the default) for the top.
 - **`operandi.graph.groupOpen`** — Open or close the group on the workspace, one undo step. Page layout only: wires inside a closed group are hidden, never removed.
   - `group` (string, required): The group: group:<id> or its id.
   - `workspace` (integer, required): The workspace id.

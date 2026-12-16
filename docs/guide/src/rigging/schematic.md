@@ -1,7 +1,7 @@
 <!-- help-ids: Schematic, operandi.rig.schematicView, operandi.rig.workspaceAdd, operandi.rig.workspaceRename, operandi.rig.workspaceClear, operandi.rig.workspaceRemove, operandi.rig.workspaces, operandi.rig.schematicPlace, operandi.rig.schematicRemove, operandi.rig.schematicArrange, operandi.rig.schematicFit, operandi.rig.schematic, operandi.graph.openLevel, operandi.graph.levelUp, operandi.graph.followSelection, operandi.graph.newWindow, operandi.graph.panels, operandi.graph.tool ; template: panel ; since: 0.1.0 -->
 # Schematic
 
-The Schematic shows your rig as boxes and wires: items and rig pieces (constraints, links, modifiers) as nodes, and the channels they pass between them as wires. Open it with Animate > Schematic, or show it in a viewport zone (see [Viewport zones](../interface/windows-pie.md)).
+The Schematic shows your rig as boxes and wires: items and rig pieces (constraints, relationship links, modifiers) as nodes, and the channels they pass between them as wires. A plain link, where one channel simply copies another, is just a wire from one item to the other; delete the wire to remove the link. Open it with Animate > Schematic, or show it in a viewport zone (see [Viewport zones](../interface/windows-pie.md)).
 
 ## Levels and the bar at the top
 
@@ -103,7 +103,11 @@ A group gathers several nodes in a frame so a big rig reads in parts. Grouping o
 - Drag the title band to move the group with everything inside. Moving a member resizes the frame around it as you drag.
 - Double-click the title band to close the group: it becomes one compact node with its ports, and its members are hidden on this workspace. Double-click it again to open it. Each workspace remembers which groups are closed.
 - Select a group and press **Cmd+Shift+G** to ungroup it: its members stay where they are.
-- Scripts use `operandi.graph.group`, `ungroup`, `groupRename`, `groupOpen` and `operandi.graph.groups`.
+- The **▾** at the right of a frame's title band closes the group; the **▸** on a closed group opens it again.
+- **Moving nodes in and out:** a plain drag only moves a node, and its frame grows to keep it. Hold **Cmd** (Ctrl on Windows and Linux) while you drag to change its group: let go with the node over an open frame and it joins that group, let go outside its frame and it leaves, and it can go straight from one group into another. While Cmd is held the frames stay put; the frame it would enter gets an accent outline and "drop to move in", the one it would leave a dashed outline and "drop to move out". Moving changes no result: the wires stay, and the group ports follow them. A group left empty is removed.
+- **Wiring a group:** a wire never goes straight from outside a group to a node inside it (or the other way); that is refused, and the status bar says why. Wire to the group's port instead: from outside onto an input port feeds every member that port feeds; from inside, drag from an input port to more members, or from a member's output to an output port. Each frame has a **+ input** and a **+ output** slot at the end of its edges: drag a member's input to "+ input" (or its output to "+ output") to make a new port for it, or drop a wire from outside on a closed group's slot.
+- **A group's properties:** select a group (click its title band) and a box at the canvas's top right shows its name and its ports. Click a name to rename it; ▲ and ▼ reorder the ports; ✕ removes a port and every wire through it, and the canvas says how many went. An input nothing outside is wired to shows a value: it gives that value to every member input it feeds (if the members differ, it's "mixed"). A port you made that nothing uses any more also shows a small ✕ on the frame.
+- Scripts use `operandi.graph.group`, `ungroup`, `groupRename`, `groupOpen`, `groupMove`, `groupPortAdd`, `groupPortSet`, `groupPortRemove` and `operandi.graph.groups`.
 
 ## Select, move and cut
 

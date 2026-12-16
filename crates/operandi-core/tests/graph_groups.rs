@@ -47,7 +47,7 @@ fn chain(e: &mut Editor) -> [String; 5] {
     ok(
         e,
         &format!(
-            "operandi.rig.linkAdd driven:{}:pos.Y driver:{}:pos.X",
+            "operandi.rig.linkAdd driven:{}:pos.Y driver:{}:pos.X mode:relationship",
             id(&b),
             id(&a)
         ),
@@ -56,13 +56,23 @@ fn chain(e: &mut Editor) -> [String; 5] {
     ok(
         e,
         &format!(
-            "operandi.rig.linkAdd driven:{}:pos.Y driver:{}:pos.Z",
+            "operandi.rig.linkAdd driven:{}:pos.Y driver:{}:pos.Z mode:relationship",
             id(&c),
             id(&b)
         ),
     );
     let l2 = last(e);
     [a, b, c, l1, l2]
+}
+
+/// Each port's source on a side of the listed group `i`.
+fn sources(list: &serde_json::Value, i: usize, side: &str) -> Vec<String> {
+    list[i][side]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["source"].as_str().unwrap_or("").to_owned())
+        .collect()
 }
 
 fn groups(e: &Editor) -> serde_json::Value {
@@ -94,8 +104,8 @@ fn ng215_grouping_needs_two_nodes_and_makes_ports_from_the_wires() {
     assert_eq!(e.scene.animation.rig.pieces, wires);
     // NG-59: one input for l1's value; b to c stays inside.
     let list = groups(&e);
-    assert_eq!(list[0]["inputs"], serde_json::json!([format!("{l1}|out")]));
-    assert_eq!(list[0]["outputs"], serde_json::json!([]));
+    assert_eq!(sources(&list, 0, "inputs"), [format!("{l1}|out")]);
+    assert!(sources(&list, 0, "outputs").is_empty());
 
     // Saved and reopened.
     let back = persistence::decode(&persistence::encode(&e.scene).unwrap()).unwrap();
@@ -122,11 +132,8 @@ fn ng53_groups_nest_and_ungroup_puts_members_back() {
     assert_eq!(e.scene.animation.rig.graph_groups[0].name, "Group");
     // The inner group's output carries b's pos.Z to c, inside Outer.
     let list = groups(&e);
-    assert_eq!(
-        list[0]["outputs"],
-        serde_json::json!([format!("{b}|pos.Z")])
-    );
-    assert_eq!(list[1]["inputs"], serde_json::json!([]));
+    assert_eq!(sources(&list, 0, "outputs"), [format!("{b}|pos.Z")]);
+    assert!(sources(&list, 1, "inputs").is_empty());
 
     ok(&mut e, &format!("operandi.graph.ungroup group:{outer}"));
     let g = &e.scene.animation.rig.graph_groups;
@@ -170,4 +177,111 @@ fn ng127a_a_group_opens_and_closes_per_workspace_and_renames() {
         &format!("operandi.graph.groupRename group:{id} name:{{}}"),
     );
     assert!(err.contains("empty"), "{err}");
+}
+
+#[test]
+fn ng218_group_move_takes_nodes_in_out_and_across_and_removes_empty_groups() {
+    let mut e = Editor::default();
+    let [a, b, c, l1, l2] = chain(&mut e);
+    ok(
+        &mut e,
+        &format!("operandi.graph.group nodes:{a},{l1} name:A"),
+    );
+    ok(
+        &mut e,
+        &format!("operandi.graph.group nodes:{c},{l2} name:C"),
+    );
+    let [ga, gc] = [0, 1].map(|i| e.scene.animation.rig.graph_groups[i].id);
+    let wires = e.scene.animation.rig.pieces.clone();
+    // In: b joins A; its wire from l1 is now inside, so A's output
+    // carries b's pos.Z (NG-59b).
+    ok(
+        &mut e,
+        &format!("operandi.graph.groupMove nodes:{b} group:{ga}"),
+    );
+    assert!(e.scene.animation.rig.graph_groups[0].members.contains(&b));
+    assert_eq!(sources(&groups(&e), 0, "outputs"), [format!("{b}|pos.Z")]);
+    // Straight across, A to C, in one step (Q47).
+    ok(
+        &mut e,
+        &format!("operandi.graph.groupMove nodes:{b} group:group:{gc}"),
+    );
+    assert!(e.scene.animation.rig.graph_groups[1].members.contains(&b));
+    assert!(!e.scene.animation.rig.graph_groups[0].members.contains(&b));
+    // Out to the level; the wires never changed (NG-57).
+    ok(
+        &mut e,
+        &format!("operandi.graph.groupMove nodes:{b},{a},{l1} group:level"),
+    );
+    assert_eq!(e.scene.animation.rig.pieces, wires);
+    // A is empty now, so it's gone.
+    let g = &e.scene.animation.rig.graph_groups;
+    assert_eq!(g.len(), 1);
+    assert_eq!(g[0].id, gc);
+    let err = refused(
+        &mut e,
+        &format!("operandi.graph.groupMove nodes:group:{gc} group:{gc}"),
+    );
+    assert!(err.contains("inside itself"), "{err}");
+    e.dispatch(Command::Undo).unwrap();
+    assert_eq!(e.scene.animation.rig.graph_groups.len(), 2);
+}
+
+#[test]
+fn ng217_kept_ports_are_made_named_reordered_and_removed() {
+    let mut e = Editor::default();
+    let [a, b, c, l1, l2] = chain(&mut e);
+    ok(
+        &mut e,
+        &format!("operandi.graph.group nodes:{b},{c},{l2} name:Arm"),
+    );
+    let id = e.scene.animation.rig.graph_groups[0].id;
+    // A worked-out port becomes kept when renamed, and keeps its source.
+    ok(
+        &mut e,
+        &format!("operandi.graph.groupPortSet group:{id} port:{l1}|out name:Lift"),
+    );
+    let list = groups(&e);
+    assert_eq!(list[0]["inputs"][0]["name"], "Lift");
+    assert_eq!(list[0]["inputs"][0]["key"], "#1");
+    assert_eq!(sources(&list, 0, "inputs"), [format!("{l1}|out")]);
+    // An input made with no wire: unused until it feeds a member (NG-128a).
+    ok(
+        &mut e,
+        &format!("operandi.graph.groupPortAdd group:{id} name:Spare"),
+    );
+    let list = groups(&e);
+    assert_eq!(list[0]["inputs"][1]["used"], false);
+    ok(
+        &mut e,
+        &format!("operandi.graph.groupPortAdd group:{id} feeds:{c}|pos.X"),
+    );
+    let list = groups(&e);
+    assert_eq!(list[0]["inputs"][2]["name"], "pos.X");
+    assert_eq!(list[0]["inputs"][2]["used"], true);
+    // Reordered to the front.
+    ok(
+        &mut e,
+        &format!("operandi.graph.groupPortSet group:{id} port:#3 index:0"),
+    );
+    assert_eq!(groups(&e)[0]["inputs"][0]["key"], "#3");
+    // Refused: an outside node as a feed, or a member as an input's source.
+    let err = refused(
+        &mut e,
+        &format!("operandi.graph.groupPortAdd group:{id} feeds:{a}|pos.X"),
+    );
+    assert!(err.contains("not inside"), "{err}");
+    let err = refused(
+        &mut e,
+        &format!("operandi.graph.groupPortSet group:{id} port:#2 source:{b}|pos.Z"),
+    );
+    assert!(err.contains("inside the group"), "{err}");
+    ok(
+        &mut e,
+        &format!("operandi.graph.groupPortRemove group:{id} port:#2"),
+    );
+    assert_eq!(e.scene.animation.rig.graph_groups[0].ports.len(), 2);
+    // Saved and reopened.
+    let back = persistence::decode(&persistence::encode(&e.scene).unwrap()).unwrap();
+    assert_eq!(back.animation.rig, e.scene.animation.rig);
 }

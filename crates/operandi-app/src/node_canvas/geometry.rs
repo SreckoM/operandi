@@ -28,6 +28,9 @@ pub(crate) struct ScreenGeometry<'a> {
     /// bottom, on screen), so it refits round them live while they move
     /// (NG-127, Sylvain's QA 2026-12-16). Index-aligned with `rects`.
     insets: Vec<Option<[f32; 4]>>,
+    /// Frames stay where the model has them (NG-127b: while a node is
+    /// dragged in or out of a group).
+    frames_held: bool,
 }
 
 /// Everything under one point. A click reports all of it (the Schematic
@@ -134,6 +137,7 @@ impl<'a> ScreenGeometry<'a> {
             fan: BTreeMap::new(),
             dots: Vec::new(),
             insets: Vec::new(),
+            frames_held: false,
         };
         geo.insets = (0..model.boxes.len())
             .map(|i| {
@@ -213,6 +217,9 @@ impl<'a> ScreenGeometry<'a> {
     /// Refits every frame round what it carries, inner frames first (they
     /// come after their outer ones in the model).
     fn fit_frames(&mut self) {
+        if self.frames_held {
+            return;
+        }
         for i in (0..self.rects.len()).rev() {
             let (Some(inset), Some(c)) =
                 (self.insets.get(i).copied().flatten(), self.carried_rect(i))
@@ -224,6 +231,12 @@ impl<'a> ScreenGeometry<'a> {
                 pos2(c.right() + inset[2], c.bottom() + inset[3]),
             );
         }
+    }
+
+    /// Keeps frames where the model has them while boxes move (NG-127b).
+    pub(crate) fn with_frames_held(mut self, held: bool) -> Self {
+        self.frames_held = held;
+        self
     }
 
     pub(crate) fn model(&self) -> &'a CanvasModel {

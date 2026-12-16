@@ -14,16 +14,16 @@
 //! Whether a group is shown open (a frame round its members) or closed
 //! (one node) is kept per Schematic workspace (NG-127a).
 //!
-//! Provisional: own values on group inputs (NG-56), ports the user made
-//! with no wire (NG-217), port names, and refusing wires that break scope
-//! (NG-55) come next.
+//! A group also keeps the ports the user has made or changed (NG-217:
+//! named, reordered, made with no wire yet, or holding an own value,
+//! NG-56; `graph_group_ports.rs`). A kept port takes over the worked-out
+//! port with the same source; the others stay worked out from the wires.
 
 use crate::Editor;
 use crate::Scene;
 use crate::rig_schematic;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::collections::BTreeSet;
 
 /// One group (NG-53).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -41,6 +41,28 @@ pub struct GraphGroup {
     /// The workspaces where it is shown closed, as one node (NG-127a).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub closed: Vec<u64>,
+    /// The ports the user made or changed, in their order (NG-217).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ports: Vec<GroupPort>,
+}
+
+/// A port the user made or changed (NG-54, NG-217).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroupPort {
+    /// Unique within its group, never reused there.
+    pub id: u64,
+    pub name: String,
+    pub input: bool,
+    /// The rig output it carries, `node|channel`: for an input, the
+    /// outside source wired to it; for an output, the member output that
+    /// feeds it. None: nothing wired to it yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// An input's member inputs, `node|channel`: the ones it feeds with
+    /// its own value (NG-56) while nothing is wired to it from outside.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub feeds: Vec<String>,
 }
 
 /// A group's key: `group:<id>` (NG-10).
@@ -92,36 +114,115 @@ pub fn inside(scene: &Scene, key: &str, id: u64) -> bool {
     ancestors(scene, key).contains(&id)
 }
 
-/// A group's ports (NG-54, NG-59): the sources whose wires cross its
-/// edge, as `node|channel`, inward (inputs) and outward (outputs).
+/// One port of a group as it shows (NG-54).
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Ports {
-    pub inputs: BTreeSet<String>,
-    pub outputs: BTreeSet<String>,
+pub struct PortView {
+    /// `#<id>` for a kept port, else its source (`node|channel`).
+    pub key: String,
+    /// A kept port's id.
+    pub kept: Option<u64>,
+    /// A kept port's name; a worked-out port is named after its source.
+    pub name: Option<String>,
+    pub input: bool,
+    /// The rig output it carries (`GroupPort::source`).
+    pub source: Option<String>,
+    /// An input's member inputs: the ones wired from its source, and a
+    /// kept port's own `feeds`.
+    pub feeds: Vec<String>,
+    /// Something inside uses it (NG-128a): an input feeds a member, an
+    /// output is fed by one.
+    pub used: bool,
 }
 
-/// Group `id`'s ports, from the rig's wires.
+/// A group's ports (NG-54, NG-59): its kept ports in their order, then
+/// one per source whose wires cross its edge and no kept port carries,
+/// inward (inputs) and outward (outputs).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Ports {
+    pub inputs: Vec<PortView>,
+    pub outputs: Vec<PortView>,
+}
+
+impl Ports {
+    /// The port that carries `source` across the edge, inward or out.
+    pub fn carrying(&self, input: bool, source: &str) -> Option<&PortView> {
+        let list = if input { &self.inputs } else { &self.outputs };
+        list.iter().find(|p| p.source.as_deref() == Some(source))
+    }
+
+    pub fn by_key(&self, key: &str) -> Option<&PortView> {
+        self.inputs
+            .iter()
+            .chain(&self.outputs)
+            .find(|p| p.key == key)
+    }
+}
+
+/// The node in a `node|channel` end.
+pub fn end_node(end: &str) -> &str {
+    end.split_once('|').map_or(end, |(n, _)| n)
+}
+
+/// Group `id`'s ports, from its kept ports and the rig's wires.
 pub fn ports(scene: &Scene, model: &rig_schematic::Schematic, id: u64) -> Ports {
     let mut out = Ports::default();
+    let within = |end: &str| inside(scene, end_node(end), id);
+    for p in group(scene, id).map_or(&[][..], |g| &g.ports) {
+        let view = PortView {
+            key: format!("#{}", p.id),
+            kept: Some(p.id),
+            name: Some(p.name.clone()),
+            input: p.input,
+            source: p.source.clone(),
+            feeds: p.feeds.iter().filter(|f| within(f)).cloned().collect(),
+            used: false,
+        };
+        if p.input {
+            out.inputs.push(view);
+        } else {
+            out.outputs.push(view);
+        }
+    }
     for w in &model.wires {
         let (from, to) = (inside(scene, &w.from, id), inside(scene, &w.to, id));
         let source = format!("{}|{}", w.from, w.from_port);
-        match (from, to) {
-            (false, true) => {
-                out.inputs.insert(source);
+        let target = format!("{}|{}", w.to, w.to_port);
+        let (list, input) = match (from, to) {
+            (false, true) => (&mut out.inputs, true),
+            (true, false) => (&mut out.outputs, false),
+            _ => continue,
+        };
+        let i = match list
+            .iter()
+            .position(|p| p.source.as_deref() == Some(&source))
+        {
+            Some(i) => i,
+            None => {
+                list.push(PortView {
+                    key: source.clone(),
+                    input,
+                    source: Some(source),
+                    ..PortView::default()
+                });
+                list.len() - 1
             }
-            (true, false) => {
-                out.outputs.insert(source);
-            }
-            _ => {}
+        };
+        if input && !list[i].feeds.contains(&target) {
+            list[i].feeds.push(target);
         }
+    }
+    for p in &mut out.inputs {
+        p.used = !p.feeds.is_empty();
+    }
+    for p in &mut out.outputs {
+        p.used = p.source.as_deref().is_some_and(within);
     }
     out
 }
 
 type Args = Map<String, Value>;
 
-fn text<'a>(a: &'a Args, name: &str) -> Result<Option<&'a str>, String> {
+pub(super) fn text<'a>(a: &'a Args, name: &str) -> Result<Option<&'a str>, String> {
     match a.get(name) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) => Ok(Some(s.trim())),
@@ -129,7 +230,7 @@ fn text<'a>(a: &'a Args, name: &str) -> Result<Option<&'a str>, String> {
     }
 }
 
-fn id_arg(a: &Args, name: &str) -> Result<Option<u64>, String> {
+pub(super) fn id_arg(a: &Args, name: &str) -> Result<Option<u64>, String> {
     match a.get(name) {
         None | Some(Value::Null) => Ok(None),
         Some(Value::Number(n)) => n.as_u64().map(Some).ok_or(format!("{name} is an id")),
@@ -144,7 +245,7 @@ fn id_arg(a: &Args, name: &str) -> Result<Option<u64>, String> {
     }
 }
 
-fn group_arg(e: &Editor, a: &Args) -> Result<u64, String> {
+pub(super) fn group_arg(e: &Editor, a: &Args) -> Result<u64, String> {
     let id = id_arg(a, "group")?.ok_or("Give group (its id or group:<id>)")?;
     if group(&e.scene, id).is_some() {
         Ok(id)
@@ -153,7 +254,7 @@ fn group_arg(e: &Editor, a: &Args) -> Result<u64, String> {
     }
 }
 
-fn group_mut(scene: &mut Scene, id: u64) -> &mut GraphGroup {
+pub(super) fn group_mut(scene: &mut Scene, id: u64) -> &mut GraphGroup {
     scene
         .animation
         .rig
@@ -166,7 +267,7 @@ fn group_mut(scene: &mut Scene, id: u64) -> &mut GraphGroup {
 /// The longest group name, in bytes, as other names in the scene.
 const MAX_NAME: usize = 1024;
 
-fn name_ok(name: &str) -> Result<(), String> {
+pub(super) fn name_ok(name: &str) -> Result<(), String> {
     if name.is_empty() {
         Err("A group name can't be empty".into())
     } else if name.len() > MAX_NAME {
@@ -277,9 +378,111 @@ pub fn run(e: &mut Editor, name: &str, a: &Args) -> Result<Option<crate::Command
                 Ok(g.closed.len() != before)
             })?;
         }
-        _ => return Err(format!("Unknown command {name}")),
+        "operandi.graph.groupMove" => move_nodes(e, a)?,
+        _ => return super::graph_group_ports::run(e, name, a),
     }
     Ok(None)
+}
+
+/// `operandi.graph.groupMove nodes:{…} group:<id>|level` (NG-218): the
+/// nodes and groups go into the group, or to the top of the level. The
+/// wires never change (NG-57) and the ports follow them (NG-59b): kept
+/// ports drop the ends that left, and a group left with nothing in it is
+/// removed.
+fn move_nodes(e: &mut Editor, a: &Args) -> Result<(), String> {
+    let list = text(a, "nodes")?.ok_or("Give nodes (keys, comma-separated)")?;
+    let target = match text(a, "group")? {
+        None | Some("") | Some("level") | Some("0") => None,
+        Some(_) => Some(group_arg(e, a)?),
+    };
+    let model = rig_schematic::build_with_drivers(&e.scene, &e.eval.driver_catalog());
+    let mut keys: Vec<String> = vec![];
+    for k in list.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        match parse_key(k) {
+            Some(id) if group(&e.scene, id).is_none() => return Err(format!("No group {id}")),
+            Some(id) => {
+                if target.is_some_and(|t| t == id || inside(&e.scene, &group_key(t), id)) {
+                    return Err("A group can't go inside itself".into());
+                }
+            }
+            None if !model.nodes.iter().any(|n| n.key == k) => {
+                return Err(format!("No node {k} on the rig level"));
+            }
+            None => {}
+        }
+        keys.push(k.to_owned());
+    }
+    if keys.is_empty() {
+        return Err("Give nodes to move".into());
+    }
+    e.anim_step("Move to Group", |e| {
+        let before = e.scene.animation.rig.graph_groups.clone();
+        let rig = &mut e.scene.animation.rig;
+        for k in &keys {
+            match parse_key(k) {
+                Some(id) => {
+                    if let Some(g) = rig.graph_groups.iter_mut().find(|g| g.id == id) {
+                        g.parent = target;
+                    }
+                }
+                None => {
+                    for g in &mut rig.graph_groups {
+                        g.members.retain(|m| m != k);
+                    }
+                    if let Some(g) = rig.graph_groups.iter_mut().find(|g| Some(g.id) == target) {
+                        g.members.push(k.clone());
+                    }
+                }
+            }
+        }
+        tidy(&mut e.scene, target);
+        Ok(e.scene.animation.rig.graph_groups != before)
+    })
+    .map(|_| ())
+}
+
+/// After members moved: kept ports forget the ends no longer inside, and
+/// groups left empty (no node, no group) are removed, never `keep`.
+fn tidy(scene: &mut Scene, keep: Option<u64>) {
+    loop {
+        let empty = groups(scene).iter().find(|g| {
+            Some(g.id) != keep
+                && g.members.is_empty()
+                && !groups(scene).iter().any(|c| c.parent == Some(g.id))
+        });
+        let Some(id) = empty.map(|g| g.id) else {
+            break;
+        };
+        scene.animation.rig.graph_groups.retain(|g| g.id != id);
+    }
+    let ids: Vec<u64> = groups(scene).iter().map(|g| g.id).collect();
+    for id in ids {
+        let (keep_feed, keep_source): (Vec<Vec<bool>>, Vec<bool>) = {
+            let g = group(scene, id).expect("listed");
+            let within = |end: &str| inside(scene, end_node(end), id);
+            (
+                g.ports
+                    .iter()
+                    .map(|p| p.feeds.iter().map(|f| within(f)).collect())
+                    .collect(),
+                g.ports
+                    .iter()
+                    .map(|p| p.source.as_deref().is_none_or(|s| within(s) != p.input))
+                    .collect(),
+            )
+        };
+        let g = group_mut(scene, id);
+        for (k, p) in g.ports.iter_mut().enumerate() {
+            let mut i = 0;
+            p.feeds.retain(|_| {
+                i += 1;
+                keep_feed[k][i - 1]
+            });
+            if !keep_source[k] {
+                p.source = None;
+            }
+        }
+    }
 }
 
 /// `operandi.graph.group`: a new group round `nodes`, where they were
@@ -319,7 +522,7 @@ fn make(e: &mut Editor, a: &Args) -> Result<(), String> {
             name: label,
             parent,
             members,
-            closed: vec![],
+            ..GraphGroup::default()
         });
         Ok(true)
     })
@@ -342,10 +545,20 @@ pub fn answer(e: &Editor, name: &str, _: &Args) -> Option<Result<String, String>
                 "parent": g.parent.map(group_key),
                 "members": g.members,
                 "closed": g.closed,
-                "inputs": p.inputs,
-                "outputs": p.outputs,
+                "inputs": p.inputs.iter().map(port_json).collect::<Vec<_>>(),
+                "outputs": p.outputs.iter().map(port_json).collect::<Vec<_>>(),
             })
         })
         .collect();
     Some(serde_json::to_string(&list).map_err(|e| e.to_string()))
+}
+
+fn port_json(p: &PortView) -> Value {
+    json!({
+        "key": p.key,
+        "name": p.name,
+        "source": p.source,
+        "feeds": p.feeds,
+        "used": p.used,
+    })
 }

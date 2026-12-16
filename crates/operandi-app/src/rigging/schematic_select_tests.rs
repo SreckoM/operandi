@@ -28,7 +28,7 @@ impl Rig {
         lines
     }
 
-    fn click_at(&mut self, p: Pos2) -> Vec<String> {
+    pub(super) fn click_at(&mut self, p: Pos2) -> Vec<String> {
         let mods = self.mods;
         let mut lines = vec![];
         for events in [

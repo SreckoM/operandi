@@ -206,18 +206,6 @@ impl Rig {
     pub(super) fn piece_key(&self) -> String {
         format!("piece:{}", self.s.piece)
     }
-
-    /// The channel link's node, which the page shows for the direct link.
-    fn link_key(&mut self) -> String {
-        let page = self.s.a.schematic.page.expect("a page");
-        let view = self.s.a.schematic_page(page);
-        let n = view
-            .schematic
-            .nodes
-            .iter()
-            .find(|n| n.label == "Channel Link");
-        n.expect("the channel link node").key.clone()
-    }
 }
 
 fn flatten(shape: Shape, out: &mut Vec<Shape>) {
@@ -673,10 +661,10 @@ fn scripts() -> Vec<Script> {
         (
             "double-click a stub brings its node beside (SC-14)",
             |r, l| {
-                // The channel link's driver input: its driver item isn't
-                // on the page.
-                let link = r.link_key();
-                let p = r.port(&link, "driver", false);
+                // The direct link's driven input (drawn as a plain wire,
+                // no node): its driver item isn't on the page.
+                let item = r.item(2);
+                let p = r.port(&item, "scl.Z", false);
                 double_click(r, l, p);
             },
         ),

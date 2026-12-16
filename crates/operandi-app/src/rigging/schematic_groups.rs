@@ -38,12 +38,23 @@ const PORT_STEP: f32 = 20.;
 /// least size, in page units.
 const CLOSED_STEP: f32 = 14.;
 const CLOSED_MIN: [f32; 2] = [90., 28.];
+/// The ▾ / ▸ mark's text size, in page units (NG-127a).
+const MARK_SIZE: f32 = 14.;
 /// How strongly a frame's fill shows, over the canvas.
 const FRAME_FILL: f32 = 0.35;
 
 /// One port's name on a box: `in:<node>|<channel>` or `out:<…>`.
 fn port_name(input: bool, source: &str) -> String {
     format!("{}{source}", if input { "in:" } else { "out:" })
+}
+
+/// A group port's label: its name, or its source's.
+pub(super) fn port_label(view: &PageView, p: &graph_groups::PortView) -> String {
+    match (&p.name, &p.source) {
+        (Some(n), _) => n.clone(),
+        (None, Some(src)) => label(view, src),
+        (None, None) => p.key.clone(),
+    }
 }
 
 /// A port's label: its source node's name and channel.
@@ -62,9 +73,22 @@ fn label(view: &PageView, source: &str) -> String {
 struct Shown<'a> {
     scene: &'a operandi_core::Scene,
     ws: u64,
+    /// Each group's ports.
+    ports: BTreeMap<u64, graph_groups::Ports>,
 }
 
 impl Shown<'_> {
+    /// The canvas name of group `g`'s port carrying `source` inward or
+    /// out: the port's key, or the source itself when no port shows it.
+    fn port_name(&self, g: u64, input: bool, source: &str) -> String {
+        let key = self
+            .ports
+            .get(&g)
+            .and_then(|p| p.carrying(input, source))
+            .map_or(source, |p| p.key.as_str());
+        port_name(input, key)
+    }
+
     fn group(&self, id: u64) -> Option<&GraphGroup> {
         graph_groups::group(self.scene, id)
     }
@@ -122,9 +146,9 @@ fn rects(
             let h = ((busy + 1.) * CLOSED_STEP).max(CLOSED_MIN[1]);
             Rect::from_min_size(content.min, vec2(w, h))
         } else {
-            let room = |set: &BTreeSet<String>| {
+            let room = |set: &[graph_groups::PortView]| {
                 set.iter()
-                    .map(|src| label(view, src).chars().count() as f32 * CHAR_W)
+                    .map(|p| port_label(view, p).chars().count() as f32 * CHAR_W)
                     .fold(0., f32::max)
                     + PORT_GAP
                     + MARGIN
@@ -162,8 +186,8 @@ fn group_port(name: String, side: Side, y: f32, label: Option<String>, colour: C
         label,
         label_colour: None,
         colour,
-        drag: PortDrag::None,
-        drops_ignored: true,
+        drag: PortDrag::StartWire,
+        drops_ignored: false,
         removable: false,
         declared: true,
         button: false,
@@ -185,9 +209,9 @@ fn group_box(
     let closed = s.closed(g.id);
     let mut list = vec![];
     for (input, set) in [(true, &ports.inputs), (false, &ports.outputs)] {
-        for (k, src) in set.iter().enumerate() {
-            let name = port_name(input, src);
-            let text = label(view, src);
+        for (k, p) in set.iter().enumerate() {
+            let name = port_name(input, &p.key);
+            let text = port_label(view, p);
             if closed {
                 let side = if input { Side::Input } else { Side::Output };
                 let y = (k as f32 + 1.) * CLOSED_STEP;
@@ -204,7 +228,28 @@ fn group_box(
                 (Side::Output, Side::Input)
             };
             list.push(group_port(name.clone(), outer, along, None, colour));
-            list.push(group_port(name, inner, along, Some(text), colour));
+            let mut half = group_port(name, inner, along, Some(text), colour);
+            // NG-128a: a kept port nothing inside uses can be removed.
+            half.removable = p.kept.is_some() && !p.used;
+            list.push(half);
+        }
+    }
+    // NG-217: each edge's empty slot makes a new port. On a frame it's
+    // the inside half (wired from members); a closed group takes a new
+    // input from outside.
+    let slot = |input: bool| super::schematic_group_wire::slot_name(input);
+    if closed {
+        let mut s = group_port(slot(true), Side::Input, 0., None, colour);
+        s.drag = PortDrag::None;
+        list.push(s);
+    } else {
+        for (input, side, text) in [
+            (true, Side::Output, "+ input"),
+            (false, Side::Input, "+ output"),
+        ] {
+            let mut s = group_port(slot(input), side, 0., Some(text.into()), colour);
+            s.label_colour = Some(visuals.weak_text_color());
+            list.push(s);
         }
     }
     let fill = visuals.widgets.noninteractive.bg_fill;
@@ -245,12 +290,13 @@ fn group_box(
 /// a closed group).
 fn route(s: &Shown, from: &PortRef, to: &PortRef) -> Vec<Option<PortRef>> {
     let source = format!("{}|{}", from.node.0, from.port);
+    let source = source.as_str();
     let up = graph_groups::ancestors(s.scene, &from.node.0);
     let down = graph_groups::ancestors(s.scene, &to.node.0);
     let key = |id: u64| graph_groups::group_key(id);
     let mut ends = vec![(!s.hidden(&from.node.0)).then(|| from.clone())];
     for g in up.iter().filter(|g| !down.contains(g)) {
-        let name = port_name(false, &source);
+        let name = s.port_name(*g, false, source);
         if s.hidden(&key(*g)) {
             continue;
         }
@@ -262,7 +308,7 @@ fn route(s: &Shown, from: &PortRef, to: &PortRef) -> Vec<Option<PortRef>> {
         }
     }
     for g in down.iter().rev().filter(|g| !up.contains(g)) {
-        let name = port_name(true, &source);
+        let name = s.port_name(*g, true, source);
         if s.hidden(&key(*g)) {
             return ends;
         }
@@ -296,12 +342,13 @@ pub(super) fn add_groups(
     if graph_groups::groups(scene).is_empty() {
         return;
     }
-    let s = Shown { scene, ws };
     let ports: BTreeMap<u64, graph_groups::Ports> = graph_groups::groups(scene)
         .iter()
         .map(|g| (g.id, graph_groups::ports(scene, &view.schematic, g.id)))
         .collect();
-    let rects = rects(&s, view, built, vertical, &ports);
+    let s = Shown { scene, ws, ports };
+    let ports = &s.ports;
+    let rects = rects(&s, view, built, vertical, ports);
     // Members of closed groups aren't drawn.
     for b in &mut built.model.boxes {
         if s.hidden(&b.id.0) {
@@ -492,4 +539,44 @@ impl Operandi {
         places.retain(|(k, _)| graph_groups::parse_key(k).is_none());
         places.extend(extra);
     }
+}
+
+/// NG-127a's mark on a group's box (screen rect `r`): the square at the
+/// right end of an open frame's title band, or of a closed group's node.
+fn mark_rect(r: Rect, zoom: f32) -> Rect {
+    let side = (HEADER_H * zoom).min(r.height());
+    Rect::from_min_size(pos2(r.right() - side, r.top()), vec2(side, side))
+}
+
+/// Draws ▾ on an open group's title band, ▸ on a closed group.
+pub(super) fn paint_mark(f: &crate::node_canvas::canvas::BoxFrame) {
+    if graph_groups::parse_key(&f.canvas_box.id.0).is_none() {
+        return;
+    }
+    let zoom = f.transform.zoom;
+    let open = f.canvas_box.display == Display::Frame;
+    let m = mark_rect(f.rect, zoom);
+    f.painter.text(
+        m.center(),
+        egui::Align2::CENTER_CENTER,
+        if open { "▾" } else { "▸" },
+        egui::FontId::proportional(MARK_SIZE * zoom),
+        f.canvas_box.look.text,
+    );
+}
+
+/// Whether screen point `at` is on group box `node`'s ▾ / ▸ mark.
+pub(super) fn on_mark(
+    built: &RigModel,
+    node: &BoxId,
+    t: crate::node_canvas::view::Transform,
+    at: Pos2,
+) -> bool {
+    if graph_groups::parse_key(&node.0).is_none() {
+        return false;
+    }
+    let Some(b) = built.model.boxes.iter().find(|b| &b.id == node) else {
+        return false;
+    };
+    mark_rect(t.rect_to_screen(b.page_rect()), t.zoom).contains(at)
 }

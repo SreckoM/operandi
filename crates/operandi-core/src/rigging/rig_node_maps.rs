@@ -106,8 +106,8 @@ fn wires_on(model: &Schematic, item: u64, channel: &str) -> (Vec<WireEnd>, Vec<W
     }
     let end = |(w, node, port): (&rig_schematic::Wire, &str, String)| WireEnd {
         // Kit driver wires aren't pieces: `piece` is 0 there and unmapping
-        // refuses them below.
-        piece: if node.starts_with("piece:") {
+        // refuses them below. An item-to-item wire is a plain link.
+        piece: if node.starts_with("piece:") || node.starts_with("item:") {
             w.piece
         } else {
             0

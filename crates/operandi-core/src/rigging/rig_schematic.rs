@@ -110,6 +110,21 @@ fn piece_output(p: &Piece) -> Option<(u64, String)> {
     Some((p.item, WORLD.to_owned()))
 }
 
+/// A direct link with both ends: (driver item, driver channel, driven
+/// channel). The Schematic draws it as a plain wire, not a node. A
+/// relationship link keeps its node (it holds a curve), and so does a
+/// link missing an end or broken by a loop, so it can be found and fixed.
+fn plain_link(p: &Piece) -> Option<(u64, String, String)> {
+    if p.kind != "link" || p.names.get("mode").is_some_and(|m| m != "direct") || p.is_missing() {
+        return None;
+    }
+    Some((
+        *p.targets.first()?,
+        p.names.get("driver")?.clone(),
+        p.names.get("driven")?.clone(),
+    ))
+}
+
 /// The rig as nodes and wires (RG-70): every piece, every item a piece
 /// reads or writes, and on items the ports in use plus the channels
 /// mapped on their nodes (rig_node_maps.rs, NG-17).
@@ -154,6 +169,26 @@ fn build_rig(scene: &Scene) -> Schematic {
         }
     };
     for p in &scene.animation.rig.pieces {
+        if let Some((driver, port, driven)) = plain_link(p).filter(|_| !broken.contains(&p.id)) {
+            // A plain link is just a wire between the two items (Sylvain
+            // 2026-12-16): no node of its own. Deleting the wire removes
+            // the link, as before (RG-72).
+            let d = item_ports.entry(driver).or_default();
+            add_port(&mut d.1, &port);
+            d.2 = true;
+            let e = item_ports.entry(p.item).or_default();
+            add_port(&mut e.0, &driven);
+            e.3 = true;
+            out.wires.push(Wire {
+                from: item_key(driver),
+                from_port: port,
+                to: item_key(p.item),
+                to_port: driven,
+                piece: p.id,
+                locked: false,
+            });
+            continue;
+        }
         let inputs = piece_inputs(p);
         let mut node = Node {
             key: piece_key(p.id),

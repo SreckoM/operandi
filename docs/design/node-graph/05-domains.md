@@ -79,6 +79,12 @@ disagree, the specs win until we've talked.
 - **NG-261** A modifier's settings (Math operation, Expression formula,
   Clamp limits) show in Properties (NG-221). PR #1196 adds the first
   two on the canvas.
+- **NG-261a** **A plain link is a wire** (Sylvain, 2026-12-16). A direct
+  link (one channel copies another) has no node: it is drawn as a wire
+  from the driver item's channel to the driven item's channel. Deleting
+  the wire removes the link (RG-72). A relationship link keeps its node,
+  because it holds a curve; so does a link missing an end or broken by a
+  loop, so it can be found and fixed.
 
 ## 3. Materials
 

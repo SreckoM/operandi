@@ -138,7 +138,12 @@ pub(crate) fn show_with_box_extras(
         let base = ScreenGeometry::new(input.model, input.style, &transform);
         fan_now(state, &base, fan_pointer, input)
     };
-    let mut geo = ScreenGeometry::new(input.model, input.style, &transform).with_fan(fan);
+    // NG-127b: a Cmd (Ctrl) drag moves a node in or out of a group, so
+    // the frames stay put for it to cross their edge (and on the drop).
+    let held = input.style.group_moves && ui.input(|i| i.modifiers.command && !i.modifiers.shift);
+    let mut geo = ScreenGeometry::new(input.model, input.style, &transform)
+        .with_fan(fan)
+        .with_frames_held(held);
     let preview = state.preview();
     if let (Preview::Move { id, to }, true) = (&preview, input.style.preview_move) {
         geo = geo.with_moved(id, *to);

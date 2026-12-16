@@ -85,7 +85,9 @@ pub(crate) fn paint_fans(
         let away = dot.edge.out();
         let mark = removes && port.removable && !dot.wired;
         if !dot.fan {
-            if mark && b.display == Display::Expanded {
+            // A frame's labels sit outside it, so its ✕ goes inside, by
+            // the dot (NG-128a).
+            if mark && matches!(b.display, Display::Expanded | Display::Frame) {
                 let c = dot.pos + away * (radius + REMOVE_GAP + REMOVE_RADIUS);
                 marks
                     .removes
