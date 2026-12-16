@@ -582,7 +582,7 @@ fn asset_panel(request: Choose) -> Answer {
             D::new()
                 .set_title("Import Color Scheme")
                 .set_directory(folder)
-                .add_filter("Color schemes", &["json", "JSON"]),
+                .add_filter("Color schemes", &["xml", "XML", "json", "JSON"]),
             None,
         ),
         Choose::SaveColorScheme { folder, name } => {
@@ -590,7 +590,7 @@ fn asset_panel(request: Choose) -> Answer {
                 .set_title("Export Color Scheme")
                 .set_directory(folder)
                 .set_file_name(name)
-                .add_filter("Color schemes", &["json"])
+                .add_filter("Color schemes", &["xml"])
                 .save_file();
             Box::pin(async move { path(f.await) })
         }

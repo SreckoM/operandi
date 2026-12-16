@@ -249,6 +249,7 @@
 - [Reference]()
     - [Alembic files](reference/abc-files.md)
     - [CAD export (STEP and IGES)](reference/cad-export.md)
+    - [Color scheme files](reference/color-scheme-files.md)
     - [glTF files](reference/gltf-files.md)
     - [Keyboard shortcuts](reference/keyboard-shortcuts.md)
     - [LWO files](reference/lwo-files.md)

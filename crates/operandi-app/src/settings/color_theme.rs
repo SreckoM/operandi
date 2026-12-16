@@ -195,25 +195,76 @@ fn read_colors<'de, D: serde::Deserializer<'de>>(
         .collect())
 }
 
-pub fn export_scheme(path: &Path) -> io::Result<()> {
-    let colors = COLORS.iter().map(|e| (e.id, theme::color(e.id))).collect();
-    ColorFile::new(&colors, None).save(path)
+/// The largest scheme file Import reads. XML spells out every colour,
+/// so this is far above a full theme in either format.
+const MAX_IMPORT_BYTES: u64 = 1024 * 1024;
+
+/// What Import… brought in.
+#[derive(Debug)]
+pub struct Imported {
+    /// The new saved scheme, now in the Scheme dropdown.
+    pub scheme: Scheme,
+    /// Its colours, ready to apply.
+    pub colors: Overrides,
+    /// Colours read from the file.
+    pub count: usize,
+    /// Entries skipped: unknown colour ids or unreadable values.
+    pub skipped: usize,
 }
 
-/// Import as a new saved scheme, leaving any same-named saved scheme intact.
-pub fn import_scheme(source: &Path, dir: &Path) -> io::Result<(Scheme, Overrides, usize)> {
-    let invalid = |message| io::Error::new(io::ErrorKind::InvalidData, message);
-    let file = ColorFile::read(source).ok_or_else(|| invalid("Invalid colour scheme JSON"))?;
-    let colors = file.valid_colors();
-    if colors.is_empty() {
-        return Err(invalid("No valid colours found"));
+/// Import an XML scheme (or an older JSON export) as a new saved scheme,
+/// leaving any same-named saved scheme intact. The scheme's name is the
+/// one the file carries, else the file's name.
+pub fn import_scheme(source: &Path, dir: &Path) -> io::Result<Imported> {
+    let invalid = |message: String| io::Error::new(io::ErrorKind::InvalidData, message);
+    if fs::metadata(source)?.len() > MAX_IMPORT_BYTES {
+        return Err(invalid("The file is too large for a color scheme".into()));
     }
-    let stem = source
-        .file_stem()
-        .and_then(|s| s.to_str())
+    let bytes = fs::read(source)?;
+    let (explicit, count, skipped, carried_name) =
+        if crate::settings::color_scheme_xml::looks_like_xml(&bytes) {
+            let text = String::from_utf8(bytes)
+                .map_err(|_| invalid("The file isn't UTF-8 text".into()))?;
+            let xml = crate::settings::color_scheme_xml::parse(&text).map_err(invalid)?;
+            let count = xml.colors.len();
+            (xml.colors, count, xml.skipped, xml.name)
+        } else {
+            let file = serde_json::from_slice::<ColorFile>(&bytes)
+                .ok()
+                .filter(|f| f.version == 1)
+                .ok_or_else(|| invalid("Not a color scheme file".into()))?;
+            let count = file.valid_colors().len();
+            // Keep the file's Accent-link semantics and drop its metadata.
+            let skipped = file.colors.len() - count;
+            (file.explicit_colors(), count, skipped, None)
+        };
+    if count == 0 {
+        return Err(invalid("No valid colours found".into()));
+    }
+    let stem = carried_name
+        .as_deref()
         .and_then(clean_name)
-        .ok_or_else(|| invalid("The filename needs a usable scheme name"))?;
-    let mut name = stem.clone();
+        .or_else(|| {
+            source
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .and_then(clean_name)
+        })
+        .ok_or_else(|| invalid("The file needs a usable scheme name".into()))?;
+    let name = unused_name(dir, &stem)?;
+    let file = ColorFile::new(&explicit, None);
+    file.save(&scheme_path(dir, &name))?;
+    Ok(Imported {
+        scheme: Scheme::Saved(name),
+        colors: file.overrides(),
+        count,
+        skipped,
+    })
+}
+
+/// `stem`, or `stem (2)`, `stem (3)` ... when a saved scheme has that name.
+fn unused_name(dir: &Path, stem: &str) -> io::Result<String> {
+    let mut name = stem.to_owned();
     let mut suffix = 2;
     while scheme_path(dir, &name).try_exists()? {
         let tail = format!(" ({suffix})");
@@ -221,11 +272,7 @@ pub fn import_scheme(source: &Path, dir: &Path) -> io::Result<(Scheme, Overrides
         name = format!("{}{tail}", prefix.trim_end());
         suffix += 1;
     }
-    let count = colors.len();
-    // Keep the file's Accent-link semantics and discard unrelated metadata.
-    let file = ColorFile::new(&file.explicit_colors(), None);
-    file.save(&scheme_path(dir, &name))?;
-    Ok((Scheme::Saved(name), file.overrides(), count))
+    Ok(name)
 }
 
 /// The user's current overrides (what theme.rs draws with).
@@ -411,18 +458,27 @@ mod tests {
     #[test]
     fn exporting_and_importing_preserves_every_resolved_color() {
         let root = temp("export-import");
-        let source = root.join("Steel.json");
+        let source = root.join("Steel.xml");
         let dir = root.join("schemes");
         let builtin = Scheme::BuiltIn(Preset::Steel);
         theme::set_overrides(&builtin.colors(&dir).unwrap());
         theme::set_override(ColorId::Accent, Some(Color32::from_rgb(50, 100, 150)));
         let expected: Overrides = COLORS.iter().map(|e| (e.id, theme::color(e.id))).collect();
-        export_scheme(&source).unwrap();
-        assert_eq!(ColorFile::read(&source).unwrap().valid_colors(), expected);
+        crate::settings::color_scheme_xml::export(&source, Some("Steel")).unwrap();
+        // Every colour is written except followers with no colour of their own.
+        let written = COLORS
+            .iter()
+            .filter(|e| !e.id.follows_another_by_default() || theme::override_of(e.id).is_some())
+            .count();
         theme::set_overrides(&Overrides::new());
-        let (saved, overrides, count) = import_scheme(&source, &dir).unwrap();
+        let Imported {
+            scheme: saved,
+            colors: overrides,
+            count,
+            ..
+        } = import_scheme(&source, &dir).unwrap();
         assert_eq!(saved, Scheme::Saved("Steel".into()));
-        assert_eq!(count, COLORS.len());
+        assert_eq!(count, written);
         assert_eq!(schemes(&dir), ["Steel"]);
         assert_eq!(saved.colors(&dir).unwrap(), overrides);
         theme::set_overrides(&overrides);
@@ -457,13 +513,18 @@ mod tests {
         }}"##,
         )
         .unwrap();
-        let (scheme, colors, count) = import_scheme(&source, &dir).unwrap();
+        let Imported {
+            scheme,
+            colors,
+            count,
+            skipped,
+        } = import_scheme(&source, &dir).unwrap();
         assert_eq!(scheme, Scheme::Saved("Night (2)".into()));
         assert_eq!(
             colors,
             Overrides::from([(ColorId::Grid, Color32::from_rgb(9, 24, 39))])
         );
-        assert_eq!(count, 1);
+        assert_eq!((count, skipped), (1, 3));
         assert!(
             ColorFile::read(&scheme_path(&dir, "Night"))
                 .unwrap()
@@ -482,6 +543,59 @@ mod tests {
             assert!(import_scheme(&source, &dir).is_err());
         }
         assert_eq!(schemes(&dir), ["Night", "Night (2)"]);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn exported_xml_imports_under_its_carried_name_and_keeps_old_json_working() {
+        use crate::settings::color_scheme_xml;
+        let root = temp("import-xml");
+        let dir = root.join("schemes");
+        let grid = Color32::from_rgb(9, 24, 39);
+        theme::set_overrides(&Overrides::from([(ColorId::Grid, grid)]));
+        let xml = root.join("file name.xml");
+        color_scheme_xml::export(&xml, Some("Hazy Night")).unwrap();
+        theme::set_overrides(&Overrides::new());
+        let imported = import_scheme(&xml, &dir).unwrap();
+        assert_eq!(imported.scheme, Scheme::Saved("Hazy Night".into()));
+        assert_eq!(imported.colors.get(&ColorId::Grid), Some(&grid));
+        // Followers left out of the file keep following.
+        assert!(!imported.colors.contains_key(&ColorId::Curve));
+        assert_eq!(imported.skipped, 0);
+        assert_eq!(
+            Scheme::Saved("Hazy Night".into()).colors(&dir),
+            Some(imported.colors.clone())
+        );
+        // Unknown ids are skipped; a nameless file uses the file name.
+        let nameless = root.join("Traded.xml");
+        fs::write(
+            &nameless,
+            r##"<OperandiColorScheme version="2">
+                <color id="viewport.grid" value="#010203"/>
+                <color id="someday.new" value="#ffffff"/>
+            </OperandiColorScheme>"##,
+        )
+        .unwrap();
+        let imported = import_scheme(&nameless, &dir).unwrap();
+        assert_eq!(imported.scheme, Scheme::Saved("Traded".into()));
+        assert_eq!((imported.count, imported.skipped), (1, 1));
+        for bad in [
+            "<OperandiColorScheme/>",
+            "<OtherApp><color id=\"viewport.grid\" value=\"#000000\"/></OtherApp>",
+            "<OperandiColorScheme",
+        ] {
+            fs::write(&nameless, bad).unwrap();
+            assert!(import_scheme(&nameless, &dir).is_err(), "{bad}");
+        }
+        // An older JSON export still imports.
+        let json = root.join("Old.json");
+        ColorFile::new(&Overrides::from([(ColorId::Grid, grid)]), None)
+            .save(&json)
+            .unwrap();
+        let imported = import_scheme(&json, &dir).unwrap();
+        assert_eq!(imported.scheme, Scheme::Saved("Old".into()));
+        assert_eq!(imported.colors.get(&ColorId::Grid), Some(&grid));
+        assert_eq!(schemes(&dir), ["Hazy Night", "Old", "Traded"]);
         fs::remove_dir_all(root).unwrap();
     }
 
