@@ -209,14 +209,17 @@ fn pm_t05_t06_t08_t10_unit_clicks_route_by_event_and_preserve_live_task_guards()
             }
         }
     }
-    // An empty scene is not an implied destination or a new mesh request.
+    // An empty scene: the Unit gets a new mesh in its one step (PNM-D1,
+    // Jason 2026-12-16; it used to add nothing).
     let mut a = Operandi::empty();
     let ctx = Context::default();
     frame(&mut a, &ctx, Modifiers::NONE, true, vec![]);
     let p = a.toolbox_rects["Sphere"].center();
-    let before = a.editor.clone();
     drag(&mut a, &ctx, p, p, Modifiers::CTRL);
-    assert_unchanged(&a, &before);
+    assert_eq!(a.editor.scene.items.len(), 1);
+    assert!(!a.editor.scene.items[0].mesh.faces.is_empty());
+    assert_eq!(a.editor.history.undo.len(), 1);
+    assert!(a.editor.session.live.is_none());
     a.run(Command::NewMesh);
     // Release before click routes ordinary activation, never a stale unit action.
     frame(&mut a, &ctx, Modifiers::CTRL, true, vec![]);
