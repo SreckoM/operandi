@@ -31,7 +31,7 @@ fn main() {
     std::process::exit(code);
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn attach(choice: Option<&String>) -> i32 {
     let path = match attach_path(choice) {
         Ok(path) => path,
@@ -52,7 +52,7 @@ fn attach(choice: Option<&String>) -> i32 {
 /// Where `--attach` connects: a path as given; a number as that copy's
 /// address; nothing as `OPERANDI_MCP_SOCKET`, else the lowest-numbered
 /// copy running (saying so when there are several), else the default.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn attach_path(choice: Option<&String>) -> Result<std::path::PathBuf, String> {
     use operandi_mcp::server::{default_base, numbered_socket_path, running, socket_override};
     if let Some(choice) = choice {
@@ -81,14 +81,14 @@ fn attach_path(choice: Option<&String>) -> Result<std::path::PathBuf, String> {
         .map(|c| c.path.clone())
         .unwrap_or_else(default_base))
 }
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 fn attach(_: Option<&String>) -> i32 {
-    eprintln!("operandi-mcp: --attach needs a Unix socket (macOS or Linux)");
+    eprintln!("operandi-mcp: --attach needs macOS, Linux or Windows 10 (1803) or later");
     2
 }
 
 /// `--list`: one line per running copy (number, address, process id).
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn list() -> i32 {
     let copies = operandi_mcp::server::running(&operandi_mcp::server::default_base());
     if copies.is_empty() {
@@ -100,9 +100,9 @@ fn list() -> i32 {
     }
     0
 }
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 fn list() -> i32 {
-    eprintln!("operandi-mcp: --list needs a Unix socket (macOS or Linux)");
+    eprintln!("operandi-mcp: --list needs macOS, Linux or Windows 10 (1803) or later");
     2
 }
 

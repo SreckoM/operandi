@@ -1456,7 +1456,7 @@ fn view_answers(r: &mut Commands) {
         ("operandi.mcp.bridge", |a, _| CommandState {
             unavailable: crate::unavailable::unless(
                 crate::mcp::McpState::available(),
-                "The MCP bridge needs macOS or Linux",
+                "The MCP bridge needs macOS, Linux or Windows 10 (1803) or later",
             )
             .map(str::to_owned),
             on: a.mcp.is_on(),
