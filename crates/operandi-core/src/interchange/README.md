@@ -68,3 +68,7 @@ folder):
   nodes become items, with non-inheriting branches at the scene root.
 - Never copy code from other apps' exporters unless the licence fits and
   is recorded in [DEPENDENCIES.md](../../../../docs/DEPENDENCIES.md).
+
+### Linked LWO3 revisions
+
+`lw_link.rs` tracks the local and file fingerprints separately in versioned item tags. Linked items use original IDs and layer order, with frozen file pivots. `lw_object.rs` checks and patches selected object chunks. `lw_receive.rs` updates an isolated native scene. `lw_stage.rs` retargets only matching load records in a saved LWSC 8 shot. A hard link publishes each fully written sibling without overwriting an existing name. The shot goes last. An interrupted transaction can leave an unused object. Never retry by overwriting the previous revision.

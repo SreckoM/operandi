@@ -1,0 +1,112 @@
+# Host-drawn kit panels use API 2. API 4 loads an external worker instead.
+# UIC-03, UIC-04, UIC-105, UIC-116. Use the host's file fields and buttons.
+# Separate palettes keep stale paths out of updates. Only the host appends
+# matching declared arguments. No script, background task or auto button.
+[kit]
+id = "lwo_link"
+name = "LWO Link"
+version = "0.1.0"
+api_version = 2
+licence = "GPL-3.0-or-later"
+authors = ["Operandi contributors"]
+description = "Link mesh layers to an LWO3 object and transfer selected changes."
+
+[[menu]]
+path = "LWO Link/Create Link…"
+command = "layout.window hash:kit.lwo_link.create"
+
+[[menu]]
+path = "LWO Link/Import or Reconnect…"
+command = "layout.window hash:kit.lwo_link.connect"
+
+[[menu]]
+path = "LWO Link/Transfer Changes…"
+command = "layout.window hash:kit.lwo_link.transfer"
+
+[[panel]]
+id = "create"
+label = "Create LWO Link"
+status = "Select meshes and choose a new object file."
+
+[[panel.field]]
+key = "file"
+label = "New Object"
+kind = "file"
+extensions = ["lwo"]
+save = true
+
+[[panel.button]]
+label = "Create Link from Selection"
+command = "operandi.lwoLink action:create"
+
+[[panel]]
+id = "connect"
+label = "Import or Reconnect LWO"
+status = "Import adds layers. Reconnect uses the selected link."
+
+[[panel.field]]
+key = "file"
+label = "Object"
+kind = "file"
+extensions = ["lwo"]
+
+[[panel.field]]
+key = "shot"
+label = "Shot (Optional)"
+kind = "file"
+extensions = ["lws"]
+
+[[panel.button]]
+label = "Import and Link"
+command = "operandi.lwoLink action:import"
+
+[[panel.button]]
+label = "Reconnect Selected Link"
+command = "operandi.lwoLink action:reconnect"
+
+[[panel.button]]
+label = "Use New Checkpoint"
+command = "operandi.lwoLink action:checkpoint"
+
+[[panel]]
+id = "transfer"
+label = "LWO Link"
+status = """Select a linked mesh. Separate channels with commas.
+geometry, uv, weights, morphs, materials"""
+
+[[panel.button]]
+label = "Check Changes"
+command = "operandi.lwoLink action:status channels:geometry"
+
+[[panel.field]]
+section = "Transfer"
+key = "channels"
+label = "Channels"
+kind = "text"
+default = "geometry"
+
+[[panel.button]]
+section = "Transfer"
+label = "Send to New Revision"
+command = "operandi.lwoLink action:send replace:false"
+
+[[panel.button]]
+section = "Transfer"
+label = "Receive Changes"
+command = "operandi.lwoLink action:receive replace:false"
+
+# An explicit action per transfer avoids leaving an override enabled.
+[[panel.button]]
+section = "Resolve Conflicts"
+label = "Send and Replace Remote Channels"
+command = "operandi.lwoLink action:send replace:true"
+
+[[panel.button]]
+section = "Resolve Conflicts"
+label = "Receive and Replace Local Channels"
+command = "operandi.lwoLink action:receive replace:true"
+
+[[panel.button]]
+section = "Link"
+label = "Detach Selected Link"
+command = "operandi.lwoLink action:detach channels:geometry"

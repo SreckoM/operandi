@@ -32,6 +32,7 @@ pub(crate) mod journal_gate;
 pub(crate) mod journal_tests;
 pub(crate) mod kit_import_ui;
 pub(crate) mod kit_structure_ui;
+pub(crate) mod lwo_link;
 pub(crate) mod native_crash;
 #[cfg(test)]
 pub(crate) mod new_scene_empty_mesh_tests;

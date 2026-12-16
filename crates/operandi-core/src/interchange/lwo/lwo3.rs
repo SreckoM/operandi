@@ -11,7 +11,7 @@ use std::path::Path;
 
 mod channels;
 mod edit;
-mod preserve;
+pub(in crate::interchange) mod preserve;
 mod procedural;
 pub(in crate::interchange) mod routing;
 mod sampling;

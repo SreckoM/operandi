@@ -17,3 +17,10 @@ Use a generated LWO3 object with a disconnected red Standard node, a connected g
 10. Share one UV image across Color, Roughness (green), Metallic (blue) and Bump. Connect a NormalMap to Normal. Reopen the native scene. Export unchanged and compare all wires. Swap the scalar channels, disable Normal, then assign another picture to just Roughness in separate copies. Confirm other inputs still use the first image in Layout 2025. Check that an unused node survives and that the exported clips include both pictures.
 11. Set different U and V repeats, mirror one axis and clamp the other. Fade the texture and adjust bump amplitude. Verify in Layout 2025. Rotate one layer and check for a new UV map alongside the untouched original. Compare linear and sRGB clip settings before and after native save and reopen.
 12. Feed Checkerboard and Wood through a Mixer into Color. Change a packed roughness channel, then replace Color in a separate copy. Check the report counts against the Layout graph. Keep both branches feeding the Mixer even when its output is disconnected. Compare unchanged renders.
+
+## LWO Link
+
+1. Install and enable kits/lwo_link. Create from two selected meshes at a fresh path containing spaces. Cancel the file picker first. Verify empty selection and existing files are refused.
+2. Checkpoint a generated Layout 2025 shot containing a weighted mesh, IK chain, animated goal and separate morph target. Import the checkpoint pair, save and reopen the native scene. Rename a linked layer. A duplicate must never send as the original.
+3. Send two point edits, each followed by a no-op send. Open each shot separately and check object paths, instance IDs, key values and bone positions at frames 0, 6, 12 and 24. Confirm the old files survive.
+4. Change a supported scalar connection in Layout and checkpoint again. Adopt the new pair and receive materials only. Check the node graph on export. Undo and redo. Check conflicting point edits, missing layers and changed topology before and after explicit conflict resolution.

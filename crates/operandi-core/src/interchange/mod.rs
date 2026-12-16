@@ -35,6 +35,10 @@ mod gltf_write_tests;
 mod iges;
 pub mod import_into;
 mod import_steps;
+pub mod lw_link;
+mod lw_object;
+mod lw_receive;
+mod lw_stage;
 mod lwo;
 #[cfg(test)]
 mod lwo_tests;

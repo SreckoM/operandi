@@ -44,6 +44,7 @@ impl Operandi {
             return true;
         }
         let name = match first.as_str() {
+            "operandi.lwolink" => "operandi.lwoLink",
             "scene.new" => "scene.new",
             "scene.save" => "scene.save",
             "scene.saveas" => "scene.saveAs",
@@ -60,6 +61,7 @@ impl Operandi {
 
     fn file_command(&mut self, name: &str, args: &[String]) -> std::result::Result<(), String> {
         match name {
+            "operandi.lwoLink" => self.lwo_link_command(args)?,
             "scene.new" => {
                 command_args::bind(name, args, &[])?;
                 self.request_file(FileAction::New);

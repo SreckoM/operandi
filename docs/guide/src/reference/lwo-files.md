@@ -1,4 +1,4 @@
-<!-- help-ids: scene.importReference format:lwo, scene.saveAs format:lwo, scene.saveAs format:lwo3 ; template: concept ; since: 0.1.0 -->
+<!-- help-ids: operandi.lwoLink, scene.importReference format:lwo, scene.saveAs format:lwo, scene.saveAs format:lwo3 ; template: concept ; since: 0.1.0 -->
 # LWO files
 
 **File > Import…** and **File > Open…** read LWO object files (`.lwo`): every layer as an item, with its pivot, parent, maps and surfaces. **File > Export ▸ LWO (.lwo)** writes LWO2. Choose **File > Export ▸ LWO3 (.lwo)** for a node material and vertex normals. Both use the same file extension. Save an **.opscene** copy to keep imported LWO3 surface records.
@@ -39,6 +39,18 @@ The material group’s tags keep the original LWO3 surface record, including dis
 - **Surface detail.** Use a greyscale height picture for Bump and a tangent-space picture for Normal. Check bump strength and normal direction in the receiving project. Simple changes to image opacity, bump height and normal strength can transfer. Inversion, masks and stacked effects can require conversion.
 - **Procedural textures.** Some static textures, including checkerboard, wood and marble, can remain connected in the exported object. Operandi previews the material’s stored value on those inputs. Replacing that input with a picture or a constant can disconnect the branch while keeping its nodes and internal connections. Check the export report for the number of wires kept, removed and added.
 - **Conversion.** When the network or edit is unsupported, export builds a new Principled BSDF with supported pictures and constant material settings. Other maps, animated inputs and procedural textures can change the look. The file includes named corner normals. Save an **.opscene** copy and export to a new object file to keep your source intact.
+
+## Update a linked object (Preview)
+
+Install and enable the **LWO Link** kit from the project’s `kits/lwo_link` folder. The link works with saved LWO3 objects. Save your Operandi scene as **.opscene** to keep the link.
+
+1. To start here, select editable meshes without a Mesh Stack. Choose **Kits > LWO Link > Create Link…** and a new object file. Each layer uses local mesh coordinates. Place the object in the receiving shot. To start with an existing object, use **Import or Reconnect…**, choose the object and optionally its saved **.lws** shot, then click **Import and Link**. This adds the layers and keeps the previous selection. Use a separate scene if surface names clash.
+2. Select one original linked mesh. **Transfer Changes… > Check Changes** compares both saved revisions with your scene. Each transfer covers all linked layers and all uses of that file in the shot. The other objects in your scene stay separate.
+3. Enter one or more channel names separated by commas. Use `geometry` for point positions, `uv`, `weights` or `morphs` for existing maps, and `materials` for compatible surface settings. For example, `geometry,uv` leaves weights and shaders alone.
+4. **Send to New Revision** creates sibling files with the same new suffix. Open the new shot separately. **Receive Changes** reads changes saved in the linked object. For a new checkpoint from the current pair, choose both checkpoint files under **Import or Reconnect…** and press **Use New Checkpoint** before checking and receiving changes.
+5. If both sides changed the same channel, inspect both versions. The buttons under **Resolve Conflicts** choose which side to keep for the channels you entered. Undo restores the previous scene and link. Files already written stay on disk.
+
+**Reconnect Selected Link** accepts a matching copy after a move or attaches a shot that references the linked object. **Detach Selected Link** keeps the files. Make a separate link for changed topology, new map names, different surface assignments or changed shot instances. The link leaves item transforms, animation, bones and constraints in the shot. Keep the same file axis setting and use a local folder that supports hard links.
 
 ## Tips
 

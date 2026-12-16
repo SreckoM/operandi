@@ -1,5 +1,7 @@
 # Milestone progress ledger
 
+- **LWO Link (2026-12-15, codex/lw-phase3).** Manual, selective LWO3 updates and new sibling shot revisions. Persistent layer membership, checkpoint adoption, conflict checks and undo. Live writes remain disabled after the 2025 replacement and undo probes.
+
 - **LWO3 export (2026-12-15, codex/lwo3-export).** Layers, maps, corner normals, UV colour and packed roughness and metalness, bump and normal maps. Static procedural branches can survive input edits. UV repeat, wrapping, rotation via extra maps, strength and linear/sRGB overrides supported. Procedural previews use stored values. Tangent direction and colour matching remain provisional.
 
 - **LWO3 materials (2026-12-15, codex/lwo3-import).** Import Standard and Principled settings, direct Scalar inputs, smoothing and authored corner normals. Original surface records survive native saves. Graph evaluation is partial, colour interpretation provisional (LWO-Q05), and export remains LWO2.

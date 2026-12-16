@@ -43,6 +43,7 @@ pub(super) const COMMANDS: &[Entry] = &[
         ]).side_effect(),
     script("scene.close", Files, "Closes the current scene (asks first when it has unsaved changes).").side_effect(),
     script("scene.closeAll", Files, "Asks to close every open scene.").side_effect(),
+    super::lwo_link::ENTRY,
     super::scene_import::ENTRY,
     // USD import (docs/BEHAVIOR-USD-IMPORT.md): Operandi's own name, a
     // placeholder until the registry thread rules on it.

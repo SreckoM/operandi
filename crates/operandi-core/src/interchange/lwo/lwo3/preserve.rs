@@ -187,7 +187,7 @@ pub(super) fn text(data: &[u8]) -> Result<String> {
     Ok(value)
 }
 
-fn validate(graph: &[u8]) -> Result<()> {
+pub(in crate::interchange) fn validate(graph: &[u8]) -> Result<()> {
     let fields = shape(graph, &[b"NROT", b"NVER", b"NNDS", b"NCON", b"NFRS"])?;
     let root = shape(fields[0].1, &[b"NLOC", b"NZOM", b"NSTA"])?;
     if root[0].1.len() != 8

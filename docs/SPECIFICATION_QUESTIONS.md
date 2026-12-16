@@ -10964,6 +10964,7 @@ Built from the public LWO2/LWOB format documents; nothing here claims Modo parit
 - LWO-Q06 **Image nodes.** Layout 2025.0.5 prioritizes the numbered clip over inline RGB and alpha settings. How should project defaults and custom profiles transfer? *Provisional.* Support linear and sRGB overrides with approximate gamma. Assume ordinary colour stills use sRGB and data uses linear.
 - LWO-Q07 **Surface detail.** Do slopes and tangents match across renderers? *Provisional.* Keep static strengths, scale bump from native default height and use tangent-space normals.
 - LWO-Q08 **UV space.** Layout 2025.0.5 ignored spatial position and rotation under UV projection. Is there a portable editable UV transform? *Provisional.* Preserve dormant controls and bake rotation after repeat into a separate UV map.
+- LWO-Q09 **Linked edits.** How can saved instance identities be verified after a topology change or a scene rebuild? *Provisional.* Require ordered point connectivity, layer pivots, surface assignment and shot item IDs to match. Publish new files. Leave the originals and live shot alone.
 
 ## LightWave LWS scene export and import (no spec; 2026-11-30, branch lws-scenes, provisional)
 
