@@ -56,6 +56,9 @@ pub struct Rig {
     /// Nodegraph ports (graph_ports.rs, NG-64; native v135).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub graph_ports: Vec<crate::rigging::graph_ports::GraphPort>,
+    /// Groups (graph_groups.rs, NG-53; native v136).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub graph_groups: Vec<crate::rigging::graph_groups::GraphGroup>,
     /// On an evaluated copy (rig_eval::apply): the document scene it was
     /// made from, for exports that evaluate other times. Never saved.
     #[serde(skip)]
@@ -267,6 +270,7 @@ impl Rig {
             && self.workspaces.is_empty()
             && self.node_maps.is_empty()
             && self.graph_ports.is_empty()
+            && self.graph_groups.is_empty()
     }
     pub fn piece(&self, id: u64) -> Option<&Piece> {
         self.pieces.iter().find(|p| p.id == id)

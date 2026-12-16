@@ -29,6 +29,16 @@ pub(crate) enum Side {
     Output,
 }
 
+impl Side {
+    /// The other side.
+    pub(crate) fn other(self) -> Side {
+        match self {
+            Side::Input => Side::Output,
+            Side::Output => Side::Input,
+        }
+    }
+}
+
 /// One port of one box.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct PortRef {
@@ -81,6 +91,12 @@ pub(crate) enum Display {
     /// centred on the edge the flow gives its side (left or top for an
     /// input, right or bottom for an output). The level draws its name.
     Pin,
+    /// An open group (NG-127): a frame round its members, drawn behind
+    /// them. Each port sits on the upstream edge (names starting `in:`)
+    /// or the downstream one (`out:`) at its `y` along the edge; the same
+    /// name on both sides is one dot, the outside wire on one side and
+    /// the members' on the other.
+    Frame,
 }
 
 /// What a drag that starts on a port does (in `Interaction::Edit`).
@@ -242,6 +258,9 @@ pub(crate) struct CanvasModel {
     /// from each first box's downstream edge to the second box's upstream
     /// edge. They show which boxes belong together; they aren't wires.
     pub links: Vec<(BoxId, BoxId)>,
+    /// Boxes that move along with another (a group's frame carries its
+    /// members, NG-127): dragging the first moves the others too.
+    pub carries: std::collections::BTreeMap<BoxId, Vec<BoxId>>,
 }
 
 impl CanvasModel {

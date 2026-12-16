@@ -313,6 +313,7 @@ pub(crate) fn board_model(board: &Board, selected: Option<&str>) -> CanvasModel 
         wires,
         stubs,
         links: vec![],
+        carries: Default::default(),
     }
 }
 

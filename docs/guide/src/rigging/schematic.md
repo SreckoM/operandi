@@ -93,6 +93,18 @@ A nodegraph port carries the value of one output across the page, so other nodes
 - Hover an instance to light every instance of the same port and its source node; its tooltip gives the port's name, scope, type, source and the number of inputs it feeds.
 - Select one instance to show its port in a box at the top right of the page: its name (type a new one and press Enter), **Local** or **Global**, its type, source, instances and inputs fed, and **Delete port**, which deletes the port, all its instances and the wires they stand for, in one undo step.
 
+## Groups
+
+A group gathers several nodes in a frame so a big rig reads in parts. Grouping only changes how the page looks: the rig itself and its wires stay exactly as they were.
+
+- Select two or more nodes and press **Cmd+G** (Ctrl+G on Windows and Linux) to group them, in one undo step. With fewer than two nodes selected, the status bar says why. Groups can hold other groups.
+- An open group is drawn as a frame around its members, with its name in a title band at the top. Each wire that comes in from outside gets one port on the frame's upstream edge, and each value a member sends out gets one port on its downstream edge; the ports sit in the middle of their edge. The wires run through those ports.
+- Only the title band picks the group: click it to select the group. Inside the frame is ordinary canvas, so a box or lasso drag can start there to pick members. A box or lasso picks the group itself only when it takes in the whole frame.
+- Drag the title band to move the group with everything inside. Moving a member resizes the frame around it as you drag.
+- Double-click the title band to close the group: it becomes one compact node with its ports, and its members are hidden on this workspace. Double-click it again to open it. Each workspace remembers which groups are closed.
+- Select a group and press **Cmd+Shift+G** to ungroup it: its members stay where they are.
+- Scripts use `operandi.graph.group`, `ungroup`, `groupRename`, `groupOpen` and `operandi.graph.groups`.
+
 ## Select, move and cut
 
 - Click a node or a wire to select only it. Shift-click or Cmd-click (Ctrl-click on Windows and Linux) adds it to the selection, or takes it out if it's already selected. Click empty space to clear the selection; the items whose nodes are on this page are deselected in the scene too, and other items stay selected.

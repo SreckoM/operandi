@@ -707,6 +707,21 @@ fn movers(cx: &StepInput, id: &BoxId, mods: Modifiers) -> Vec<(BoxId, [f32; 2])>
     } else {
         vec![]
     };
+    // A box that carries others brings them too (a group's frame, NG-127).
+    let mut ids = ids;
+    let mut i = 0;
+    let mut todo: Vec<BoxId> = std::iter::once(id.clone()).chain(ids.clone()).collect();
+    while i < todo.len() {
+        for c in cx.model.carries.get(&todo[i]).into_iter().flatten() {
+            if !todo.contains(c) {
+                todo.push(c.clone());
+                ids.push(c.clone());
+            }
+        }
+        i += 1;
+    }
+    ids.sort();
+    ids.dedup();
     ids.iter()
         .filter(|o| *o != id)
         .filter_map(|o| cx.model.index_of(o).map(|i| &cx.model.boxes[i]))

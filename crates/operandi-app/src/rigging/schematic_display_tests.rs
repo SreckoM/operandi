@@ -48,7 +48,7 @@ impl Rig {
         found.expect(&label).1.center()
     }
 
-    fn double_click(&mut self, p: Pos2) -> Vec<String> {
+    pub(super) fn double_click(&mut self, p: Pos2) -> Vec<String> {
         let mods = self.mods;
         let mut lines = vec![];
         // egui counts a click within its double-click time of the last

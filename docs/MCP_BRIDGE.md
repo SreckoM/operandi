@@ -1104,6 +1104,19 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `node` (string, required): The item node: item:<id>.
   - `channel` (string, required): The channel: pos, pos.X, world, or a user channel's name.
   - `as` (string, required): input, output or none.
+- **`operandi.graph.group`** — Group the nodes, one undo step: nodes (and groups) that sit in the same group, or at the top, go into a new group there. The group's ports follow from the wires that cross its edge (NG-59), so the result never changes. Refused with fewer than two nodes or nodes from different groups.
+  - `nodes` (string, required): Node or group keys, comma-separated: item:3,piece:7,group:12.
+  - `name` (string): The group's name (Group, Group 2... by default).
+- **`operandi.graph.ungroup`** — Ungroup, one undo step: the group's nodes and groups go back where the group was. The wires never change (NG-57).
+  - `group` (string, required): The group: group:<id> or its id.
+- **`operandi.graph.groupRename`** — Rename the group, one undo step. Refused when the name is empty.
+  - `group` (string, required): The group: group:<id> or its id.
+  - `name` (string, required): The new name.
+- **`operandi.graph.groupOpen`** — Open or close the group on the workspace, one undo step. Page layout only: wires inside a closed group are hidden, never removed.
+  - `group` (string, required): The group: group:<id> or its id.
+  - `workspace` (integer, required): The workspace id.
+  - `open` (string): true, false or toggle (the default).
+- **`operandi.graph.groups`** — Read the groups: key, name, parent, members, the workspaces where each is closed, and the sources of its input and output ports (node|channel). No arguments.
 - **`operandi.graph.ngPortAdd`** — Make a nodegraph port, one undo step: it carries the value of node's output channel and is drawn at at on the workspace. The name defaults to the source's node and channel; scope is local (the default) or global. Refused when the output already feeds a port, the name is taken, or the output doesn't exist.
   - `workspace` (integer, required): The workspace id.
   - `node` (string, required): The source node: item:<id> or piece:<id>.

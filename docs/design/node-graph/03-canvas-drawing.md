@@ -103,8 +103,11 @@ sizes are *provisional* and belong to the theme, not to this page.
     a result (`graph.pinSide`). *Unpin* returns it to the automatic
     side.
 - **NG-78** **Several ports on a compact node** stay readable:
-  1. on any edge, dots follow the **port map's order** (`out1` always
-     before `out2`), whichever side they're on;
+  1. on any edge, dots are ordered by **where their wires go** (the other
+     ends' places along that edge), so wires leaving one edge don't cross;
+     ties and ports without a wire follow the **port map's order**
+     (Sylvain's QA, 2026-12-16; this replaces "always the port map's
+     order");
   2. each dot keeps its **type's colour and shape** (NG-110);
   3. a port's **name** shows when hovering its dot (and in its tooltip,
      NG-136), and as a small label beside the dot from the "everything"

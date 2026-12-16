@@ -218,6 +218,14 @@ impl RigModel {
         self.wires.push(None);
     }
 
+    /// One stretch of a rig wire drawn through a group's ports (NG-127):
+    /// selecting it selects the rig wire.
+    pub(super) fn push_segment(&mut self, mut wire: Wire, key: Option<WireSelection>) {
+        wire.id = self.wires.len().to_string();
+        self.model.wires.push(wire);
+        self.wires.push(key);
+    }
+
     /// What selecting canvas wire `i` selects; `None` for a kit driver's.
     pub(super) fn wire_key(&self, i: usize) -> Option<WireSelection> {
         self.wires.get(i).cloned().flatten()
@@ -471,6 +479,17 @@ impl Operandi {
             ),
             &mut built,
         );
+        super::schematic_groups::add_groups(
+            ui,
+            &self.editor.scene,
+            view,
+            page,
+            (
+                &self.schematic.selected_nodes,
+                self.ui_preferences.rig_vertical,
+            ),
+            &mut built,
+        );
         let fit = self
             .schematic
             .fit
@@ -533,6 +552,9 @@ impl Operandi {
             .and_then(|b| operandi_core::rigging::graph_ports::parse_key(&b.0))
             .map(|(id, _)| id);
         self.schematic_port_properties(ui, shown.response.rect, view, lines);
+        if shown.response.hovered() {
+            self.schematic_group_keys(ui, lines);
+        }
         self.schematic_note(ui, &shown);
         let mid = shown.transform.to_page(shown.response.rect.center());
         self.schematic.centre = [mid.x, mid.y];
@@ -675,6 +697,8 @@ impl Operandi {
                     for (key, at) in &mut places {
                         *at = built.saved_place(key, *at);
                     }
+                    // A group's members move with it (NG-127).
+                    self.schematic_group_moves(built, view, &mut places);
                     // Nodegraph port instances move by their own command.
                     Self::schematic_port_moves(page, &mut places, lines);
                     if !places.is_empty() {
@@ -739,6 +763,11 @@ impl Operandi {
                 CanvasEvent::DoubleClicked(hits) => {
                     if let Some(line) = self.schematic_bring_beside(view, metrics, page, hits) {
                         lines.push(line);
+                    } else if hits.port.is_none()
+                        && let Some(node) = &hits.node
+                        && self.schematic_group_toggle(page, node, lines)
+                    {
+                        // NG-127a: a group opens or closes.
                     } else if let (Some(node), None, true, false) = (
                         &hits.node,
                         &hits.port,

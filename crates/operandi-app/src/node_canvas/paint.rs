@@ -132,10 +132,16 @@ pub(crate) fn paint(
     if p.drag_under {
         paint_overlay(painter, geo, p, overlay);
     }
+    // Group frames (NG-127) go under the wires and their members.
+    let frame = |b: &CanvasBox| b.display == Display::Frame;
+    for (b, r) in geo.boxes().filter(|(b, _)| !b.hidden && frame(b)) {
+        paint_box(painter, geo, p, b, r);
+        after_box(b, r);
+    }
     paint_links(painter, geo, style);
     paint_wires(painter, geo, p);
     paint_stubs(painter, geo, style);
-    for (b, r) in geo.boxes().filter(|(b, _)| !b.hidden) {
+    for (b, r) in geo.boxes().filter(|(b, _)| !b.hidden && !frame(b)) {
         paint_box(painter, geo, p, b, r);
         after_box(b, r);
     }

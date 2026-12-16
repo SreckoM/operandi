@@ -611,6 +611,62 @@ pub(super) const COMMANDS: &[Entry] = &[
         .undo()
         .operandi()
         .example("operandi.graph.map node:item:3 channel:pos as:input"),
+    script("operandi.graph.group", Items, "Puts two or more nodes of the rig level into a new group, where they were (node graph, NG-53, NG-215).")
+        .on_editor(
+            "Group the nodes, one undo step: nodes (and groups) that sit in the same group, or at the top, go into a new group there. The group's ports follow from the wires that cross its edge (NG-59), so the result never changes. Refused with fewer than two nodes or nodes from different groups.",
+            &[
+            jreq("nodes", "string", "Node or group keys, comma-separated: item:3,piece:7,group:12."),
+            jopt("name", "string", "The group's name (Group, Group 2... by default)."),
+        ],
+            crate::rigging::graph_groups::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.graph.group nodes:item:3,piece:7 name:Arm"),
+    script("operandi.graph.ungroup", Items, "Puts a group's members back in its parent and removes the group (node graph, NG-215).")
+        .on_editor(
+            "Ungroup, one undo step: the group's nodes and groups go back where the group was. The wires never change (NG-57).",
+            &[jreq("group", "string", "The group: group:<id> or its id.")],
+            crate::rigging::graph_groups::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.graph.ungroup group:12"),
+    script("operandi.graph.groupRename", Items, "Renames a group (node graph, NG-53).")
+        .on_editor(
+            "Rename the group, one undo step. Refused when the name is empty.",
+            &[
+            jreq("group", "string", "The group: group:<id> or its id."),
+            jreq("name", "string", "The new name."),
+        ],
+            crate::rigging::graph_groups::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.graph.groupRename group:12 name:Arm"),
+    script("operandi.graph.groupOpen", Items, "Shows a group open (a frame round its members) or closed (one node) on a Schematic workspace (node graph, NG-127a).")
+        .on_editor(
+            "Open or close the group on the workspace, one undo step. Page layout only: wires inside a closed group are hidden, never removed.",
+            &[
+            jreq("group", "string", "The group: group:<id> or its id."),
+            jreq("workspace", "integer", "The workspace id."),
+            jopt("open", "string", "true, false or toggle (the default)."),
+        ],
+            crate::rigging::graph_groups::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.graph.groupOpen group:12 workspace:40 open:false"),
+    script("operandi.graph.groups", Items, "Reads the rig level's groups and their ports as JSON (node graph, NG-53, NG-54).")
+        .on_editor(
+            "Read the groups: key, name, parent, members, the workspaces where each is closed, and the sources of its input and output ports (node|channel).",
+            &[],
+            crate::rigging::graph_groups::run,
+        )
+        .query()
+        .quiet()
+        .operandi()
+        .example("operandi.graph.groups"),
     script("operandi.graph.ngPortAdd", Items, "Makes a nodegraph port from an output and places its receiving instance on a Schematic workspace (node graph, NG-64, NG-188; rig level for now).")
         .on_editor(
             "Make a nodegraph port, one undo step: it carries the value of node's output channel and is drawn at at on the workspace. The name defaults to the source's node and channel; scope is local (the default) or global. Refused when the output already feeds a port, the name is taken, or the output doesn't exist.",

@@ -1,7 +1,7 @@
 //! Where a frame's boxes, ports, wires and stubs land on screen, and what
 //! is under a point. Pure: no egui context, so all of it is unit-tested.
 use super::dots::{self, Dot, DotInput, Edge};
-use super::model::{BoxId, CanvasBox, CanvasModel, Port, PortRef, Side, Wire};
+use super::model::{BoxId, CanvasBox, CanvasModel, Display, Port, PortRef, Side, Wire};
 use super::style::{CanvasStyle, PortPick, StubStyle, WirePick};
 use super::view::Transform;
 use eframe::egui::{Pos2, Rect, Vec2, pos2, vec2};
@@ -24,6 +24,10 @@ pub(crate) struct ScreenGeometry<'a> {
     /// Every dot on screen (`dots::layout`), redone when a box moves or
     /// the fan changes.
     dots: Vec<Dot>,
+    /// Each frame's room round what it carries (left, top, right,
+    /// bottom, on screen), so it refits round them live while they move
+    /// (NG-127, Sylvain's QA 2026-12-16). Index-aligned with `rects`.
+    insets: Vec<Option<[f32; 4]>>,
 }
 
 /// Everything under one point. A click reports all of it (the Schematic
@@ -129,7 +133,19 @@ impl<'a> ScreenGeometry<'a> {
             rects,
             fan: BTreeMap::new(),
             dots: Vec::new(),
+            insets: Vec::new(),
         };
+        geo.insets = (0..model.boxes.len())
+            .map(|i| {
+                let (r, c) = (geo.rects[i], geo.carried_rect(i)?);
+                Some([
+                    c.left() - r.left(),
+                    c.top() - r.top(),
+                    r.right() - c.right(),
+                    r.bottom() - c.bottom(),
+                ])
+            })
+            .collect();
         geo.lay_out_dots();
         geo
     }
@@ -168,9 +184,46 @@ impl<'a> ScreenGeometry<'a> {
             let [_, _, w, h] = self.model.boxes[i].rect;
             let page = Rect::from_min_size(pos2(to[0], to[1]), vec2(w, h));
             self.rects[i] = self.t.rect_to_screen(page);
+            self.fit_frames();
             self.lay_out_dots();
         }
         self
+    }
+
+    /// The union of what frame `i` carries on screen, when it's a frame
+    /// that carries shown boxes.
+    fn carried_rect(&self, i: usize) -> Option<Rect> {
+        let b = &self.model.boxes[i];
+        if b.display != Display::Frame {
+            return None;
+        }
+        let mut u = Rect::NOTHING;
+        for c in self.model.carries.get(&b.id)? {
+            if let Some(j) = self
+                .model
+                .index_of(c)
+                .filter(|&j| !self.model.boxes[j].hidden)
+            {
+                u = u.union(self.rects[j]);
+            }
+        }
+        (u != Rect::NOTHING).then_some(u)
+    }
+
+    /// Refits every frame round what it carries, inner frames first (they
+    /// come after their outer ones in the model).
+    fn fit_frames(&mut self) {
+        for i in (0..self.rects.len()).rev() {
+            let (Some(inset), Some(c)) =
+                (self.insets.get(i).copied().flatten(), self.carried_rect(i))
+            else {
+                continue;
+            };
+            self.rects[i] = Rect::from_min_max(
+                pos2(c.left() - inset[0], c.top() - inset[1]),
+                pos2(c.right() + inset[2], c.bottom() + inset[3]),
+            );
+        }
     }
 
     pub(crate) fn model(&self) -> &'a CanvasModel {
@@ -329,14 +382,23 @@ impl<'a> ScreenGeometry<'a> {
         (b.opens && go_in_mark(self.rects[i], b.header_h * self.zoom).contains(p)).then_some(id)
     }
 
-    /// The topmost shown box containing `p`.
+    /// The topmost shown box containing `p`. A frame counts only by its
+    /// title band: its inside is canvas, so a box or lasso can start
+    /// there (Sylvain's QA, 2026-12-16).
     pub(crate) fn box_at(&self, p: Pos2) -> Option<BoxId> {
         self.model
             .boxes
             .iter()
             .zip(&self.rects)
             .rev()
-            .find(|(b, r)| !b.hidden && r.contains(p))
+            .find(|(b, r)| {
+                let hit = if b.display == Display::Frame {
+                    Rect::from_min_size(r.min, vec2(r.width(), b.header_h * self.zoom))
+                } else {
+                    **r
+                };
+                !b.hidden && hit.contains(p)
+            })
             .map(|(b, _)| b.id.clone())
     }
 

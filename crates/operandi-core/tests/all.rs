@@ -435,6 +435,8 @@ mod gaussian_splats;
 mod generator_ops;
 #[path = "gradient.rs"]
 mod gradient;
+#[path = "graph_groups.rs"]
+mod graph_groups;
 #[path = "graph_ports.rs"]
 mod graph_ports;
 #[path = "group_locators.rs"]

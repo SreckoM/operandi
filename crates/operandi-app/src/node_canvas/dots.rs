@@ -5,7 +5,8 @@
 //! its wires use, on the edge facing the node at the other end (free
 //! sides, NG-77): inputs on the upstream edges (left or top), outputs on
 //! the downstream ones (right or bottom), so the flow never reads
-//! backwards. A declared port with no wire still shows, hollow, on its
+//! backwards. On each edge, dots are ordered by where their wires go, so
+//! they don't cross (NG-78, 1). A declared port with no wire still shows, hollow, on its
 //! default edge (Sylvain, 2026-12-15). The port fan (NG-78) of a hovered
 //! compact box (and while a wire is dragged, of every box, for the ports
 //! that can take it) labels the box's own dots, and shows its other ports
@@ -154,6 +155,7 @@ pub(crate) fn layout(input: &DotInput) -> Vec<Dot> {
             Display::Expanded => expanded_dots(b, r, input.zoom, &wired, &mut dots),
             Display::Compact => compact_dots(input, i, &wired, &mut dots),
             Display::Pin => pin_dots(input, b, r, &wired, &mut dots),
+            Display::Frame => frame_dots(input, b, r, &wired, &mut dots),
         }
     }
     for (i, b) in input.model.boxes.iter().enumerate() {
@@ -245,6 +247,62 @@ fn pin_dots(
     }
 }
 
+/// The step between two ports along a group frame's edge, in page units.
+const FRAME_PORT_STEP: f32 = 20.;
+
+/// A group frame's dots (NG-127): `in:` ports on the upstream edge,
+/// `out:` ports on the downstream one, centred on the middle of that edge
+/// (below the title band on a side edge) in the order the box lists them
+/// (Sylvain's QA, 2026-12-16). The side that faces the members leaves the
+/// edge inward, so their wires curve into the frame.
+fn frame_dots(
+    input: &DotInput,
+    b: &CanvasBox,
+    r: Rect,
+    wired: &BTreeSet<PortRef>,
+    dots: &mut Vec<Dot>,
+) {
+    // Each edge's port names, once each (a port has two halves).
+    let mut names: [Vec<&str>; 2] = [vec![], vec![]];
+    for port in &b.ports {
+        let list = &mut names[usize::from(!port.name.starts_with("in:"))];
+        if !list.contains(&port.name.as_str()) {
+            list.push(&port.name);
+        }
+    }
+    let body_top = r.top() + (b.header_h * input.zoom).min(r.height());
+    for port in &b.ports {
+        let at = PortRef::new(b.id.0.clone(), port.name.clone(), port.side);
+        let upstream = port.name.starts_with("in:");
+        let outer = if upstream { Side::Input } else { Side::Output };
+        let edge = Edge::default_for(outer, input.orientation);
+        let list = &names[usize::from(!upstream)];
+        let k = list.iter().position(|n| *n == port.name).unwrap_or(0) as f32;
+        let off = (k - (list.len() as f32 - 1.) / 2.) * FRAME_PORT_STEP * input.zoom;
+        let mid_y = (body_top + r.bottom()) / 2. + off;
+        let mid_x = r.center().x + off;
+        let pos = match edge {
+            Edge::Left => pos2(r.left(), mid_y),
+            Edge::Right => pos2(r.right(), mid_y),
+            Edge::Top => pos2(mid_x, r.top()),
+            Edge::Bottom => pos2(mid_x, r.bottom()),
+        };
+        let other = PortRef::new(b.id.0.clone(), port.name.clone(), port.side.other());
+        dots.push(Dot {
+            wired: wired.contains(&at) || wired.contains(&other),
+            port: at,
+            pos,
+            edge: if port.side == outer {
+                edge
+            } else {
+                edge.opposite()
+            },
+            fan: false,
+            button: false,
+        });
+    }
+}
+
 /// The page centre of box `i` as the model has it.
 fn page_centre(model: &CanvasModel, i: usize) -> Pos2 {
     model.boxes[i].page_rect().center()
@@ -280,9 +338,43 @@ fn port_edges(input: &DotInput, i: usize, at: &PortRef) -> BTreeSet<Edge> {
     edges
 }
 
+/// Where port `at`'s wires go along `edge`, on average (the other ends' y
+/// on a side edge, x on a top or bottom one); `None` without a shown wire.
+/// A wire to a frame ends at the frame's dot, which is already laid out
+/// (frames come first); any other box counts by its centre.
+fn reach(input: &DotInput, at: &PortRef, edge: Edge, dots: &[Dot]) -> Option<f32> {
+    let m = input.model;
+    let mut sum = 0.;
+    let mut n = 0.;
+    for w in &m.wires {
+        let other = if &w.from == at {
+            &w.to
+        } else if &w.to == at {
+            &w.from
+        } else {
+            continue;
+        };
+        let Some(j) = m.index_of(&other.node).filter(|&j| !m.boxes[j].hidden) else {
+            continue;
+        };
+        let p = dots
+            .iter()
+            .find(|d| &d.port == other && !d.fan)
+            .map_or(input.rects[j].center(), |d| d.pos);
+        sum += match edge {
+            Edge::Left | Edge::Right => p.y,
+            Edge::Top | Edge::Bottom => p.x,
+        };
+        n += 1.;
+    }
+    (n > 0.).then(|| sum / n)
+}
+
 fn compact_dots(input: &DotInput, i: usize, wired: &BTreeSet<PortRef>, dots: &mut Vec<Dot>) {
     let b = &input.model.boxes[i];
-    // Per edge, its ports in the port map's order (NG-78, 1).
+    // Per edge, its ports in the port map's order (NG-78, 1), then sorted
+    // by where their wires go so they don't cross (Sylvain's QA,
+    // 2026-12-16); ports without a shown wire keep their place after.
     let mut per_edge: BTreeMap<Edge, Vec<PortRef>> = BTreeMap::new();
     for port in &b.ports {
         let at = PortRef::new(b.id.0.clone(), port.name.clone(), port.side);
@@ -295,7 +387,18 @@ fn compact_dots(input: &DotInput, i: usize, wired: &BTreeSet<PortRef>, dots: &mu
         }
     }
     let r = input.rects[i];
-    for (edge, ports) in per_edge {
+    for (edge, mut ports) in per_edge {
+        let mut keyed: Vec<(Option<f32>, PortRef)> = ports
+            .drain(..)
+            .map(|at| (reach(input, &at, edge, dots), at))
+            .collect();
+        keyed.sort_by(|a, b| match (a.0, b.0) {
+            (Some(x), Some(y)) => x.total_cmp(&y),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => std::cmp::Ordering::Equal,
+        });
+        let ports: Vec<PortRef> = keyed.into_iter().map(|(_, at)| at).collect();
         let n = ports.len();
         for (k, at) in ports.into_iter().enumerate() {
             let t = (k + 1) as f32 / (n + 1) as f32;

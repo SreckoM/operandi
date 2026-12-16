@@ -1,0 +1,495 @@
+//! Groups on the rig Schematic (node graph plan 1.3, #1385; NG-53..59,
+//! NG-127, NG-127a, NG-215).
+//!
+//! An open group is a frame round its members, drawn behind them, with its
+//! ports on its edges: inputs on the upstream edge, outputs on the
+//! downstream one (NG-127). A closed group is one node at the frame's
+//! top-left corner, its members hidden (NG-127a). The ports follow from
+//! the wires that cross the group's edge (NG-59, `graph_groups::ports`),
+//! and each such wire is drawn through them: outside to the port, then the
+//! port to the member. The rig's wires never change (NG-57).
+//!
+//! Dragging a frame moves its members with it; Cmd+G (Ctrl+G) groups the
+//! selected nodes, Cmd+Shift+G ungroups a selected group, and a
+//! double-click on a frame's title or a closed group opens or closes it.
+
+use super::schematic_canvas::RigModel;
+use crate::node_canvas::model::{
+    BoxId, BoxLook, CanvasBox, Display, Port, PortDrag, PortRef, Side, Wire,
+};
+use crate::*;
+use operandi_core::rigging::graph_groups::{self, GraphGroup};
+use operandi_core::schematic_pages::{PageId, PageView};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// A frame's title band, in page units.
+const HEADER_H: f32 = 22.;
+/// The room round the members on the sides without ports, in page units.
+const MARGIN: f32 = 14.;
+/// The room for the ports' labels on the sides with ports: the dot, the
+/// gap to the label and an average character's width, in page units
+/// (NG-127, room for the ports).
+const PORT_GAP: f32 = 10.;
+const CHAR_W: f32 = 6.5;
+/// The step between two ports along an edge, in page units (the canvas
+/// centres them on the edge, `dots::frame_dots`).
+const PORT_STEP: f32 = 20.;
+/// A closed group's height for each port on its busier side, and its
+/// least size, in page units.
+const CLOSED_STEP: f32 = 14.;
+const CLOSED_MIN: [f32; 2] = [90., 28.];
+/// How strongly a frame's fill shows, over the canvas.
+const FRAME_FILL: f32 = 0.35;
+
+/// One port's name on a box: `in:<node>|<channel>` or `out:<…>`.
+fn port_name(input: bool, source: &str) -> String {
+    format!("{}{source}", if input { "in:" } else { "out:" })
+}
+
+/// A port's label: its source node's name and channel.
+fn label(view: &PageView, source: &str) -> String {
+    let (node, channel) = source.split_once('|').unwrap_or((source, ""));
+    let name = view
+        .schematic
+        .nodes
+        .iter()
+        .find(|n| n.key == node)
+        .map_or(node, |n| n.label.as_str());
+    format!("{name} {channel}")
+}
+
+/// What the page shows of the level's groups.
+struct Shown<'a> {
+    scene: &'a operandi_core::Scene,
+    ws: u64,
+}
+
+impl Shown<'_> {
+    fn group(&self, id: u64) -> Option<&GraphGroup> {
+        graph_groups::group(self.scene, id)
+    }
+
+    fn closed(&self, id: u64) -> bool {
+        self.group(id).is_some_and(|g| g.closed.contains(&self.ws))
+    }
+
+    /// Inside a closed group (so not drawn).
+    fn hidden(&self, key: &str) -> bool {
+        graph_groups::ancestors(self.scene, key)
+            .iter()
+            .any(|g| self.closed(*g))
+    }
+}
+
+/// Each shown group's outer rect on the page, deepest first: a closed
+/// group's node, or an open group's frame round its members.
+fn rects(
+    s: &Shown,
+    view: &PageView,
+    built: &RigModel,
+    vertical: bool,
+    ports: &BTreeMap<u64, graph_groups::Ports>,
+) -> BTreeMap<u64, Rect> {
+    let mut order: Vec<&GraphGroup> = graph_groups::groups(s.scene).iter().collect();
+    order.sort_by_key(|g| {
+        std::cmp::Reverse(graph_groups::ancestors(s.scene, &graph_groups::group_key(g.id)).len())
+    });
+    let mut out: BTreeMap<u64, Rect> = BTreeMap::new();
+    for g in order {
+        let mut content = Rect::NOTHING;
+        for m in &g.members {
+            if let Some(b) = built.model.boxes.iter().find(|b| &b.id.0 == m)
+                && view.positions.contains_key(m)
+            {
+                content = content.union(b.page_rect());
+            }
+        }
+        for c in graph_groups::groups(s.scene)
+            .iter()
+            .filter(|c| c.parent == Some(g.id))
+        {
+            if let Some(r) = out.get(&c.id) {
+                content = content.union(*r);
+            }
+        }
+        if content == Rect::NOTHING {
+            continue;
+        }
+        let p = ports.get(&g.id).cloned().unwrap_or_default();
+        let rect = if s.closed(g.id) {
+            let busy = p.inputs.len().max(p.outputs.len()) as f32;
+            let w = (g.name.chars().count() as f32 * CHAR_W + 2. * MARGIN).max(CLOSED_MIN[0]);
+            let h = ((busy + 1.) * CLOSED_STEP).max(CLOSED_MIN[1]);
+            Rect::from_min_size(content.min, vec2(w, h))
+        } else {
+            let room = |set: &BTreeSet<String>| {
+                set.iter()
+                    .map(|src| label(view, src).chars().count() as f32 * CHAR_W)
+                    .fold(0., f32::max)
+                    + PORT_GAP
+                    + MARGIN
+            };
+            // Long enough for the busier edge's ports, centred on it.
+            let need = p.inputs.len().max(p.outputs.len()) as f32 * PORT_STEP;
+            if vertical {
+                let r = Rect::from_min_max(
+                    content.min - vec2(MARGIN, HEADER_H + PORT_STEP + MARGIN),
+                    content.max + vec2(MARGIN, PORT_STEP + MARGIN),
+                );
+                r.expand2(vec2(((need - r.width()) / 2.).max(0.), 0.))
+            } else {
+                let mut r = Rect::from_min_max(
+                    content.min - vec2(room(&p.inputs), HEADER_H + MARGIN),
+                    content.max + vec2(room(&p.outputs), MARGIN),
+                );
+                r.max.y = r.max.y.max(r.min.y + HEADER_H + need + MARGIN);
+                r
+            }
+        };
+        out.insert(g.id, rect);
+    }
+    out
+}
+
+/// A port of a group's box: on a frame, its outside half (`outer`) or the
+/// half its members use; on a closed group, its only half.
+fn group_port(name: String, side: Side, y: f32, label: Option<String>, colour: Color32) -> Port {
+    Port {
+        shape: Default::default(),
+        name,
+        side,
+        y,
+        label,
+        label_colour: None,
+        colour,
+        drag: PortDrag::None,
+        drops_ignored: true,
+        removable: false,
+        declared: true,
+        button: false,
+    }
+}
+
+/// The page's groups as boxes: frames behind everything (outer before
+/// inner), closed groups as nodes.
+fn group_box(
+    ui: &Ui,
+    s: &Shown,
+    view: &PageView,
+    g: &GraphGroup,
+    rect: Rect,
+    (ports, selected): (&graph_groups::Ports, bool),
+) -> CanvasBox {
+    let visuals = ui.visuals();
+    let colour = visuals.text_color();
+    let closed = s.closed(g.id);
+    let mut list = vec![];
+    for (input, set) in [(true, &ports.inputs), (false, &ports.outputs)] {
+        for (k, src) in set.iter().enumerate() {
+            let name = port_name(input, src);
+            let text = label(view, src);
+            if closed {
+                let side = if input { Side::Input } else { Side::Output };
+                let y = (k as f32 + 1.) * CLOSED_STEP;
+                list.push(group_port(name, side, y, None, colour));
+                continue;
+            }
+            // The canvas places a frame's ports (centred on their edge).
+            let along = 0.;
+            // The inside half carries the label, so it reads inside the
+            // frame.
+            let (outer, inner) = if input {
+                (Side::Input, Side::Output)
+            } else {
+                (Side::Output, Side::Input)
+            };
+            list.push(group_port(name.clone(), outer, along, None, colour));
+            list.push(group_port(name, inner, along, Some(text), colour));
+        }
+    }
+    let fill = visuals.widgets.noninteractive.bg_fill;
+    CanvasBox {
+        display: if closed {
+            Display::Compact
+        } else {
+            Display::Frame
+        },
+        raised: false,
+        id: BoxId::new(graph_groups::group_key(g.id)),
+        rect: [rect.min.x, rect.min.y, rect.width(), rect.height()],
+        ports: list,
+        hidden: false,
+        title: g.name.clone(),
+        header_h: if closed { rect.height() } else { HEADER_H },
+        look: BoxLook {
+            strip: None,
+            fill: if closed {
+                fill
+            } else {
+                fill.gamma_multiply(FRAME_FILL)
+            },
+            header: (!closed).then(|| visuals.widgets.inactive.bg_fill.gamma_multiply(FRAME_FILL)),
+            outline: visuals.widgets.noninteractive.bg_stroke.color,
+            text: colour,
+            locked: false,
+        },
+        selected,
+        movable: true,
+        opens: false,
+    }
+}
+
+/// The ends a rig wire passes through on the page, in order: from its
+/// source out through the groups round it, then in through the groups
+/// round its input. `None` stands for a stretch that isn't drawn (inside
+/// a closed group).
+fn route(s: &Shown, from: &PortRef, to: &PortRef) -> Vec<Option<PortRef>> {
+    let source = format!("{}|{}", from.node.0, from.port);
+    let up = graph_groups::ancestors(s.scene, &from.node.0);
+    let down = graph_groups::ancestors(s.scene, &to.node.0);
+    let key = |id: u64| graph_groups::group_key(id);
+    let mut ends = vec![(!s.hidden(&from.node.0)).then(|| from.clone())];
+    for g in up.iter().filter(|g| !down.contains(g)) {
+        let name = port_name(false, &source);
+        if s.hidden(&key(*g)) {
+            continue;
+        }
+        if s.closed(*g) {
+            ends = vec![Some(PortRef::new(key(*g), name, Side::Output))];
+        } else {
+            ends.push(Some(PortRef::new(key(*g), name.clone(), Side::Input)));
+            ends.push(Some(PortRef::new(key(*g), name, Side::Output)));
+        }
+    }
+    for g in down.iter().rev().filter(|g| !up.contains(g)) {
+        let name = port_name(true, &source);
+        if s.hidden(&key(*g)) {
+            return ends;
+        }
+        if s.closed(*g) {
+            ends.push(Some(PortRef::new(key(*g), name, Side::Input)));
+            return ends;
+        }
+        ends.push(Some(PortRef::new(key(*g), name.clone(), Side::Input)));
+        ends.push(Some(PortRef::new(key(*g), name, Side::Output)));
+    }
+    if !s.hidden(&to.node.0) {
+        ends.push(Some(to.clone()));
+    }
+    ends
+}
+
+/// Adds the page's groups (NG-127): frames and closed groups, members of
+/// closed groups hidden, and every wire that crosses a group's edge drawn
+/// through its ports.
+pub(super) fn add_groups(
+    ui: &Ui,
+    scene: &operandi_core::Scene,
+    view: &PageView,
+    page: PageId,
+    (selected, vertical): (&BTreeSet<String>, bool),
+    built: &mut RigModel,
+) {
+    let PageId::Saved(ws) = page else {
+        return;
+    };
+    if graph_groups::groups(scene).is_empty() {
+        return;
+    }
+    let s = Shown { scene, ws };
+    let ports: BTreeMap<u64, graph_groups::Ports> = graph_groups::groups(scene)
+        .iter()
+        .map(|g| (g.id, graph_groups::ports(scene, &view.schematic, g.id)))
+        .collect();
+    let rects = rects(&s, view, built, vertical, &ports);
+    // Members of closed groups aren't drawn.
+    for b in &mut built.model.boxes {
+        if s.hidden(&b.id.0) {
+            b.hidden = true;
+        }
+    }
+    built.model.stubs.retain(|st| !s.hidden(&st.at.node.0));
+    reroute(&s, built);
+    // Frames go first, outer before inner, so members win hits; closed
+    // groups after them, like nodes.
+    let mut shown: Vec<&GraphGroup> = graph_groups::groups(scene)
+        .iter()
+        .filter(|g| rects.contains_key(&g.id) && !s.hidden(&graph_groups::group_key(g.id)))
+        .collect();
+    shown.sort_by_key(|g| graph_groups::ancestors(scene, &graph_groups::group_key(g.id)).len());
+    let mut frames = vec![];
+    for g in shown {
+        let key = graph_groups::group_key(g.id);
+        let b = group_box(
+            ui,
+            &s,
+            view,
+            g,
+            rects[&g.id],
+            (&ports[&g.id], selected.contains(&key)),
+        );
+        built
+            .model
+            .carries
+            .insert(b.id.clone(), carried(&s, view, g));
+        if b.display == Display::Frame {
+            frames.push(b);
+        } else {
+            built.model.boxes.push(b);
+        }
+    }
+    frames.append(&mut built.model.boxes);
+    built.model.boxes = frames;
+}
+
+/// What a group's box moves along with it: its members on the page and
+/// its inner groups.
+fn carried(s: &Shown, view: &PageView, g: &GraphGroup) -> Vec<BoxId> {
+    let nodes = g
+        .members
+        .iter()
+        .filter(|m| view.positions.contains_key(*m))
+        .map(|m| BoxId::new(m.clone()));
+    let inner = graph_groups::groups(s.scene)
+        .iter()
+        .filter(|c| c.parent == Some(g.id))
+        .map(|c| BoxId::new(graph_groups::group_key(c.id)));
+    nodes.chain(inner).collect()
+}
+
+/// Every rig wire that crosses a group's edge, or ends inside a closed
+/// group, is drawn as its stretches between the ports it passes.
+fn reroute(s: &Shown, built: &mut RigModel) {
+    let old = std::mem::take(&mut built.model.wires);
+    for w in old {
+        let Ok(i) = w.id.parse::<usize>() else {
+            built.model.wires.push(w);
+            continue;
+        };
+        let ends = route(s, &w.from, &w.to);
+        let plain =
+            ends.len() == 2 && ends[0].as_ref() == Some(&w.from) && ends[1].as_ref() == Some(&w.to);
+        if plain {
+            built.model.wires.push(w);
+            continue;
+        }
+        let key = built.wire_key(i);
+        for pair in ends.windows(2) {
+            let (Some(from), Some(to)) = (&pair[0], &pair[1]) else {
+                continue;
+            };
+            built.push_segment(
+                Wire {
+                    id: String::new(),
+                    from: from.clone(),
+                    to: to.clone(),
+                    ..w.clone()
+                },
+                key.clone(),
+            );
+        }
+    }
+}
+
+impl Operandi {
+    /// Cmd+G (Ctrl+G): group the selected nodes; Cmd+Shift+G: ungroup the
+    /// selected groups (NG-215). With fewer than two nodes nothing
+    /// happens and the status bar says why.
+    pub(super) fn schematic_group_keys(&mut self, ui: &Ui, lines: &mut Vec<String>) {
+        let (group, ungroup) = ui.input(|i| {
+            let g = i.modifiers.command && i.key_pressed(egui::Key::G);
+            (g && !i.modifiers.shift, g && i.modifiers.shift)
+        });
+        let picked: Vec<String> = self
+            .schematic
+            .selected_nodes
+            .iter()
+            .filter(|k| operandi_core::rigging::graph_ports::parse_key(k).is_none())
+            .cloned()
+            .collect();
+        if group {
+            // Only the outermost of what is picked: a group's members
+            // come with it.
+            let scene = &self.editor.scene;
+            let top: Vec<String> = picked
+                .iter()
+                .filter(|k| {
+                    !graph_groups::ancestors(scene, k)
+                        .iter()
+                        .any(|g| picked.contains(&graph_groups::group_key(*g)))
+                })
+                .cloned()
+                .collect();
+            if top.len() < 2 {
+                self.status = "Select two or more nodes to group".into();
+                return;
+            }
+            lines.push(format!("operandi.graph.group nodes:{{{}}}", top.join(",")));
+        }
+        if ungroup {
+            let groups: Vec<u64> = picked
+                .iter()
+                .filter_map(|k| graph_groups::parse_key(k))
+                .collect();
+            if groups.is_empty() {
+                self.status = "Select a group to ungroup".into();
+                return;
+            }
+            lines.extend(super::schematic_select::folded(
+                "Ungroup",
+                groups
+                    .iter()
+                    .map(|g| format!("operandi.graph.ungroup group:{g}"))
+                    .collect(),
+            ));
+        }
+    }
+
+    /// A double-click on a group opens or closes it (NG-127a). True when
+    /// it was on a group.
+    pub(super) fn schematic_group_toggle(
+        &self,
+        page: PageId,
+        node: &BoxId,
+        lines: &mut Vec<String>,
+    ) -> bool {
+        let (Some(id), PageId::Saved(ws)) = (graph_groups::parse_key(&node.0), page) else {
+            return false;
+        };
+        lines.push(format!(
+            "operandi.graph.groupOpen group:{id} workspace:{ws} open:toggle"
+        ));
+        true
+    }
+
+    /// A moved group's place isn't saved: its members' are. A closed
+    /// group's hidden members move by the same amount as its node.
+    pub(super) fn schematic_group_moves(
+        &self,
+        built: &RigModel,
+        view: &PageView,
+        places: &mut Vec<(String, [f32; 2])>,
+    ) {
+        let scene = &self.editor.scene;
+        let mut extra = vec![];
+        for (key, at) in places.iter() {
+            let Some(id) = graph_groups::parse_key(key) else {
+                continue;
+            };
+            let Some(b) = built.model.boxes.iter().find(|b| &b.id.0 == key) else {
+                continue;
+            };
+            let d = [at[0] - b.rect[0], at[1] - b.rect[1]];
+            for (k, p) in &view.positions {
+                let inside = graph_groups::inside(scene, k, id);
+                let listed =
+                    places.iter().any(|(m, _)| m == k) || extra.iter().any(|(m, _)| m == k);
+                if inside && !listed {
+                    extra.push((k.clone(), [p[0] + d[0], p[1] + d[1]]));
+                }
+            }
+        }
+        places.retain(|(k, _)| graph_groups::parse_key(k).is_none());
+        places.extend(extra);
+    }
+}
