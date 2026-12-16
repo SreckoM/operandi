@@ -43,6 +43,9 @@ impl Operandi {
             self.request_file(FileAction::Open);
             return true;
         }
+        if self.mdd_canonical(&first, &args[1..]) {
+            return true;
+        }
         let name = match first.as_str() {
             "operandi.lwolink" => "operandi.lwoLink",
             "scene.new" => "scene.new",

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "menu.file.mdd",
+  "label": "MDD Point Cache",
+  "style": "menu",
+  "controls": [
+    { "command": "operandi.mdd.attach", "label": "Attach Cache…" },
+    { "command": "operandi.mdd.attach space:layout-world", "label": "Attach Layout World Cache…" },
+    { "command": "operandi.mdd.relink", "label": "Locate Cache…" },
+    { "command": "operandi.mdd.relink replace:true", "label": "Replace Cache…" },
+    { "command": "operandi.mdd.export", "label": "Export Cache…" }
+  ]
+}

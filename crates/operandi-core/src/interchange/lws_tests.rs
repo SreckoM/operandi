@@ -92,13 +92,36 @@ fn lws_export_then_import_keeps_items_places_and_hierarchy() {
     let first = sample();
     let dir = scratch("round");
     let path = dir.join("shot.lws");
-    export(&path, &first, ExportFormat::Lws).unwrap();
+    let report = export(&path, &first, ExportFormat::Lws).unwrap();
+    assert!(
+        report
+            .notes
+            .iter()
+            .any(|n| n.contains("Key inverse-square falloff"))
+    );
     assert!(
         dir.join("shot.lwo").exists(),
         "the object file sits beside it"
     );
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.starts_with("LWSC\n3\n"));
+    assert!(text.starts_with("LWSC\n8\n"));
+    assert!(text.contains("ColorSpaceLightColor \"Linear\" \"none\""));
+    assert!(text.contains("LightColor 1 0.5 0.25\n"));
+    assert!(text.contains("LightFalloffType 1\n"));
+    assert!(text.contains("AddNullObject 10000000 Rig\n"));
+    assert!(text.contains("LoadObjectLayer 1 10000001 "));
+    assert!(text.contains("AddLight 20000000\n"));
+    assert!(text.contains("AddCamera 30000000\n"));
+    assert_eq!(text.matches("RotationOrder 3\n").count(), 4);
+    let shot = lws::read_layout_2025(text.as_bytes(), &path).unwrap();
+    for (id, name) in [
+        (0x10000000, "Rig"),
+        (0x10000001, "Box"),
+        (0x20000000, "Key"),
+        (0x30000000, "Camera"),
+    ] {
+        assert_eq!(shot.items[&id], item(&shot.scene, name).id);
+    }
     let second = import(&path).unwrap().scene;
     for name in ["Rig", "Box", "Key", "Camera"] {
         let (a, b) = (item(&first, name), item(&second, name));
@@ -126,7 +149,7 @@ fn lws_export_then_import_keeps_items_places_and_hierarchy() {
         item(&second, "Key").light.as_ref().unwrap(),
     );
     assert_eq!(lb.kind, LightKind::Spot);
-    assert_eq!(lb.falloff, LightFalloff::InverseDistanceSquared);
+    assert_eq!(lb.falloff, LightFalloff::InverseDistance);
     assert!((la.intensity - lb.intensity).abs() < 1e-6 * la.intensity.max(1.));
     assert!((la.cone_angle - lb.cone_angle).abs() < 1e-6);
     for k in 0..3 {
@@ -138,6 +161,65 @@ fn lws_export_then_import_keeps_items_places_and_hierarchy() {
     );
     assert!((ca.focal_length / ca.film_width - cb.focal_length / cb.film_width).abs() < 1e-6);
     assert_eq!(second.render_camera, Some(item(&second, "Camera").id));
+}
+
+#[test]
+fn empty_layers_do_not_claim_a_stale_companion_or_shift_populated_layer_numbers() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("first.lws");
+    let previous = path.with_extension("lwo");
+    fs::write(&previous, b"unrelated object").unwrap();
+    let mut scene = Scene::default();
+    scene.new_mesh_named(Some("Empty".into())).unwrap();
+    let parent = scene.items[0].id;
+    scene.items[0].transform.translation = DVec3::new(1., 2., 3.);
+    let result = export(&path, &scene, ExportFormat::Lws).unwrap();
+    assert!(result.notes.iter().any(|n| n.contains("without polygons")));
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.contains("AddNullObject 10000000 Empty\n"));
+    assert!(!text.contains("LoadObject"));
+    assert_eq!(fs::read(&previous).unwrap(), b"unrelated object");
+    let back = lws::read_layout_2025(text.as_bytes(), &path).unwrap();
+    assert!(back.scene.items[0].is_group_locator());
+    assert_eq!(
+        back.scene.items[0].transform.translation,
+        DVec3::new(1., 2., 3.)
+    );
+
+    scene.new_mesh_named(Some("Child".into())).unwrap();
+    let child = scene.items.last_mut().unwrap();
+    child.mesh = Mesh::box_mesh(DVec3::ZERO, DVec3::ONE, 1).unwrap().into();
+    let id = child.id;
+    scene.set_parent(id, Some(parent), false).unwrap();
+    let mixed = dir.path().join("mixed.lws");
+    export(&mixed, &scene, ExportFormat::Lws).unwrap();
+    let text = fs::read_to_string(&mixed).unwrap();
+    assert!(text.contains("LoadObjectLayer 2 10000001 "));
+    assert!(text.contains("ParentItem 10000000\n"));
+    let back = lws::read_layout_2025(text.as_bytes(), &mixed).unwrap();
+    assert_eq!(back.scene.items.len(), 2);
+    let empty = item(&back.scene, "Empty");
+    assert!(empty.is_group_locator());
+    let child = item(&back.scene, "Child");
+    assert!(child.is_mesh());
+    assert_eq!(child.parent, Some(empty.id));
+    assert!(close_m(
+        scene.world_matrix(id).unwrap(),
+        back.scene.world_matrix(child.id).unwrap()
+    ));
+}
+
+#[test]
+fn lws_single_line_records_reject_malformed_names_before_writing_companion() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut first = sample();
+    let path = dir.path().join("name.lws");
+    for name in ["Rig\nAddLight 20000000", "Rig\0Name", "Rig\rLightName Bad"] {
+        first.items[0].name = name.into();
+        let error = export(&path, &first, ExportFormat::Lws).unwrap_err();
+        assert!(error.contains("one line"));
+        assert!(!path.exists() && !path.with_extension("lwo").exists());
+    }
 }
 
 #[test]

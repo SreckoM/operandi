@@ -843,6 +843,7 @@ fn build() -> Commands {
     super::center_pivot_commands::register(&mut r);
     crate::render::cycles_view::register(&mut r);
     crate::items::replicator_ui::register(&mut r);
+    mdd_commands(&mut r);
     on_words(&mut r, &["operandi.item.gpuUnload"], |a, c| {
         a.gpu_unload_command(c.rest)
     });
@@ -863,6 +864,22 @@ fn build() -> Commands {
     kit_downloads_and_libraries(&mut r);
     crate::painting::register(&mut r);
     r
+}
+
+/// File menu state for the MDD point-cache commands (files/mdd_ui.rs).
+fn mdd_commands(r: &mut Commands) {
+    for name in crate::files::mdd_ui::COMMANDS {
+        r.answer(name, |app, _| {
+            CommandState::unless(
+                app.editor
+                    .scene
+                    .active()
+                    .is_none_or(|item| !item.is_mesh())
+                    .then_some("Select a mesh for MDD"),
+            )
+        })
+        .unwrap_or_else(|error| panic!("{error}"));
+    }
 }
 
 /// The unified Schematic's panels (`nodes/schematic_editor.rs`, One

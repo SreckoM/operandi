@@ -54,6 +54,65 @@ fn lwo_selective_merge_preserves_raw_channels() {
 }
 
 #[test]
+fn map_edits_retain_modeler_attributes_by_name_even_when_reordered() {
+    let make = |maps: &[(u8, u8)], value: f32| {
+        let mut body = chunk(b"LAYR", &[0; 18]);
+        body.extend(chunk(b"PNTS", &[0; 36]));
+        for &(name, attr) in maps {
+            if attr != 0 {
+                body.extend(chunk(b"VMPA", &[0, 0, 0, 0, 0, 0, 0, attr]));
+            }
+            let mut data = b"TXUV\0\x02".to_vec();
+            data.extend([name, 0, 0, 0]);
+            data.extend(value.to_be_bytes());
+            data.extend([0; 4]);
+            body.extend(chunk(b"VMAP", &data));
+        }
+        body.extend(chunk(b"POLS", b"FACE\0\x03\0\0\0\x01\0\x02"));
+        form(b"LWO3", &body).unwrap()
+    };
+    let base = make(&[(b'A', 6), (b'B', 3)], 0.5);
+    let edit = make(&[(b'B', 0), (b'A', 0)], 0.25);
+    let updated = merge(&base, &edit, &["uv".into()]).unwrap();
+    let chunks = read(&updated[12..]).unwrap();
+    let mut pairs = chunks
+        .windows(2)
+        .filter(|w| &w[0].id == b"VMPA" && &w[1].id == b"VMAP")
+        .map(|w| (w[1].data[6], w[0].data[7]))
+        .collect::<Vec<_>>();
+    pairs.sort_unstable();
+    assert_eq!(pairs, [(b'A', 6), (b'B', 3)]);
+    assert_eq!(inspect(&updated).unwrap(), inspect(&edit).unwrap());
+}
+
+#[test]
+fn map_edits_refuse_conflicting_attributes_on_split_records() {
+    let incoming = object(0.75, false, false);
+    let mut body = Vec::new();
+    for c in read(&incoming[12..]).unwrap() {
+        match &c.id {
+            b"VMPA" => {}
+            b"VMAP" => {
+                let (header, values) = c.data.split_at(8);
+                let (entries, remainder) = values.as_chunks::<6>();
+                assert!(remainder.is_empty());
+                assert_eq!(entries.len(), 2);
+                for (attr, entry) in [3, 6].into_iter().zip(entries) {
+                    body.extend(chunk(b"VMPA", &[0, 0, 0, 0, 0, 0, 0, attr]));
+                    body.extend(chunk(b"VMAP", &[header, entry].concat()));
+                }
+            }
+            _ => body.extend(c.raw),
+        }
+    }
+    let split = form(b"LWO3", &body).unwrap();
+    let edit = object(0.5, false, false);
+    let error = merge(&split, &edit, &["weights".into()]).unwrap_err();
+    assert!(error.contains("Conflicting attributes"), "{error}");
+    assert!(merge(&split, &edit, &["geometry".into()]).is_ok());
+}
+
+#[test]
 fn lwo_map_order_is_not_a_change_but_winding_is_a_conflict() {
     let base = object(0.25, false, false);
     let same = object(0.25, true, false);

@@ -44,6 +44,43 @@ impl TypedOp for MorphInfluenceOp {
     }
 }
 
+impl crate::mesh_stack::MeshStack {
+    /// Create a strength channel on a new row, before or after existing deformers.
+    pub(crate) fn insert_morph_influence(
+        &mut self,
+        map_name: &str,
+        strength: f64,
+        label: String,
+        before: bool,
+    ) -> Result<u64> {
+        let mut values = serde_json::Map::new();
+        values.insert("mapName".into(), map_name.into());
+        values.insert("strength".into(), strength.into());
+        let kind = crate::mesh_stack::OpKind::new(MORPH_INFLUENCE_ID)?.with_values(&values)?;
+        let id = self.next_id;
+        self.next_id = id.checked_add(1).ok_or("Mesh Stack ID limit reached")?;
+        let row = if before { 0 } else { self.ops.len() };
+        self.ops.insert(
+            row,
+            crate::mesh_stack::MeshOp {
+                name: Some(label),
+                id,
+                enabled: true,
+                kind,
+                selection: vec![],
+                falloffs: vec![],
+            },
+        );
+        Ok(id)
+    }
+}
+
+impl crate::mesh_stack::OpKind {
+    pub(crate) fn is_morph_influence(&self) -> bool {
+        self.type_id() == MORPH_INFLUENCE_ID
+    }
+}
+
 pub(crate) fn entries() -> Vec<Arc<dyn OpDef>> {
     crate::meshops::meshop_deformer_influence::deformers(vec![Arc::new(
         Typed::<MorphInfluenceOp>::new(

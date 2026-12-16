@@ -33,15 +33,28 @@ impl Operandi {
     ) {
         match result {
             Ok(mut imported) => {
-                // Interchange files carry no camera or light: give the scene
-                // the new-scene ones so Camera view is available.
+                // Add defaults only where the file supplied no camera or light.
                 if let Err(e) = imported.scene.ensure_camera_and_light() {
                     self.status = format!("Import {}: {e}", path.display());
                     self.import_message = Some(self.status.clone());
                     return;
                 }
-                // RI-05: new-scene render settings.
+                // RI-05 initializes new-scene settings. An LWS camera can
+                // carry an explicit display size, including pixel aspect.
                 imported.scene.use_new_scene_render_settings();
+                if path
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("lws"))
+                    && let Some(camera) = imported
+                        .scene
+                        .render_camera()
+                        .and_then(|id| imported.scene.item(id))
+                        .and_then(|i| i.camera.as_ref())
+                    && camera.resolution.enable
+                {
+                    imported.scene.render.frame =
+                        [camera.resolution.width, camera.resolution.height];
+                }
                 crate::import::item_mode_after_import(&mut imported.scene);
                 self.make_room_for_document();
                 self.import_structure.pending = None;

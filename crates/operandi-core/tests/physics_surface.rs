@@ -211,6 +211,7 @@ fn err(e: &mut Editor, text: &str) -> String {
         .expect_err("should be refused")
 }
 
+#[cfg(feature = "physics")]
 fn go_to(e: &mut Editor, frame: i64) {
     let t = e.scene.time.rate.tick_of(frame);
     e.set_current_time(t, false).unwrap();

@@ -44,6 +44,60 @@ pub(super) const COMMANDS: &[Entry] = &[
     script("scene.close", Files, "Closes the current scene (asks first when it has unsaved changes).").side_effect(),
     script("scene.closeAll", Files, "Asks to close every open scene.").side_effect(),
     super::lwo_link::ENTRY,
+    script("operandi.mdd.attach", Files, "Attach an MDD point cache to a rest mesh as an undoable Mesh Stack row.")
+        .on_editor(
+            "Attach standard MDD in pivot-relative or absolute LWO coordinates, or explicitly attach a Layout MDDE world cache. The cache rest points must match the editable mesh in order.",
+            &[
+                jopt("filename", "string", "The existing MDD cache. Omit in the app to choose a file."),
+                jopt("item", "integer", "The mesh item. Defaults to the active item."),
+                jopt("offset", "number", "Delay playback by this many seconds. Defaults to zero."),
+                jopt("space", "string", "local (default), layout-object for absolute LWO coordinates, or layout-world for the Layout 2025.0.5 MD Multi-Baker Y-up MDDE variant."),
+                jopt("pivot", "[x, y, z]", "Source LWO layer pivot in XYZ file metres for layout-object or layout-world. Defaults to zero."),
+            ],
+            crate::meshops::meshop_mdd::run,
+        )
+        .args(&[
+            opt("filename", ArgType::Path, N, None),
+            opt("item", INT, N, None),
+            opt("offset", FLOAT, N, Some("0")),
+            opt("space", ArgType::Choice(&["local", "layout-object", "layout-world"]), N, Some("local")),
+            opt("pivot", ArgType::Text, N, None),
+        ])
+        .undo().operandi().example("operandi.mdd.attach filename:cache.mdd"),
+    script("operandi.mdd.relink", Files, "Locate a moved MDD cache or explicitly bind a replacement to the existing playback row.")
+        .on_editor(
+            "Relink the first Mesh Stack row to a byte-identical MDD cache. Use replace:true to bind a different cache that matches the original rest points in order.",
+            &[
+                jopt("filename", "string", "The existing MDD cache. Omit in the app to choose a file."),
+                jopt("item", "integer", "The mesh item. Defaults to the active item."),
+                jopt("replace", "boolean", "Allow a new cache revision. Defaults to false."),
+            ],
+            crate::meshops::meshop_mdd::run,
+        )
+        .args(&[opt("filename", ArgType::Path, N, None), opt("item", INT, N, None), opt("replace", BOOL, N, Some("false"))])
+        .undo().operandi().example("operandi.mdd.relink filename:moved.mdd"),
+    script("operandi.mdd.export", Files, "Bake one mesh's point motion through its Mesh Stack into a new MDD file.")
+        .on_editor(
+            "Bake the specified mesh at each scene frame. The destination must be a new MDD filename.",
+            &[
+                jopt("filename", "string", "The new MDD cache. Omit in the app to choose a file."),
+                jopt("item", "integer", "The mesh item. Defaults to the active item."),
+                jopt("first", "signed integer", "First frame, inclusive. Defaults to the frame containing the scene start."),
+                jopt("last", "signed integer", "Last frame, inclusive. Defaults to the frame containing the scene end."),
+                jopt("space", "string", "local (default) or layout-object for absolute LWO coordinates."),
+                jopt("pivot", "[x, y, z]", "Source LWO layer pivot in XYZ file metres for layout-object. Defaults to zero."),
+            ],
+            crate::meshops::meshop_mdd::run,
+        )
+        .args(&[
+            opt("filename", ArgType::Path, N, None),
+            opt("item", INT, N, None),
+            opt("first", INT, N, None),
+            opt("last", INT, N, None),
+            opt("space", ArgType::Choice(&["local", "layout-object"]), N, Some("local")),
+            opt("pivot", ArgType::Text, N, None),
+        ])
+        .side_effect().operandi().example("operandi.mdd.export filename:baked.mdd first:0 last:24"),
     super::scene_import::ENTRY,
     // USD import (docs/BEHAVIOR-USD-IMPORT.md): Operandi's own name, a
     // placeholder until the registry thread rules on it.

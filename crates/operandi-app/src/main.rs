@@ -598,6 +598,9 @@ operandi_state! {
     /// (open_documents.rs), opened one at a time.
     document_opens: open_documents::Queue,
     editor: Editor,
+    /// One manually paired checkpoint. No background task or listener.
+    lwo_observer: Option<Box<files::lwo_link::Observer>>,
+    lwo_shot: Option<Box<files::lwo_link::ReviewedShot>>,
     /// CS-01 (click-to-start): honour the tools' Auto-Activate flags, so a
     /// tool flagged off arms and waits for a click in a view. On in the
     /// real app; off in the test app, so older tests see tools start at
@@ -879,6 +882,7 @@ operandi_state! {
     /// (kit_import_ui.rs).
     kit_import_ask: Option<kit_import_ui::KitImportAsk>,
     kit_import_job: Option<kit_import_ui::KitImportJob>,
+    lwo_bake_job: Option<files::lwo_link::BakeJob>,
     /// The Import Structure panel: a file's parts to pick before a kit
     /// imports it (kit_structure_ui.rs).
     import_structure: Box<kit_structure_ui::ImportStructure>,
@@ -3032,6 +3036,7 @@ impl Operandi {
             (self.remesh_job.is_some(), "Remesh progress"),
             (self.kit_import_ask.is_some(), "kit import options dialog"),
             (self.kit_import_job.is_some(), "kit import progress"),
+            (self.lwo_bake_job.is_some(), "LWO material bake progress"),
             (self.uv_dialog.is_some(), "UV dialog"),
             (self.bake_dialog.is_some(), "bake dialog"),
             (self.painting_dialog_open(), "painting dialog"),
@@ -3779,6 +3784,7 @@ impl Operandi {
         self.environment_drop_menu(ctx);
         self.remesh_dialogs(ctx);
         self.kit_import_dialogs(ctx);
+        self.lwo_bake_progress(ctx);
         self.uv_dialogs(ctx);
         self.bake_dialogs(ctx);
         self.painting_frame(ctx);

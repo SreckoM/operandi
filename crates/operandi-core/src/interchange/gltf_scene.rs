@@ -997,6 +997,7 @@ impl Reader<'_> {
             file,
             colorspace: Some(if colour { "srgb_texture" } else { "lin_rec709" }.into()),
             channel: None,
+            coverage: None,
             scale: 1.,
             invert: false,
             flip: [false; 3],

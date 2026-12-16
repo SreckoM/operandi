@@ -1,7 +1,7 @@
 # Host-drawn kit panels use API 2. API 4 loads an external worker instead.
 # UIC-03, UIC-04, UIC-105, UIC-116. Use the host's file fields and buttons.
 # Separate palettes keep stale paths out of updates. Only the host appends
-# matching declared arguments. No script, background task or auto button.
+# matching declared arguments. Transfers require an explicit command.
 [kit]
 id = "lwo_link"
 name = "LWO Link"
@@ -22,6 +22,34 @@ command = "layout.window hash:kit.lwo_link.connect"
 [[menu]]
 path = "LWO Link/Transfer Changes…"
 command = "layout.window hash:kit.lwo_link.transfer"
+
+[[menu]]
+path = "LWO Link/Export Source MaterialX…"
+command = "layout.window hash:kit.lwo_link.source"
+
+[[menu]]
+path = "LWO Link/Bake Material Channel…"
+command = "layout.window hash:kit.lwo_link.bake"
+
+[[menu]]
+path = "LWO Link/Save Scene Copy…"
+command = "layout.window hash:kit.lwo_link.scene"
+
+[[menu]]
+path = "LWO Link/Import Sampled Rig…"
+command = "layout.window hash:kit.lwo_link.sampled"
+
+[[menu]]
+path = "LWO Link/Sync Checkpoint…"
+command = "layout.window hash:kit.lwo_link.sync"
+
+[[menu]]
+path = "LWO Link/Channel Owners…"
+command = "layout.window hash:kit.lwo_link.owners"
+
+[[menu]]
+path = "LWO Link/Review Shot Changes…"
+command = "layout.window hash:kit.lwo_link.shot"
 
 [[panel]]
 id = "create"
@@ -110,3 +138,291 @@ command = "operandi.lwoLink action:receive replace:true"
 section = "Link"
 label = "Detach Selected Link"
 command = "operandi.lwoLink action:detach channels:geometry"
+
+# UIC-03, UIC-105, UIC-116. Source reads the archive only. Bake reads
+# the current material on the selected mesh. Keep destinations separate.
+[[panel]]
+id = "source"
+label = "Export Source MaterialX"
+status = "Enter an imported material tag. Save beside the original object."
+
+[[panel.field]]
+key = "material"
+label = "Material Tag"
+kind = "text"
+
+[[panel.field]]
+key = "file"
+label = "New MaterialX"
+kind = "file"
+extensions = ["mtlx"]
+save = true
+
+[[panel.button]]
+label = "Export Source MaterialX"
+command = "operandi.lwoLink action:sourceMaterialX"
+
+[[panel]]
+id = "bake"
+label = "Bake Material Channel"
+status = "Select one mesh. Use 0 for a single tile or enter a UDIM from 1001 to 1999."
+
+[[panel.field]]
+key = "material"
+label = "Material Tag"
+kind = "text"
+
+[[panel.field]]
+key = "uvMap"
+label = "UV Map"
+kind = "text"
+
+[[panel.field]]
+key = "channel"
+label = "Channel"
+kind = "choice"
+choices = ["Base Color", "Roughness", "Metallic", "Opacity", "Normal Map"]
+
+[[panel.field]]
+key = "imageRoot"
+label = "Image Folder"
+kind = "file"
+folder = true
+
+[[panel.field]]
+section = "Output"
+key = "udim"
+label = "UDIM"
+kind = "count"
+default = 0
+min = 0
+max = 1999
+
+[[panel.field]]
+section = "Output"
+key = "width"
+label = "Width"
+kind = "count"
+default = 1024
+min = 1
+max = 16384
+
+[[panel.field]]
+section = "Output"
+key = "height"
+label = "Height"
+kind = "count"
+default = 1024
+min = 1
+max = 16384
+
+[[panel.field]]
+section = "Output"
+key = "padding"
+label = "Padding"
+kind = "count"
+min = 0
+max = 16384
+
+[[panel.field]]
+section = "Output"
+key = "file"
+label = "New PNG"
+kind = "file"
+extensions = ["png"]
+save = true
+
+[[panel.button]]
+section = "Output"
+label = "Bake Current Material"
+command = "operandi.lwoLink action:bake background:true"
+
+[[panel]]
+id = "scene"
+label = "Save Layout Scene Copy"
+status = """Open an LWSC 8 scene and select its original items.
+Save supported transform or rig edits beside the original."""
+
+[[panel.field]]
+key = "shot"
+label = "Original Shot"
+kind = "file"
+extensions = ["lws"]
+
+[[panel.field]]
+key = "file"
+label = "New Scene Copy"
+kind = "file"
+extensions = ["lws"]
+save = true
+
+[[panel.button]]
+label = "Save Selected Transforms"
+command = "operandi.lwoLink action:sceneCopy"
+
+# UIC-116, UIC-160. The same source and fresh destination fields serve both buttons.
+[[panel.button]]
+label = "Save Selected Rig Edits"
+command = "operandi.lwoLink action:rigCopy"
+
+# UIC-03, UIC-04, UIC-96, UIC-116, UIC-160. Both files are inputs.
+[[panel]]
+id = "sampled"
+label = "Import Sampled Rig"
+status = """Choose the shot copy and the skeleton recorded with it.
+Import adds an assembly with a pose at every whole frame."""
+
+[[panel.field]]
+key = "shot"
+label = "Shot Copy"
+kind = "file"
+extensions = ["lws"]
+
+[[panel.field]]
+key = "file"
+label = "Skeleton Samples"
+kind = "file"
+extensions = ["json"]
+
+[[panel.button]]
+label = "Import Sampled Rig"
+command = "operandi.lwoLink action:sampledRig"
+
+[[panel]]
+id = "sync"
+label = "Sync Checkpoint"
+status = """Select the original linked mesh and choose Layout's observation file.
+Check the shared checkpoint before selecting channels from each side."""
+
+[[panel.field]]
+key = "file"
+label = "Observation"
+kind = "file"
+extensions = ["lwobs"]
+
+[[panel.button]]
+label = "Pair Selected Link"
+command = "operandi.lwoLink action:pair"
+
+[[panel.button]]
+label = "Check for Updates"
+command = "operandi.lwoLink action:check"
+
+[[panel.button]]
+label = "Stop Sync"
+command = "operandi.lwoLink action:stop"
+
+[[panel.field]]
+section = "Choose Channels"
+key = "send"
+label = "From Operandi"
+kind = "text"
+
+[[panel.field]]
+section = "Choose Channels"
+key = "receive"
+label = "From Layout"
+kind = "text"
+
+[[panel.button]]
+section = "Choose Channels"
+label = "Apply Selected"
+command = "operandi.lwoLink action:apply"
+
+[[panel.button]]
+section = "Choose Channels"
+label = "Resolve Conflicts and Apply"
+command = "operandi.lwoLink action:resolve"
+
+[[panel.button]]
+section = "Recovery"
+label = "Undo Paired Transfer"
+command = "operandi.lwoLink action:rollback"
+
+[[panel]]
+id = "owners"
+label = "Channel Owners"
+status = """Select an original linked mesh. Only the listed channels change.
+geometry, uv, weights, morphs, materials"""
+
+[[panel.button]]
+label = "Show Channel Owners"
+command = "operandi.lwoLink action:owners"
+
+[[panel.field]]
+key = "channels"
+label = "Channels to Assign"
+kind = "text"
+
+[[panel.button]]
+label = "Set Operandi as Owner"
+command = "operandi.lwoLink action:ownOperandi"
+
+[[panel.button]]
+label = "Set Layout as Owner"
+command = "operandi.lwoLink action:ownLayout"
+
+[[panel.button]]
+label = "Allow Either App"
+command = "operandi.lwoLink action:shareOwnership"
+
+# UIC-03, UIC-04, UIC-96, UIC-105, UIC-116, UIC-160. One original at
+# a time. Check before choosing the source of any shot channel.
+[[panel]]
+id = "shot"
+label = "Review Shot Changes"
+status = """Select one original LWSC 8 item and choose a saved shot.
+Check first, then choose transforms, rig or animation."""
+
+[[panel.field]]
+key = "shot"
+label = "Saved Shot"
+kind = "file"
+extensions = ["lws"]
+
+[[panel.button]]
+label = "Check Shot Changes"
+command = "operandi.lwoLink action:shotCheck"
+
+[[panel.field]]
+section = "Choose Channels"
+key = "send"
+label = "From Operandi"
+kind = "text"
+
+[[panel.field]]
+section = "Choose Channels"
+key = "receive"
+label = "From Layout"
+kind = "text"
+
+[[panel.button]]
+section = "Choose Channels"
+label = "Apply Selected"
+command = "operandi.lwoLink action:shotApply"
+
+[[panel.button]]
+section = "Choose Channels"
+label = "Resolve Conflicts and Apply"
+command = "operandi.lwoLink action:shotResolve"
+
+[[panel.field]]
+section = "Shot Channel Owners"
+key = "channels"
+label = "Channels to Assign"
+kind = "text"
+
+[[panel.button]]
+section = "Shot Channel Owners"
+label = "Set Operandi as Owner"
+command = "operandi.lwoLink action:shotOwnOperandi"
+
+[[panel.button]]
+section = "Shot Channel Owners"
+label = "Set Layout as Owner"
+command = "operandi.lwoLink action:shotOwnLayout"
+
+[[panel.button]]
+section = "Shot Channel Owners"
+label = "Allow Either App"
+command = "operandi.lwoLink action:shotShare"

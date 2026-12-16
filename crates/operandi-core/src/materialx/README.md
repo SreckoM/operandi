@@ -34,6 +34,35 @@ library against the tree's own sums with a small evaluator),
 ## Gotchas
 
 - Every colour becomes linear Rec.709, Operandi's working space.
+- A vector2 `geompropvalue` with a literal name can drive an image's
+  named UV locator through `place2d`. Single-image sockets keep both
+  address modes on import. The Cycles graph path approximates differing
+  wrap modes and UV sets and reports these cases. The material channel
+  baker uses `cycles::translate_with_images` to recover the source
+  settings for direct top-level stills without changing the render graph.
+- `import/luma.rs` recognises a named UV image read as Rec.709 luminance
+  for metalness and roughness, including a literal opacity over a constant.
+  It also recognises power 2.2 on a raw fourth component. A direct
+  alpha extract ignores the RGB profile, including sRGB. The Base Color
+  mix uses the alpha of the same RGBA node multiplied by a literal opacity.
+  A packed RGB scalar can mix over a constant using the fourth component
+  of the same named RGBA sample, either raw or with the standard piecewise
+  sRGB curve applied after filtering. The weight accepts a literal
+  opacity multiplier. These become PackedLinear and
+  PackedSrgb image alpha settings. Other masks and altered transfer curves
+  keep the complete graph.
+  On a Reset axis an unmasked scalar image default supplies the outside value
+  before component extraction and alpha power. A faded layer can use
+  that value only if it matches the background of the mix. Connected
+  defaults and unsupported placements require a renderer bake.
+  A direct tangent normal with Reset has a flat encoded outside default
+  of (0.5, 0.5, 1). Other outside normals stay in the graph.
+- Named EXR and HDR colour pictures default to linear. An explicit
+  sRGB colour override uses a gamma approximation after sampling in the
+  image layer. A stored MaterialX graph decodes sRGB before filtering.
+  `import/relief.rs` uses the same shape for bump over an optional normal
+  map and keeps displacement at zero. Other coefficients, connected
+  weights and additional placement controls keep the whole graph.
 - Changing a tree node's maths means changing `tree_library.rs` too; its
   tests compare the two.
 

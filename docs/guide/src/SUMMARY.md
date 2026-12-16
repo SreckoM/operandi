@@ -252,6 +252,7 @@
     - [Keyboard shortcuts](reference/keyboard-shortcuts.md)
     - [LWO files](reference/lwo-files.md)
     - [LWS scene files](reference/lws-files.md)
+    - [MDD point caches](reference/mdd-files.md)
     - [OBJ files](reference/obj-files.md)
     - [Static meshes](reference/static-meshes.md)
     - [Opening LXO scenes](reference/lxo-scenes.md)

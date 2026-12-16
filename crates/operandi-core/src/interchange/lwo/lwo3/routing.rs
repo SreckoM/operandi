@@ -70,7 +70,12 @@ fn new_node(list: &mut W, used: &mut BTreeSet<String>, pic: &Still, index: usize
     name
 }
 
-pub(in crate::interchange) fn rewire(graph: &[u8], routes: &[Route]) -> Result<Vec<u8>> {
+pub(in crate::interchange) fn rewire(
+    graph: &[u8],
+    routes: &[Route],
+    pictures: &crate::interchange::lwo_write::image::RelativePaths,
+    old_float: bool,
+) -> Result<Vec<u8>> {
     let entries = blocks(graph)?;
     let list = find(&entries, b"NNDS").ok_or(INVALID)?;
     let map = nodes(list)?;
@@ -96,9 +101,18 @@ pub(in crate::interchange) fn rewire(graph: &[u8], routes: &[Route]) -> Result<V
             .find(|w| &w.to == active && w.input == route.input)
             .and_then(|w| images.get(&w.from))
         {
-            route.pic.inherit(source, route.input);
+            if pictures.original(&source.path) == Some(&route.pic.path) {
+                route.pic.path.clone_from(&source.path);
+            }
+            // Relocating a relative still changes its spelling. On an
+            // old floating preview the original override travels with it.
+            if old_float && route.input == "Color" && source.floating() {
+                route.pic.color.rgb = source.color.rgb;
+            }
+            route.pic.inherit(source, route.input, route.output);
         }
     }
+    crate::interchange::lwo_write::image::color::share_profiles(&mut normalized);
     let routes = normalized.as_slice();
     let mut pending = Vec::new();
     let mut additions = W::default();

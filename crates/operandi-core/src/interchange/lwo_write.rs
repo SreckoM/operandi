@@ -32,10 +32,12 @@ use crate::texture_locator::Tiling;
 use crate::{PolygonRepresentation, Result, Scene};
 use glam::{DMat3, DVec2, DVec3, DVec4};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 pub(super) mod image;
 pub(super) mod modern;
 mod rotation;
+mod source;
 
 struct Uv<'a> {
     name: &'a str,
@@ -156,6 +158,7 @@ struct Job<'a> {
     scene: &'a Scene,
     places: Places,
     modern: bool,
+    folder: Option<&'a Path>,
     turn: DMat3,
     /// Each mesh item's layer number.
     layer_of: &'a BTreeMap<u64, usize>,
@@ -439,21 +442,20 @@ impl Job<'_> {
                 sets: &[],
                 locators: &locators,
             };
-            let mut principled = tree.evaluate(&ctx).principled();
             if self.modern {
-                rotations.prepare(scene, item, name, &mut principled, notes);
-                let maps = image::routes(scene, item, &principled, notes, name);
+                let material = source::evaluate(scene, &tree, &ctx, name, rotations, notes);
                 stills.extend(modern::surface(
                     &mut forms,
                     name,
-                    &principled,
+                    &material,
                     smooth,
                     scene,
                     notes,
-                    &maps,
+                    self.folder,
                 )?);
                 continue;
             }
+            let principled = tree.evaluate(&ctx).principled();
             let surf = surface_values(&principled, smooth, scene, notes, name);
             for (_, image, ..) in &surf.images {
                 if !clips.contains(image) {
@@ -618,6 +620,18 @@ pub(super) fn write(
     places: Places,
     modern: bool,
 ) -> Result<Vec<u8>> {
+    write_in(scene, report, places, modern, None)
+}
+
+/// Only ordinary file exports have a known final picture directory.
+/// Linked revisions and companion byte streams keep explicit paths.
+pub(super) fn write_in(
+    scene: &Scene,
+    report: &mut ExportReport,
+    places: Places,
+    modern: bool,
+    folder: Option<&Path>,
+) -> Result<Vec<u8>> {
     let turn = io_options().file_to_scene().transpose();
     let items: Vec<&crate::Item> = scene.items.iter().filter(|i| i.is_mesh()).collect();
     if items.iter().all(|i| i.mesh.faces.is_empty()) {
@@ -672,6 +686,7 @@ pub(super) fn write(
         scene,
         places,
         modern,
+        folder,
         turn,
         layer_of: &layer_of,
         surfaces: &surfaces,

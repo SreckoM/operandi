@@ -2,8 +2,7 @@
 //! attached to the group even when only part of its shading translates.
 use super::{Rd, blocks, find, nested};
 use crate::Result;
-use crate::materialx::import::Surface;
-use crate::openpbr::{Param, Value};
+use crate::openpbr::{Param, Param::*, Value};
 use std::collections::BTreeMap;
 
 type Channels = BTreeMap<String, Value>;
@@ -85,45 +84,58 @@ pub(super) fn scalar(data: &[u8]) -> Result<Option<f64>> {
     Ok((v.is_finite() && r.vx()? == 0).then_some(v))
 }
 
-pub(super) fn apply(channels: Channels, principled: bool, surface: &mut Surface) {
-    use Param::*;
-    let values = &mut surface.values;
-    for (name, p) in [
-        ("Color", BaseColor),
-        ("Diffuse", BaseWeight),
-        ("Roughness", SpecularRoughness),
-        ("Specular", SpecularWeight),
-        ("Metallic", BaseMetalness),
-        ("Reflection", BaseMetalness),
-        ("Transparency", TransmissionWeight),
-        ("Refraction Index", SpecularIor),
-        ("Transmittance", TransmissionColor),
-        ("Transmittance Distance", TransmissionDepth),
-        ("Clearcoat", CoatWeight),
-        ("Anisotropic", SpecularRoughnessAnisotropy),
-        ("Sheen", FuzzWeight),
-        ("Subsurface", SubsurfaceWeight),
-        ("Subsurface Scattering", SubsurfaceColor),
-        ("Distance", SubsurfaceRadius),
-        ("Asymmetry", SubsurfaceScatterAnisotropy),
-        ("Luminous", EmissionLuminance),
-        ("Luminosity", EmissionLuminance),
-        ("Luminous Color", EmissionColor),
-    ] {
+const DIRECT: &[(&str, Param)] = &[
+    ("Color", BaseColor),
+    ("Diffuse", BaseWeight),
+    ("Roughness", SpecularRoughness),
+    ("Specular", SpecularWeight),
+    ("Metallic", BaseMetalness),
+    ("Reflection", BaseMetalness),
+    ("Transparency", TransmissionWeight),
+    ("Refraction Index", SpecularIor),
+    ("Transmittance", TransmissionColor),
+    ("Transmittance Distance", TransmissionDepth),
+    ("Clearcoat", CoatWeight),
+    ("Anisotropic", SpecularRoughnessAnisotropy),
+    ("Sheen", FuzzWeight),
+    ("Subsurface", SubsurfaceWeight),
+    ("Subsurface Scattering", SubsurfaceColor),
+    ("Distance", SubsurfaceRadius),
+    ("Asymmetry", SubsurfaceScatterAnisotropy),
+    ("Luminous", EmissionLuminance),
+    ("Luminosity", EmissionLuminance),
+    ("Luminous Color", EmissionColor),
+];
+const GLOSS: &[(&str, Param)] = &[
+    ("Glossiness", SpecularRoughness),
+    ("Clearcoat Gloss", CoatRoughness),
+];
+
+pub(super) fn target(input: &str) -> Option<Param> {
+    DIRECT
+        .iter()
+        .chain(GLOSS)
+        .find_map(|&(name, p)| (input == name).then_some(p))
+}
+
+pub(super) fn apply(channels: Channels, principled: bool, surface: &mut super::Translated) {
+    let values = &mut surface.surface.values;
+    for &(name, p) in DIRECT.iter().chain(GLOSS) {
         if let Some(&v) = channels.get(name) {
-            values.set(p, v);
-        }
-    }
-    for (name, p) in [
-        ("Glossiness", SpecularRoughness),
-        ("Clearcoat Gloss", CoatRoughness),
-    ] {
-        if let Some(Value::Float(gloss)) = channels.get(name) {
-            values.set(p, Value::Float(1. - gloss.clamp(0., 1.)));
+            let gloss = GLOSS.contains(&(name, p));
+            let value = if gloss {
+                let Value::Float(g) = v else { continue };
+                Value::Float(1. - g.clamp(0., 1.))
+            } else {
+                v
+            };
+            values.set(p, value);
+            surface.utility.map_input(name, p, gloss);
         }
     }
     if !principled {
         values.set(EmissionColor, values.get(BaseColor));
+        surface.utility.map_input("Color", EmissionColor, false);
     }
     surface.notes.push("LWO3 shading approximated from supported inputs. Original nodes and plug-in settings kept on the material group".into());
 }

@@ -133,6 +133,18 @@ pub fn translate_output(
 /// The material `material` (the first when `None`) as Cycles nodes.
 /// Picture paths resolve against `folder`.
 pub fn translate(doc: &Document, material: Option<&str>, folder: &Path) -> R<Translated> {
+    translate_with_images(doc, material, folder).map(|(tx, _)| tx)
+}
+
+// A flat node name alone cannot identify the source picture inside
+// nested graphs. Expose only unambiguous, top-level image identities.
+type SourceImages<'a> = BTreeMap<usize, &'a Element>;
+
+pub(crate) fn translate_with_images<'a>(
+    doc: &'a Document,
+    material: Option<&str>,
+    folder: &'a Path,
+) -> R<(Translated, SourceImages<'a>)> {
     let mats = materials(doc);
     let mat = match material {
         Some(name) => mats.iter().find(|m| m.name == name).copied(),
@@ -175,14 +187,15 @@ pub fn translate(doc: &Document, material: Option<&str>, folder: &Path) -> R<Tra
     let mut notes = tx.notes;
     notes.sort();
     notes.dedup();
-    Ok(Translated {
+    let translated = Translated {
         name,
         graph: FlatGraph {
             nodes: tx.nodes,
             links: tx.links,
         },
         notes,
-    })
+    };
+    Ok((translated, tx.source_images))
 }
 
 /// A value on its way through the graph.
@@ -406,6 +419,7 @@ struct Tx<'a> {
     notes: Vec<String>,
     texcoord: Option<usize>,
     geometry: Option<usize>,
+    source_images: SourceImages<'a>,
 }
 
 impl<'a> Tx<'a> {
@@ -426,6 +440,7 @@ impl<'a> Tx<'a> {
             notes: Vec::new(),
             texcoord: None,
             geometry: None,
+            source_images: BTreeMap::new(),
         }
     }
 
@@ -1309,6 +1324,20 @@ impl<'a> Tx<'a> {
                 self.put(m, "Strength", &strength, 1);
                 Ok(link(m, "Normal", 3))
             }
+            "bump" => {
+                let height = self.inp(f, el, "height", &[0.])?;
+                let scale = self.inp(f, el, "scale", &[1.])?;
+                let normal = self.opt(f, el, "normal")?;
+                if el.input("tangent").is_some() || el.input("bitangent").is_some() {
+                    return Err(refuse(el, "custom bump tangents are unsupported"));
+                }
+                let b = self.add("bump", name)?;
+                self.put(b, "Height", &height, 1);
+                self.put(b, "Distance", &scale, 1);
+                self.put(b, "Normal", &normal, 3);
+                self.set(b, "Strength", FlatValue::Float(1.));
+                Ok(link(b, "Normal", 3))
+            }
             "heighttonormal" => {
                 let a = self.inp(f, el, "in", &[0.])?;
                 let scale = self.inp(f, el, "scale", &[1.])?;
@@ -1593,6 +1622,9 @@ impl<'a> Tx<'a> {
             _ => "periodic",
         };
         let img = self.add("image_texture", name)?;
+        if f == 0 && el.category == "image" {
+            self.source_images.insert(img, el);
+        }
         self.text(img, "Filename", &path.to_string_lossy());
         self.text(img, "Colorspace", colorspace);
         let u = address(Self::word(el, "uaddressmode"));

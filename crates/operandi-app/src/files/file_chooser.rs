@@ -11,6 +11,12 @@ pub(crate) enum Choose {
     Open { folder: PathBuf },
     /// An interchange file (OBJ, STL, glTF/GLB, GEO) to import.
     Import { folder: PathBuf },
+    /// An MDD cache. A suggested name opens the save panel.
+    MddFile {
+        folder: PathBuf,
+        title: &'static str,
+        name: Option<String>,
+    },
     /// Where to save a scene, starting in `folder` with `name` suggested.
     Save { folder: PathBuf, name: String },
     /// Where to export in `format`, starting in `folder` with `name` suggested.
@@ -133,7 +139,7 @@ pub(crate) enum Choose {
 pub(crate) type Chooser = fn(Choose) -> Option<PathBuf>;
 
 /// What to do with the chosen path.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Purpose {
     /// Browse… under Folder in Render Frame Range or Playblast (#705).
     AnimFolder,
@@ -143,6 +149,7 @@ pub(crate) enum Purpose {
     Import,
     /// File > Reference…: link the file as a Reference item.
     AddReference,
+    Mdd(crate::files::mdd_ui::Request),
     Export(operandi_core::interchange::ExportFormat),
     /// File > Export USD Overrides: `full` writes changed meshes whole.
     ExportOverrides {
@@ -335,7 +342,18 @@ pub(crate) fn start(request: Choose, purpose: Purpose) -> Pending {
             save,
             pick_folder,
         } => kit_file_panel(folder, name, title, &extensions, save, pick_folder),
-        request => scene_panel(request, purpose),
+        Choose::MddFile {
+            folder,
+            title,
+            name,
+        } => save_or_pick(
+            rfd::AsyncFileDialog::new()
+                .set_title(title)
+                .set_directory(folder)
+                .add_filter("LightWave MDD cache", &["mdd", "MDD"]),
+            name,
+        ),
+        request => scene_panel(request, &purpose),
     };
     Pending { purpose, future }
 }
@@ -369,7 +387,7 @@ fn kit_file_panel(
 
 /// The panel for scenes, models and the files items read; anything else
 /// goes on to `asset_panel`.
-fn scene_panel(request: Choose, purpose: Purpose) -> Answer {
+fn scene_panel(request: Choose, purpose: &Purpose) -> Answer {
     use rfd::AsyncFileDialog as D;
     let path = |h: Option<rfd::FileHandle>| h.map(|h| h.path().to_path_buf());
     match request {
@@ -496,7 +514,7 @@ fn scene_panel(request: Choose, purpose: Purpose) -> Answer {
     }
 }
 
-fn image_panel_options(purpose: Purpose) -> (&'static str, &'static str, Vec<String>) {
+fn image_panel_options(purpose: &Purpose) -> (&'static str, &'static str, Vec<String>) {
     // Use the same picture formats as the Render window and name the
     // operation in the title (UIC-81).
     let supported = crate::image_viewer::LOAD_EXTENSIONS;
@@ -802,8 +820,7 @@ impl crate::Operandi {
         match pending.poll() {
             None => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
             Some(answer) => {
-                let purpose = pending.purpose;
-                self.choosing = None;
+                let purpose = self.choosing.take().expect("answered panel").purpose;
                 match answer {
                     Some(path) => self.chosen(purpose, path),
                     // The panel was answered but handed over no file (our
@@ -882,6 +899,7 @@ impl crate::Operandi {
                 self.import_from_menu(&path, crate::import_into::ImportKinds::default(), None);
             }
             Purpose::AddReference => self.add_reference(&path, None),
+            Purpose::Mdd(request) => self.mdd_file_chosen(request, path),
             Purpose::Export(format) => {
                 self.export_to(path, format);
             }
@@ -983,7 +1001,7 @@ mod tests {
             (Purpose::ShaderImage(1), "Load Image Map"),
             (Purpose::BackdropImage(1), "Load Backdrop Image"),
         ] {
-            let (title, _, extensions) = image_panel_options(purpose);
+            let (title, _, extensions) = image_panel_options(&purpose);
             for ext in [
                 "png", "jpg", "jpeg", "tif", "tiff", "exr", "hdr", "tga", "bmp",
             ] {

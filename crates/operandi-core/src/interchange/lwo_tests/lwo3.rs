@@ -1,6 +1,10 @@
 //! Small original IFF fixtures following the Layout 2025 surface structure.
+mod bake;
 mod clip_color;
+mod image_background;
+mod materialx_images;
 mod procedural;
+mod utility;
 mod uv_strength;
 use super::*;
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -41,6 +45,10 @@ fn material(principled: bool) -> B {
     for (name, v) in channels {
         attrs = attrs.bytes(&param(name, &[v]).0)
     }
+    attributes(principled, attrs)
+}
+
+fn attributes(principled: bool, attrs: B) -> B {
     form(
         if principled { b"ATTR" } else { b"SATR" },
         form(
@@ -156,6 +164,10 @@ fn network(active: &str, state: bool, texture: Option<B>) -> B {
     } else {
         (nodes, wires)
     };
+    graph_body(state, nodes, wires)
+}
+
+fn graph_body(state: bool, nodes: B, wires: B) -> B {
     let graph = form(
         b"NROT",
         B::default()

@@ -5,7 +5,8 @@ use super::{
     Blocks, Engine, PART_BYTES, Rd, STANDARD, blocks, channels, chunks, find, nodes, translate,
     wires,
 };
-use crate::shader_eval::{Context, Principled};
+use crate::interchange::lwo_write::image::{RelativePaths, Route};
+use crate::shader_eval::{Context, Expr, Input, Mix, Principled};
 use crate::shader_tree::{NodeKind, TagMask, TagType};
 use crate::{Result, Scene};
 use std::collections::BTreeSet;
@@ -14,7 +15,10 @@ const PREFIX: &str = "LWO3.SURF.v1.";
 const UNSUPPORTED: &str = "Unsupported or damaged LWO3 network";
 const INVALID: &str = "Incomplete or mismatched LWO3 source";
 
-fn archive(scene: &Scene, name: &str) -> Result<(Vec<u8>, super::ClipColors)> {
+pub(super) fn archive(
+    scene: &Scene,
+    name: &str,
+) -> Result<(Vec<u8>, super::ClipColors, super::Preview)> {
     let mut groups = scene.shader_tree.nodes.iter().filter(|n| {
         matches!(&n.kind, NodeKind::Group(g)
             if g.tag_type == TagType::Material && matches!(&g.tag, TagMask::Name(t) if t == name))
@@ -56,21 +60,113 @@ fn archive(scene: &Scene, name: &str) -> Result<(Vec<u8>, super::ClipColors)> {
     if header.s0()? != name || !header.s0()?.is_empty() || !header.done() {
         return Err(INVALID.into());
     }
-    Ok((data, colors))
+    let mut markers = group
+        .extras
+        .tags()
+        .iter()
+        .filter(|tag| tag.kind == super::PREVIEW_TAG)
+        .map(|tag| tag.value.as_str());
+    let preview = match (markers.next(), markers.next()) {
+        (None, None) => super::Preview::Legacy,
+        (Some(super::UTILITY_VERSION), None) => super::Preview::Utilities,
+        (Some(super::FLOAT_VERSION), None) => super::Preview::FloatingColour,
+        (Some(super::BACKGROUND_VERSION), None) => super::Preview::ImageBackground,
+        (Some(super::COVERAGE_VERSION), None) => super::Preview::ImageCoverage,
+        _ => return Err("Unsupported or ambiguous LWO3 preview version".into()),
+    };
+    Ok((data, colors, preview))
+}
+
+// A packed layer exposes one IBGC component. Disconnecting the layer
+// restores the material's own constant if the backdrop is still unedited.
+// Older previews used the opposite mapping. Only change the export copy.
+fn retained_backgrounds(
+    graph: &[u8],
+    preview: super::Preview,
+    current: &Principled,
+    maps: &[Route],
+) -> Result<Option<(Principled, Vec<Route>)>> {
+    use crate::openpbr::Param;
+    if preview != super::Preview::ImageCoverage
+        && !maps
+            .iter()
+            .any(|r| r.pic.settings.opacity == 1. && r.pic.settings.uses_background(r.output))
+    {
+        return Ok(None);
+    }
+    let source = translate(graph, None, &super::ClipColors::new(), preview)?;
+    let (stored, _) = crate::openpbr::to_material(&source.values);
+    let mut target = current.clone();
+    let mut routes = maps.to_vec();
+    for (param, background) in source.full_backgrounds() {
+        let (key, input, old) = match param {
+            Param::BaseColor => (Input::BaseColor, "Color", stored.diffuse_color),
+            Param::SpecularRoughness => (Input::Roughness, "Roughness", [stored.roughness; 3]),
+            Param::BaseMetalness => (Input::Metallic, "Metallic", [stored.metallic; 3]),
+            _ => continue,
+        };
+        let Some((_, expr)) = target.inputs.iter_mut().find(|(k, _)| *k == key) else {
+            continue;
+        };
+        let bg = background.map(|v| v.clamp(0., 1.));
+        let route = routes.iter_mut().find(|r| r.input == input);
+        if preview == super::Preview::ImageCoverage {
+            if input != "Color" && route.is_none() && expr.constant() == Some(bg) {
+                *expr = Expr::Const(old);
+            }
+            continue;
+        }
+        if let Some(route) = route
+            && route.pic.settings.opacity == 1.
+            && route.pic.settings.uses_background(route.output)
+        {
+            if let Expr::Mix {
+                mode: Mix::Blend,
+                a,
+                ..
+            } = expr
+            {
+                if preview != super::Preview::ImageBackground && a.constant() == Some(old) {
+                    route.pic.settings.background = bg;
+                    **a = Expr::Const(bg);
+                }
+            } else if matches!(route.output, "Red" | "Green" | "Blue") {
+                // Before image-coverage-v1 unclipped components had no
+                // mask and therefore no editable backdrop in the shader.
+                route.pic.settings.background = bg;
+            }
+        }
+    }
+    Ok(Some((target, routes)))
 }
 
 pub(in crate::interchange) fn original_graph(
     scene: &Scene,
     name: &str,
     current: &Principled,
-    maps: &[crate::interchange::lwo_write::image::Route],
+    maps: &[Route],
+    pictures: &RelativePaths,
 ) -> Result<(Vec<u8>, String)> {
-    let (data, colors) = archive(scene, name)?;
+    let (data, colors, preview) = archive(scene, name)?;
     let fields = blocks(&data)?;
     let graph = find(&fields, b"NODS").ok_or(UNSUPPORTED)?;
     validate(graph)?;
     let synced = super::routing::sync_colors(graph, &colors)?;
-    let (result, alpha) = super::edit::patch(&synced, scene, name, current, maps)?;
+    let retained = retained_backgrounds(&synced, preview, current, maps)?;
+    let (current, maps) = retained
+        .as_ref()
+        .map_or((current, maps), |(p, routes)| (p, routes.as_slice()));
+    // Before floating-colour-v1 a stored EXR could explicitly request
+    // sRGB while the editable layer stayed at gamma 1. Compare with that
+    // preview only when no new colour correction was supplied.
+    let old_float = matches!(preview, super::Preview::Legacy | super::Preview::Utilities)
+        && maps
+            .iter()
+            .any(|r| r.input == "Color" && r.pic.color.rgb.is_none() && r.pic.floating());
+    let (result, alpha) =
+        super::edit::patch(&synced, current, maps, pictures, old_float, |bytes| {
+            evaluate(bytes, scene, name, preview, pictures, old_float)
+        })?;
     let count = nodes(find(&blocks(graph)?, b"NNDS").ok_or(UNSUPPORTED)?)?
         .values()
         .filter(|n| super::procedural::known(&n.server))
@@ -100,19 +196,49 @@ pub(in crate::interchange) fn original_graph(
         detail.push_str(". RGB-only layer approximated with Image Color. Transparent pixels can use the picture’s alpha");
     }
     if count > 0 {
-        detail.push_str(&format!(". Kept {count} native procedural or utility nodes for Layout. Operandi previews their stored material defaults"));
+        detail.push_str(&format!(". Kept {count} native procedural or utility nodes for Layout. Unsupported inputs use stored material settings in Operandi"));
     }
     Ok((result, detail))
 }
 
-pub(super) fn evaluate(graph: &[u8], scene: &Scene, name: &str) -> Result<Principled> {
+fn evaluate(
+    graph: &[u8],
+    scene: &Scene,
+    name: &str,
+    preview: super::Preview,
+    pictures: &RelativePaths,
+    old_float: bool,
+) -> Result<Principled> {
     // UIC-244. Compare the combined shader with a fresh import, including
     // its image IDs, without reading any files named by the archive.
-    let surface = translate(graph, None)?;
-    let (preset, _) = super::surface_preset(name, &surface, &|_| Some((1, 1)))?;
+    let surface = translate(graph, None, &super::ClipColors::new(), preview)?;
+    let (mut preset, _) = super::surface_preset(name, &surface, &|_| Some((1, 1)))?;
+    if old_float && surface.srgb_float {
+        use crate::shader_tree::{TextureEffect, TextureSource};
+        for node in &mut preset.scene.shader_tree.nodes {
+            if let NodeKind::Texture(layer) = &mut node.kind
+                && layer.effect == TextureEffect::DiffuseColor
+                && let TextureSource::ImageMap { settings, .. } = &mut layer.source
+            {
+                settings.gamma = 1.;
+            }
+        }
+    }
     let mut baseline = Scene::default();
     if !surface.images.is_empty() || surface.displacement.is_some() {
         baseline.images = scene.images.clone();
+        for img in &mut preset.scene.images {
+            if let Some(path) = pictures.original(&img.path) {
+                img.path = path
+                    .strip_prefix(':')
+                    .map_or_else(|| path.to_owned(), |p| format!("/{p}"));
+            }
+        }
+        // The material preset matches by path string, including separators.
+        #[cfg(windows)]
+        for img in baseline.images.iter_mut().chain(&mut preset.scene.images) {
+            img.path = img.path.replace('/', "\\");
+        }
     }
     crate::preset::add_material_group(&mut baseline, &preset.scene, name)?;
     // The imported UV locator is itself an identity item. Supply its
@@ -229,7 +355,7 @@ pub(in crate::interchange) fn validate(graph: &[u8]) -> Result<()> {
     }
     let mut destinations = BTreeSet::new();
     let links = wires(connections)?;
-    if !super::procedural::acyclic(&map, &links) {
+    if super::procedural::order(&map, &links).len() != map.len() {
         return Err("Cyclic LWO3 network".into());
     }
     for link in links {
@@ -289,7 +415,10 @@ fn validate_node(server: &str, data: &[u8]) -> Result<()> {
     if text(t[1].1)?.is_empty() || t[2].1.len() != 8 || t[3].1.len() != 4 || t[4].1.len() != 4 {
         return Err(UNSUPPORTED.into());
     }
-    let data = t[5].1;
+    validate_data(server, t[5].1)
+}
+
+pub(super) fn validate_data(server: &str, data: &[u8]) -> Result<()> {
     match server {
         "Surface" | "Input" if data.is_empty() => Ok(()),
         "Image" | "NormalMap" => super::still(data, server == "NormalMap").map(|_| ()),

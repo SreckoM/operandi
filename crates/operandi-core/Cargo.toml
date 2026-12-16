@@ -101,3 +101,8 @@ path = "tests/mesh_slot.rs"
 [[test]]
 name = "packed_mesh_probe"
 path = "tests/packed_mesh_probe.rs"
+
+# The private LightWave QA driver also runs an isolated clean-install profile.
+[[test]]
+name = "lightwave_phase10"
+path = "tests/lightwave_phase10/main.rs"

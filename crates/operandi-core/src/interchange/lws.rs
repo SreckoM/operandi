@@ -1,8 +1,8 @@
 //! LightWave scene (.lws) export and import.
 //!
-//! Written from the public LightWave scene file format document (plain
-//! text, `LWSC` version 3). A general interchange format, not Modo
-//! behavior; nothing here claims Modo parity.
+//! Based on the public plain-text scene format and generated Layout
+//! 2025 controls. Read older files and write LWSC 8. Layout's legacy
+//! conversion changes light intensity, colours and falloff on load.
 //!
 //! Export writes the scene file and, beside it, one LightWave object
 //! (`<name>.lwo`) holding every mesh item as a layer in the item's own
@@ -10,29 +10,60 @@
 //! object. Group Locators become null objects, cameras and lights their
 //! LightWave kinds. Every item keeps its name, its parent (the nearest
 //! written item above it) and its local position, rotation and scale.
-//! When the scene is animated, each moving item gets a key on every frame
-//! of the scene range (linear spans), sampled from what the scene shows.
+//! Direct linear and stepped channels keep authored keys and behaviors.
+//! Other motion gets a key on every frame, sampled from the scene.
 //!
 //! Import reads the objects the scene loads (each `LoadObjectLayer` or
 //! `LoadObject` through the LWO reader), null objects, lights and cameras,
-//! with their names, parents, pivots and the first key of every motion
-//! channel, and the scene's frame rate and range.
+//! with editable position, rotation, scale and pivot, and the scene's
+//! frame rate, range and saved current frame.
 //!
 //! LightWave is left-handed with Y up and turns items heading (Y), then
 //! pitch (X), then bank (Z) in its parent's space: a rotation `Ry(h)
 //! Rx(p) Rz(b)`. Mirrored into Operandi's space that is `Ry(-h) Rx(-p)
 //! Rz(b)`, which is the ZXY rotation order, so items come in with ZXY.
 //!
-//! Provisional (docs/SPECIFICATION_QUESTIONS.md, LWS-Q01..Q06): the
-//! object path is written absolute; Zoom Factor is read as 1 / tan(half
-//! the horizontal field of view); light intensity 100 % is a new light's
-//! default; light colours are sRGB; the spotlight cone is a half angle;
-//! animation import keeps only the first key.
+//! Layout 2025 uses a vertical Zoom Factor. Physical light units, colour
+//! space and exact TCB editing remain provisional (LWS-Q02..Q07).
+mod angles;
+mod camera;
+#[cfg(test)]
+mod captured_tests;
+mod copy;
+#[cfg(test)]
+mod measured_tests;
+mod morph;
+mod motion;
+#[cfg(test)]
+mod optics_tests;
+mod parse;
+#[cfg(test)]
+mod placement_tests;
+mod properties;
+#[cfg(test)]
+mod rate_tests;
+mod reset;
+mod rig;
+mod sampling;
+mod tails;
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod transfer_tests;
+mod transform;
+#[cfg(test)]
+mod turn_tests;
+
+pub use copy::{CopyReport, layout_item_id, save_layout_copy, save_rig_copy, shot::ShotReview};
+pub(super) use rig::sampled::import as import_sampled;
+
 use super::lwo_write::{self, Places};
 use super::{ExportReport, io_options, lwo, write_atomic};
-use crate::camera_light::{FilmFit, LightFalloff, LightKind, LightSettings};
-use crate::{Result, RotationOrder, Scene, Transform};
-use glam::{DMat3, DMat4, DQuat, DVec3};
+use crate::camera_light::{LightFalloff, LightKind, LightSettings};
+use crate::{Result, Scene, Transform};
+use glam::{DMat3, DMat4, DVec3};
+use parse::split;
+use properties::Property;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -41,6 +72,7 @@ use std::path::{Path, PathBuf};
 const OBJECT: u32 = 1;
 const LIGHT: u32 = 2;
 const CAMERA: u32 = 3;
+const BONE: u32 = 4;
 
 fn item_id(kind: u32, index: usize) -> u32 {
     (kind << 28) | (index as u32 & 0x0FFF_FFFF)
@@ -52,25 +84,15 @@ fn to_lw(turn_to_file: DMat3) -> DMat4 {
 }
 
 /// Heading, pitch and bank of a LightWave rotation `Ry(h) Rx(p) Rz(b)`.
-fn hpb(m: DMat3) -> DVec3 {
-    let p = (-m.col(2).y).clamp(-1., 1.).asin();
-    let h = m.col(2).x.atan2(m.col(2).z);
-    let b = m.col(0).y.atan2(m.col(1).y);
+fn hpb(rotation: glam::DQuat) -> DVec3 {
+    let (h, p, b) = rotation.to_euler(glam::EulerRot::YXZ);
     DVec3::new(h, p, b)
-}
-
-fn from_hpb(a: DVec3) -> DMat3 {
-    DMat3::from_rotation_y(a.x) * DMat3::from_rotation_x(a.y) * DMat3::from_rotation_z(a.z)
 }
 
 /// A number as LightWave writes it.
 fn n(v: f64) -> String {
     let v = if v.abs() < 1e-12 { 0. } else { v };
     format!("{v}")
-}
-
-fn srgb(c: f64) -> f64 {
-    crate::colour_math::linear_to_srgb(c.clamp(0., 1.))
 }
 
 // ---------------------------------------------------------------- export
@@ -115,9 +137,8 @@ fn sort_items(scene: &Scene) -> (Vec<Out>, Vec<Out>, Vec<Out>) {
     (objects, lights, cameras)
 }
 
-/// Writes the object file beside `path` when the scene has polygons, and
-/// returns the name scene lines load it by.
-fn write_object_file(path: &Path, scene: &Scene, report: &mut ExportReport) -> Result<String> {
+/// Write the object file only after all the scene transforms converted.
+fn write_object_file(path: &Path, scene: &Scene, report: &mut ExportReport) -> Result<()> {
     let object_path = path.with_extension("lwo");
     let has_polygons = scene
         .items
@@ -133,36 +154,7 @@ fn write_object_file(path: &Path, scene: &Scene, report: &mut ExportReport) -> R
             .notes
             .push(format!("Objects written to {}", object_path.display()));
     }
-    Ok(std::path::absolute(&object_path)
-        .unwrap_or(object_path.clone())
-        .to_string_lossy()
-        .replace('\\', "/"))
-}
-
-/// Sampling: each frame of the range when the scene moves.
-fn sample_frames(
-    scene: &Scene,
-    first: i64,
-    last: i64,
-    report: &mut ExportReport,
-) -> (Vec<i64>, Vec<Scene>) {
-    let rate = scene.time.rate;
-    let animated = !scene.animation.channels.is_empty();
-    let mut frames: Vec<i64> = Vec::new();
-    let mut posed: Vec<Scene> = Vec::new();
-    if animated {
-        let count = (last - first + 1).clamp(1, 10_000);
-        if last - first + 1 > count {
-            report
-                .notes
-                .push("Animation sampled for the first 10,000 frames only".into());
-        }
-        for f in first..first + count {
-            frames.push(f);
-            posed.push(crate::animation::evaluate_at(scene, rate.tick_of(f)).into_owned());
-        }
-    }
-    (frames, posed)
+    Ok(())
 }
 
 /// What writing each item's block needs.
@@ -171,75 +163,86 @@ struct Writer<'a> {
     /// Operandi space to LightWave space, and back.
     f: DMat4,
     f_inv: DMat4,
+    axes: transform::Axes,
     fps: f64,
     first: i64,
-    animated: bool,
-    frames: Vec<i64>,
-    posed: Vec<Scene>,
+    samples: sampling::Samples,
     lw_of: &'a BTreeMap<u64, u32>,
 }
 
 impl Writer<'_> {
     /// An item's LightWave position, angles and scale in `s`.
-    fn local(&self, s: &Scene, o: &Out) -> Result<(DVec3, DVec3, DVec3)> {
+    fn local(&self, s: &Scene, o: &Out) -> Result<(DVec3, DVec3, DVec3, bool)> {
         let (f, f_inv) = (self.f, self.f_inv);
         let world = s.world_matrix(o.id)?;
         let parent = match o.parent {
             Some(p) => s.world_matrix(p)?,
             None => DMat4::IDENTITY,
         };
-        let m = f * parent.inverse() * world * f_inv;
-        let (scale, rotation, translation) = m.to_scale_rotation_translation();
-        Ok((translation, hpb(DMat3::from_quat(rotation)), scale))
-    }
-
-    fn motion(&self, s: &mut String, o: &Out, channels: usize) -> Result<()> {
-        let (scene, animated, fps, first) = (self.scene, self.animated, self.fps, self.first);
-        let (frames, posed) = (&self.frames, &self.posed);
-        let local = |s: &Scene, o: &Out| self.local(s, o);
-        let moves = animated && scene.animation.item_is_animated(o.id);
-        let mut keys: Vec<(f64, [f64; 9])> = Vec::new();
-        if moves {
-            let mut last_angles: Option<DVec3> = None;
-            for (i, f) in frames.iter().enumerate() {
-                let (t, mut a, sc) = local(&posed[i], o)?;
-                // Keep angles continuous from frame to frame.
-                if let Some(prev) = last_angles {
-                    for k in 0..3 {
-                        let tau = std::f64::consts::TAU;
-                        a[k] += ((prev[k] - a[k]) / tau).round() * tau;
-                    }
-                }
-                last_angles = Some(a);
-                keys.push((
-                    (*f as f64) / fps,
-                    [t.x, t.y, t.z, a.x, a.y, a.z, sc.x, sc.y, sc.z],
-                ));
-            }
+        let item = s.item(o.id).ok_or("A written item went missing")?;
+        let animated_pivot = s
+            .animation
+            .rig
+            .pivots
+            .get(&o.id)
+            .copied()
+            .unwrap_or_default();
+        // PivotPosition is a single row in this writer. Compensate
+        // animated pivots against that fixed point on each sample.
+        let pivot = self
+            .scene
+            .animation
+            .rig
+            .pivots
+            .get(&o.id)
+            .copied()
+            .unwrap_or_default();
+        // Preserve turns and signed scale when no skipped ancestor, rig or
+        // driven rotation changed the primary channels' placement.
+        let placement = s.local_matrix(item);
+        let own = item.parent == o.parent && parent * placement == world;
+        if own
+            && pivot == animated_pivot
+            && pivot.rotation == DVec3::ZERO
+            && item.transform_stack.is_none()
+            && let Some((position, angles, scale)) =
+                self.axes.direct(&item.transform, pivot.position)
+        {
+            return Ok((position, angles, scale, true));
+        }
+        let local = if own {
+            placement
+        } else if parent.determinant() != 0. {
+            parent.inverse() * world
         } else {
-            let (t, a, sc) = local(scene, o)?;
-            keys.push((
-                (first as f64) / fps,
-                [t.x, t.y, t.z, a.x, a.y, a.z, sc.x, sc.y, sc.z],
+            return Err("Cannot recover local motion under a flattened parent".into());
+        };
+        let m = f * local * DMat4::from_translation(pivot.position) * f_inv;
+        if !m.is_finite() || m.determinant() == 0. {
+            return Err("Cannot decompose this LightWave item transform".into());
+        }
+        let (scale, rotation, translation) = m.to_scale_rotation_translation();
+        // Allow for double-precision roundoff while refusing genuine shear.
+        const MATRIX_TOLERANCE: f64 = 1e-9;
+        let check = DMat4::from_scale_rotation_translation(scale, rotation, translation);
+        if !check.abs_diff_eq(m, MATRIX_TOLERANCE) {
+            return Err(format!(
+                "{} has shear that LightWave motion channels cannot represent",
+                item.name
             ));
         }
-        let _ = writeln!(s, "NumChannels {channels}");
-        for c in 0..channels {
-            let _ = writeln!(s, "Channel {c}");
-            let _ = writeln!(s, "{{ Envelope");
-            let _ = writeln!(s, "  {}", keys.len());
-            let span = if keys.len() > 1 { 3 } else { 0 };
-            for (time, values) in &keys {
-                let _ = writeln!(s, "  Key {} {} {span} 0 0 0 0 0 0", n(values[c]), n(*time));
-            }
-            let _ = writeln!(s, "  Behaviors 1 1");
-            let _ = writeln!(s, "}}");
-        }
-        Ok(())
+        Ok((translation, hpb(rotation), scale, false))
     }
 
     fn parent_line(&self, s: &mut String, o: &Out) {
         let lw_of = self.lw_of;
+        let _ = writeln!(s, "RotationOrder 3");
+        if let Some(pivot) = self.scene.animation.rig.pivots.get(&o.id) {
+            let p = self.f.transform_vector3(pivot.position);
+            let _ = writeln!(s, "PivotPosition {} {} {}", n(p.x), n(p.y), n(p.z));
+        } else if o.lw >> 28 == OBJECT {
+            let _ = writeln!(s, "PivotPosition 0 0 0");
+        }
         if let Some(p) = o.parent.and_then(|p| lw_of.get(&p)) {
             let _ = writeln!(s, "ParentItem {p:08X}");
         }
@@ -250,17 +253,22 @@ impl Writer<'_> {
         let motion = |s: &mut String, o: &Out, channels: usize| self.motion(s, o, channels);
         let parent_line = |s: &mut String, o: &Out| self.parent_line(s, o);
         let item = scene.item(o.id).ok_or("A written item went missing")?;
-        if item.is_mesh() {
-            let layer = meshes.iter().position(|m| *m == o.id).unwrap_or(0) + 1;
-            let _ = writeln!(s, "LoadObjectLayer {layer} {object_name}");
+        // A polygon-free scene has no companion. A stale same-name
+        // object must never supply those layers on the next load.
+        if item.is_mesh() && !item.mesh.faces.is_empty() {
+            let layer = meshes
+                .iter()
+                .position(|m| *m == o.id)
+                .ok_or("Missing LightWave layer")?
+                + 1;
+            let _ = writeln!(s, "LoadObjectLayer {layer} {:08X} {object_name}", o.lw);
         } else {
-            let _ = writeln!(s, "AddNullObject {}", item.name);
+            let _ = writeln!(s, "AddNullObject {:08X} {}", o.lw, item.name);
         }
         let _ = writeln!(s, "ShowObject {} 7", if item.visible { 6 } else { 0 });
         let _ = writeln!(s, "ObjectMotion");
         motion(s, o, 9)?;
         parent_line(s, o);
-        let _ = writeln!(s, "PivotPosition 0 0 0");
         let _ = writeln!(s);
         Ok(())
     }
@@ -286,56 +294,89 @@ impl Writer<'_> {
             }
         };
         let reference = LightSettings::new(kind).intensity;
-        let _ = writeln!(s, "AddLight");
+        let _ = writeln!(s, "AddLight {:08X}", o.lw);
         let _ = writeln!(s, "LightName {}", item.name);
         let _ = writeln!(s, "ShowLight {} 7", u8::from(item.visible));
         let _ = writeln!(s, "LightMotion");
         motion(s, o, 9)?;
         parent_line(s, o);
-        let c = l.color.map(srgb);
-        let _ = writeln!(s, "LightColor {} {} {}", n(c[0]), n(c[1]), n(c[2]));
-        let intensity = if reference > 0. {
-            l.intensity / reference
-        } else {
-            l.intensity
-        };
-        let _ = writeln!(s, "LightIntensity {}", n(intensity));
-        let _ = writeln!(s, "LightType {lw_type}");
-        let falloff = match l.falloff {
-            LightFalloff::None => 0,
-            LightFalloff::InverseDistance => 2,
-            LightFalloff::InverseDistanceSquared => 3,
-        };
-        if lw_type != 0 {
-            let _ = writeln!(s, "LightFalloffType {falloff}");
+        let c = l.color.map(|v| v.clamp(0., 1.));
+        if c != l.color {
+            notes.insert(format!("{} light colour limited to 0 through 1", item.name));
         }
+        let _ = writeln!(s, "LightColor {} {} {}", n(c[0]), n(c[1]), n(c[2]));
+        self.scalar(
+            s,
+            o.id,
+            Property::Intensity,
+            if reference > 0. { reference } else { 1. },
+        )?;
+        let _ = writeln!(s, "LightType {lw_type}");
+        let falloff = match (lw_type, l.falloff) {
+            // The SDK reports 1 for a missing directional flag but
+            // 0 when explicitly disabled. Layout drops it on resave.
+            (0, _) | (_, LightFalloff::None) => 0,
+            (1 | 2, _) => {
+                if l.falloff == LightFalloff::InverseDistanceSquared {
+                    notes.insert(format!(
+                        "{} inverse-square falloff approximated by Layout's nonzero falloff mode",
+                        item.name
+                    ));
+                }
+                1
+            }
+            (_, LightFalloff::InverseDistance) => 2,
+            (_, LightFalloff::InverseDistanceSquared) => 3,
+        };
+        let _ = writeln!(s, "LightFalloffType {falloff}");
         if lw_type == 2 {
-            let _ = writeln!(s, "ConeAngle {}", n((l.cone_angle / 2.).to_degrees()));
-            let _ = writeln!(s, "EdgeAngle {}", n(l.soft_edge.to_degrees()));
+            self.scalar(s, o.id, Property::Cone, 2.)?;
+            self.scalar(s, o.id, Property::Edge, 1.)?;
         }
         let _ = writeln!(s, "ShadowType 1");
         let _ = writeln!(s);
         Ok(())
     }
 
-    fn camera(&self, s: &mut String, o: &Out) -> Result<()> {
+    fn camera(&self, s: &mut String, o: &Out, notes: &mut BTreeSet<String>) -> Result<()> {
         let scene = self.scene;
         let motion = |s: &mut String, o: &Out, channels: usize| self.motion(s, o, channels);
         let parent_line = |s: &mut String, o: &Out| self.parent_line(s, o);
         let item = scene.item(o.id).ok_or("A written item went missing")?;
         let c = item.camera.as_ref().expect("a camera");
-        let _ = writeln!(s, "AddCamera");
+        if c.projection != crate::camera_light::Projection::Perspective {
+            notes.insert(format!("{} exported as a perspective camera", item.name));
+        }
+        if c.film_offset != [0.; 2] {
+            notes.insert("Camera film offsets are not written to LWS".into());
+        }
+        let _ = writeln!(s, "AddCamera {:08X}", o.lw);
         let _ = writeln!(s, "CameraName {}", item.name);
         let _ = writeln!(s, "ShowCamera 1 2");
         let _ = writeln!(s, "CameraMotion");
         motion(s, o, 6)?;
         parent_line(s, o);
-        let zoom = if c.film_width > 0. {
-            2. * c.focal_length / c.film_width
+        let [width, height] = if c.resolution.enable {
+            [c.resolution.width, c.resolution.height]
         } else {
-            3.2
+            scene.render.frame
         };
-        let _ = writeln!(s, "ZoomFactor {}", n(zoom));
+        let aspect = f64::from(width) / f64::from(height);
+        let zoom = c.half_tangents(aspect).1.recip();
+        let aperture = 2. * c.focal_length / zoom;
+        self.scalar(s, o.id, Property::Lens, aperture / 2.)?;
+        let _ = writeln!(s, "ZoomType 1");
+        let _ = writeln!(s, "ResolutionMultiplier 1");
+        let _ = writeln!(s, "FrameSize {width} {height}");
+        let _ = writeln!(s, "PixelAspect 1");
+        let _ = writeln!(s, "ApertureHeight {}", n(aperture));
+        let _ = writeln!(s, "DepthOfField {}", u8::from(c.dof.enable));
+        self.scalar(s, o.id, Property::Focus, 1.)?;
+        self.scalar(s, o.id, Property::FStop, 1.)?;
+        let _ = writeln!(s, "DiaphragmSides {}", c.dof.iris_blades);
+        if c.dof.iris_rotation != 0. {
+            notes.insert("Camera iris rotation is not written to LWS".into());
+        }
         let _ = writeln!(s);
         Ok(())
     }
@@ -367,8 +408,23 @@ pub(super) fn export(path: &Path, scene: &Scene) -> Result<ExportReport> {
             "Nothing to export: the scene has no meshes, locators, cameras or lights".into(),
         );
     }
+    if scene
+        .items
+        .iter()
+        .any(|i| is_written(i) && i.name.contains(['\r', '\n', '\0']))
+        || path
+            .as_os_str()
+            .to_string_lossy()
+            .contains(['\r', '\n', '\0'])
+    {
+        return Err("LightWave scene names and paths must fit on one line".into());
+    }
 
-    let object_name = write_object_file(path, scene, &mut report)?;
+    let object_path = path.with_extension("lwo");
+    let object_name = std::path::absolute(&object_path)
+        .unwrap_or(object_path)
+        .to_string_lossy()
+        .replace('\\', "/");
 
     // Sampling: each frame of the range when the scene moves.
     let rate = scene.time.rate;
@@ -377,23 +433,35 @@ pub(super) fn export(path: &Path, scene: &Scene) -> Result<ExportReport> {
         rate.frame_at(scene.time.start),
         rate.frame_at(scene.time.end),
     );
-    let animated = !scene.animation.channels.is_empty();
-    let (frames, posed) = sample_frames(scene, first, last, &mut report);
     let mut notes = BTreeSet::new();
-    let writer = Writer {
+    if scene
+        .items
+        .iter()
+        .any(|i| i.is_mesh() && i.mesh.faces.is_empty())
+    {
+        notes.insert("Meshes without polygons written as null objects. Isolated points are omitted from the scene".into());
+    }
+    if scene.items.iter().any(|i| i.is_joint()) {
+        notes.insert("LWSC 8 export omits bone binding and skin controls. Keep the original Layout scene for rig edits".into());
+    }
+    let mut writer = Writer {
         scene,
         f,
         f_inv,
+        axes: transform::Axes::new(turn.transpose()),
         fps,
         first,
-        animated,
-        frames,
-        posed,
+        samples: sampling::Samples::default(),
         lw_of: &lw_of,
     };
+    writer.prepare(
+        objects.iter().chain(&lights).chain(&cameras),
+        last,
+        &mut notes,
+    )?;
 
     let mut s = String::new();
-    let _ = writeln!(s, "LWSC\n3\n");
+    let _ = writeln!(s, "LWSC\n8\n");
     let _ = writeln!(s, "FirstFrame {first}");
     let _ = writeln!(s, "LastFrame {last}");
     let _ = writeln!(s, "FrameStep 1");
@@ -402,6 +470,7 @@ pub(super) fn export(path: &Path, scene: &Scene) -> Result<ExportReport> {
     let _ = writeln!(s, "PreviewFrameStep 1");
     let _ = writeln!(s, "CurrentFrame {}", scene.time.current_frame());
     let _ = writeln!(s, "FramesPerSecond {}", n(fps));
+    let _ = writeln!(s, "ColorSpaceLightColor \"Linear\" \"none\"");
     let _ = writeln!(s);
     for o in &objects {
         writer.object(&mut s, o, &meshes, &object_name)?;
@@ -413,17 +482,33 @@ pub(super) fn export(path: &Path, scene: &Scene) -> Result<ExportReport> {
         writer.light(&mut s, o, &mut notes)?;
     }
     for o in &cameras {
-        writer.camera(&mut s, o)?;
+        writer.camera(&mut s, o, &mut notes)?;
     }
+    if let Some(index) = cameras
+        .iter()
+        .position(|o| Some(o.id) == scene.render_camera)
+    {
+        let _ = writeln!(s, "CurrentCamera {index}");
+    }
+    write_object_file(path, scene, &mut report)?;
     write_atomic(path, s.as_bytes())?;
+    if scene
+        .animation
+        .rig
+        .pivots
+        .values()
+        .any(|p| p.rotation != DVec3::ZERO)
+        || scene
+            .animation
+            .channels
+            .keys()
+            .any(|key| key.channel.starts_with("pivot.rot."))
+    {
+        notes.insert("Pivot orientation folded into exported item motion".into());
+    }
     if skipped > 0 {
         notes.insert(format!(
             "{skipped} item(s) LightWave scenes have no kind for (backdrops, textures and the like) not written; items under them keep their places"
-        ));
-    }
-    if animated {
-        notes.insert(format!(
-            "Animation written as a key on every frame from {first} to {last}"
         ));
     }
     report.items = lw_of.len();
@@ -441,8 +526,21 @@ struct Entry {
     name: String,
     /// The object file and layer (1 based) for a loaded object.
     object: Option<(String, Option<u32>)>,
+    bone: Option<rig::Bone>,
+    bones_on: Option<bool>,
+    source_points: usize,
+    rig_maps: std::sync::Arc<super::lwo::RigMaps>,
+    has_mixer: bool,
+    has_morph: bool,
+    morph: Option<morph::Source>,
+    has_motion: bool,
+    slots: copy::Slots,
     channels: [Option<f64>; 9],
+    curves: BTreeMap<usize, crate::anim_curve::Curve>,
+    settings: BTreeMap<Property, crate::anim_curve::Curve>,
+    has_parent: bool,
     parent: Option<u32>,
+    has_order: bool,
     pivot: Option<DVec3>,
     hidden: bool,
     light_colour: Option<[f64; 3]>,
@@ -451,7 +549,7 @@ struct Entry {
     falloff: Option<u32>,
     cone: Option<f64>,
     edge: Option<f64>,
-    zoom: Option<f64>,
+    camera: camera::Camera,
 }
 
 /// Lines of the file with a cursor.
@@ -470,50 +568,6 @@ impl<'a> Lines<'a> {
     }
 }
 
-/// An `{ Envelope ... }` block: the first key's value and whether there
-/// were more keys.
-fn envelope(l: &mut Lines<'_>) -> (Option<f64>, bool) {
-    // Up to the opening line.
-    while let Some(line) = l.peek() {
-        if line.starts_with('{') {
-            break;
-        }
-        if line.is_empty() {
-            l.next();
-            continue;
-        }
-        return (None, false);
-    }
-    let mut first = None;
-    let mut keys = 0usize;
-    let mut depth = 0i32;
-    while let Some(line) = l.next() {
-        depth += line.matches('{').count() as i32 - line.matches('}').count() as i32;
-        let mut w = line.split_whitespace();
-        if w.next() == Some("Key") {
-            keys += 1;
-            if first.is_none() {
-                first = w.next().and_then(|v| v.parse::<f64>().ok());
-            }
-        }
-        if depth <= 0 {
-            break;
-        }
-    }
-    (first, keys > 1)
-}
-
-/// A value line that may say `(envelope)` and be followed by one.
-fn value_or_envelope(rest: &str, l: &mut Lines<'_>, animated: &mut bool) -> Option<f64> {
-    if rest.trim_start().starts_with("(envelope)") {
-        let (v, more) = envelope(l);
-        *animated |= more;
-        v
-    } else {
-        rest.split_whitespace().next().and_then(|v| v.parse().ok())
-    }
-}
-
 /// Where an object the scene names is: as written, beside the scene, in
 /// the content folder above it, or in an Objects folder.
 fn object_file(name: &str, folder: &Path) -> Option<PathBuf> {
@@ -525,12 +579,13 @@ fn object_file(name: &str, folder: &Path) -> Option<PathBuf> {
     let given = PathBuf::from(&clean);
     let base = given.file_name().map(PathBuf::from)?;
     let up = folder.parent().map(Path::to_path_buf);
-    let mut tries = vec![given.clone()];
-    if given.is_relative() {
-        tries.push(folder.join(&given));
-        if let Some(up) = &up {
-            tries.push(up.join(&given));
-        }
+    // Resolve relative references beside the scene before the content
+    // root. Never let an unrelated process working directory win.
+    let mut tries = vec![folder.join(&given)];
+    if given.is_relative()
+        && let Some(up) = &up
+    {
+        tries.push(up.join(&given));
     }
     tries.push(folder.join(&base));
     tries.push(folder.join("Objects").join(&base));
@@ -544,261 +599,22 @@ fn object_file(name: &str, folder: &Path) -> Option<PathBuf> {
 #[derive(Default)]
 struct Parsed {
     entries: Vec<Entry>,
-    /// How many objects, lights, cameras (and bones) have started so far.
+    // Only top-level records may be volatile. A similarly named line inside
+    // an opaque plug-in must stay part of the immutable shot identity.
+    volatile: Vec<usize>,
+    /// Synthetic IDs for old scenes without explicit object, light and camera IDs.
     counts: [usize; 4],
     fps: Option<f64>,
     range: (Option<i64>, Option<i64>),
-    animated: bool,
+    current: Option<i64>,
+    camera: Option<usize>,
     more: BTreeSet<String>,
-}
-
-fn hex(w: &str) -> Option<u32> {
-    u32::from_str_radix(w, 16).ok()
-}
-
-/// Starts a new item of `kind`, with the file's own id when it gives one.
-fn start(counts: &mut [usize; 4], entries: &mut Vec<Entry>, kind: u32, explicit: Option<u32>) {
-    let index = counts[kind as usize];
-    counts[kind as usize] += 1;
-    entries.push(Entry {
-        kind,
-        lw: explicit.unwrap_or_else(|| item_id(kind, index)),
-        channels: [
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            Some(1.),
-            Some(1.),
-            Some(1.),
-        ],
-        ..Default::default()
-    });
-}
-
-/// One line of the file: timing, a new item, or a setting of the last
-/// item. Light and camera settings are in `light_line`.
-fn item_line(s: &mut Parsed, l: &mut Lines<'_>, version: u32, word: &str, rest: &str) {
-    let Parsed {
-        entries,
-        counts,
-        fps,
-        range,
-        animated,
-        ..
-    } = s;
-    match word {
-        "FramesPerSecond" => *fps = rest.parse::<f64>().ok(),
-        "FirstFrame" => range.0 = rest.parse::<i64>().ok(),
-        "LastFrame" => range.1 = rest.parse::<i64>().ok(),
-        "LoadObjectLayer" => {
-            let (layer, after) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
-            let layer = layer.parse::<u32>().ok();
-            let after = after.trim_start();
-            // Later versions put the item's id before the file name.
-            let (id, file) = match after.split_once(char::is_whitespace) {
-                Some((first, f)) if first.len() == 8 && hex(first).is_some() => (hex(first), f),
-                _ => (None, after),
-            };
-            start(counts, entries, OBJECT, id);
-            let e = entries.last_mut().expect("just added");
-            e.object = Some((file.trim().to_owned(), layer));
-        }
-        "LoadObject" => {
-            start(counts, entries, OBJECT, None);
-            let e = entries.last_mut().expect("just added");
-            e.object = Some((rest.to_owned(), None));
-        }
-        "AddNullObject" => {
-            let mut w = rest.splitn(2, char::is_whitespace);
-            let first = w.next().unwrap_or("");
-            let (id, name) = match w.next() {
-                Some(name) if first.len() == 8 && hex(first).is_some() => (hex(first), name),
-                _ => (None, rest),
-            };
-            start(counts, entries, OBJECT, id);
-            entries.last_mut().expect("just added").name = name.trim().to_owned();
-        }
-        "AddLight" => start(
-            counts,
-            entries,
-            LIGHT,
-            rest.split_whitespace().next().and_then(hex),
-        ),
-        "AddCamera" => start(
-            counts,
-            entries,
-            CAMERA,
-            rest.split_whitespace().next().and_then(hex),
-        ),
-        "LightName" | "CameraName" => {
-            if let Some(e) = entries.last_mut() {
-                e.name = rest.to_owned();
-            }
-        }
-        "ObjectMotion" | "LightMotion" | "CameraMotion" => motion(entries, l, animated),
-        "ParentItem" | "ParentObject" => {
-            if let Some(e) = entries.last_mut() {
-                e.parent = if word == "ParentItem" {
-                    hex(rest)
-                } else {
-                    // Older files name an object by its place, from 1.
-                    rest.parse::<usize>()
-                        .ok()
-                        .and_then(|i| i.checked_sub(1))
-                        .map(|i| item_id(OBJECT, i))
-                };
-            }
-        }
-        "PivotPosition" | "PivotPoint" => {
-            let v: Vec<f64> = rest
-                .split_whitespace()
-                .filter_map(|v| v.parse().ok())
-                .collect();
-            if let (Some(e), [x, y, z, ..]) = (entries.last_mut(), v.as_slice()) {
-                e.pivot = Some(DVec3::new(*x, *y, *z));
-            }
-        }
-        "ShowObject" | "ShowLight" => {
-            if let Some(e) = entries.last_mut() {
-                e.hidden = rest.split_whitespace().next() == Some("0");
-            }
-        }
-        _ => light_line(s, l, version, word, rest),
-    }
-}
-
-/// An item's motion block: its nine channels at their first key.
-fn motion(entries: &mut [Entry], l: &mut Lines<'_>, animated: &mut bool) {
-    let Some(e) = entries.last_mut() else {
-        return;
-    };
-    if l.peek().is_some_and(|p| p.starts_with("NumChannels")) {
-        let count: usize = l
-            .next()
-            .and_then(|p| p.split_whitespace().nth(1))
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0);
-        for _ in 0..count.min(9) {
-            // Peek first: a short block mustn't eat the next line.
-            let Some(c) = l
-                .peek()
-                .and_then(|p| p.strip_prefix("Channel"))
-                .and_then(|v| v.trim().parse::<usize>().ok())
-            else {
-                break;
-            };
-            l.next();
-            let (v, more_keys) = envelope(l);
-            *animated |= more_keys;
-            if c < 9
-                && let Some(v) = v
-            {
-                e.channels[c] = Some(v);
-            }
-        }
-    } else {
-        // Before version 3: a channel count, a key count, then
-        // per key a line of values and a line of spline data.
-        // Angles are degrees there.
-        let numbers = |line: Option<&str>| -> Vec<f64> {
-            line.unwrap_or("")
-                .split_whitespace()
-                .filter_map(|v| v.parse().ok())
-                .collect()
-        };
-        let _ = l.next();
-        let keys = numbers(l.next()).first().copied().unwrap_or(0.) as usize;
-        *animated |= keys > 1;
-        if keys > 0 {
-            let v = numbers(l.next());
-            for (c, value) in v.iter().take(9).enumerate() {
-                e.channels[c] = Some(if (3..6).contains(&c) {
-                    value.to_radians()
-                } else {
-                    *value
-                });
-            }
-            let _ = l.next();
-            for _ in 1..keys {
-                let _ = l.next();
-                let _ = l.next();
-            }
-        }
-    }
-}
-
-/// A light or camera setting of the last item.
-fn light_line(s: &mut Parsed, l: &mut Lines<'_>, version: u32, word: &str, rest: &str) {
-    let Parsed {
-        entries,
-        animated,
-        more,
-        ..
-    } = s;
-    match word {
-        "LightColor" => {
-            let v: Vec<f64> = rest
-                .split_whitespace()
-                .filter_map(|v| v.parse().ok())
-                .collect();
-            if let (Some(e), [r, g, b, ..]) = (entries.last_mut(), v.as_slice()) {
-                let c = [*r, *g, *b];
-                // Older files count 0 to 255.
-                let c = if c.iter().any(|v| *v > 1.) || version < 3 {
-                    c.map(|v| v / 255.)
-                } else {
-                    c
-                };
-                e.light_colour = Some(c);
-            }
-        }
-        "LightIntensity" | "LgtIntensity" => {
-            let v = value_or_envelope(rest, l, animated);
-            if let Some(e) = entries.last_mut() {
-                e.light_intensity = v;
-            }
-        }
-        "LightType" => {
-            if let Some(e) = entries.last_mut() {
-                e.light_type = rest.parse().ok();
-            }
-        }
-        "LightFalloffType" => {
-            if let Some(e) = entries.last_mut() {
-                e.falloff = rest.parse().ok();
-            }
-        }
-        "ConeAngle" => {
-            let v = value_or_envelope(rest, l, animated);
-            if let Some(e) = entries.last_mut() {
-                e.cone = v;
-            }
-        }
-        "EdgeAngle" => {
-            let v = value_or_envelope(rest, l, animated);
-            if let Some(e) = entries.last_mut() {
-                e.edge = v;
-            }
-        }
-        "ZoomFactor" => {
-            let v = value_or_envelope(rest, l, animated);
-            if let Some(e) = entries.last_mut() {
-                e.zoom = v;
-            }
-        }
-        "AddBone" | "BoneName" => {
-            more.insert("Bones left out".into());
-        }
-        _ => {}
-    }
 }
 
 /// The items the entries made, by the file's ids and in the file's order.
 struct Made {
     made: BTreeMap<u32, u64>,
+    dependencies: BTreeMap<PathBuf, String>,
     /// (item, entry) with the item's layer pivot.
     placed_entries: Vec<(u64, usize, DVec3)>,
     /// Every layer read from the object files, and the ones the scene uses.
@@ -808,55 +624,83 @@ struct Made {
 
 /// Makes an item for every entry; each object file is read once.
 fn make_items(
-    entries: &[Entry],
+    entries: &mut [Entry],
     path: &Path,
     turn: DMat3,
     scene: &mut Scene,
     more: &mut BTreeSet<String>,
+    checkpoint: bool,
 ) -> Result<Made> {
-    let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
-    let mut files: BTreeMap<String, Option<Vec<lwo::Placed>>> = BTreeMap::new();
+    let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
+    let folder = absolute.parent().ok_or("Missing scene folder")?;
+    let mut dependencies = BTreeMap::new();
+    // Different spellings of one reference still instance the same mesh.
+    // Cache path resolution per spelling and decoding per resolved path.
+    let mut references: BTreeMap<&str, Option<PathBuf>> = BTreeMap::new();
+    let mut files = BTreeMap::new();
     let mut claimed: BTreeSet<u64> = BTreeSet::new();
     let mut made: BTreeMap<u32, u64> = BTreeMap::new();
     // (item, entry) with the item's layer pivot.
     let mut placed_entries: Vec<(u64, usize, DVec3)> = Vec::new();
     let mut loaded: BTreeSet<u64> = BTreeSet::new();
-    for (k, e) in entries.iter().enumerate() {
+    for (k, e) in entries.iter_mut().enumerate() {
         let (item, pivot) = if let Some((name, layer)) = &e.object {
-            if !files.contains_key(name) {
-                let read = match object_file(name, &folder) {
-                    Some(p) => operandi_files::read_whole(&p, crate::MAX_IMPORT_BYTES)
-                        .and_then(|bytes| lwo::add_object(scene, &bytes, &p, turn, more)),
-                    None => Err("not found beside the scene".to_owned()),
+            if !references.contains_key(name.as_str()) {
+                let resolved = if checkpoint {
+                    let raw = name
+                        .strip_prefix('"')
+                        .and_then(|s| s.strip_suffix('"'))
+                        .unwrap_or(name);
+                    if raw.contains(char::REPLACEMENT_CHARACTER) {
+                        return Err("Invalid UTF-8 in a Layout object reference".into());
+                    }
+                    Some(super::lw_stage::resolve_object_path(folder, raw)?)
+                } else {
+                    object_file(name, folder)
                 };
-                match read {
-                    Ok(placed) => {
-                        loaded.extend(placed.iter().map(|p| p.item));
-                        files.insert(name.clone(), Some(placed));
-                    }
-                    Err(err) => {
-                        more.insert(format!("Object '{name}' left out: {err}"));
-                        files.insert(name.clone(), None);
-                    }
+                if resolved.is_none() {
+                    more.insert(format!(
+                        "Object '{name}' left out. File not found beside the scene"
+                    ));
                 }
+                references.insert(name, resolved);
             }
-            let Some(Some(placed)) = files.get(name) else {
+            let Some(Some(p)) = references.get(name.as_str()) else {
                 continue;
+            };
+            let placed = match files.entry(p.clone()) {
+                std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    // Invalid layers can fail after creating materials or
+                    // other layers. Discard the whole candidate on error.
+                    let bytes = operandi_files::read_whole(p, crate::MAX_IMPORT_BYTES)?;
+                    dependencies.insert(p.clone(), super::lw_link::digest(&bytes));
+                    let placed = lwo::add_scene_object(scene, &bytes, p, turn, more)?;
+                    loaded.extend(placed.iter().map(|p| p.item));
+                    entry.insert(placed)
+                }
             };
             let found = match layer {
                 Some(l) => placed
                     .iter()
                     .find(|p| u32::from(p.number) + 1 == *l)
-                    .or_else(|| placed.iter().find(|p| p.order + 1 == *l as usize)),
+                    .or_else(|| {
+                        placed
+                            .iter()
+                            .find(|p| !checkpoint && p.order + 1 == *l as usize)
+                    }),
                 None => placed.first(),
             };
-            let Some(found) = found.copied() else {
+            let Some(found) = found else {
                 more.insert(format!(
                     "Object '{name}': its layer {} has no polygons; left out",
                     layer.unwrap_or(1)
                 ));
                 continue;
             };
+            e.slots.object_hash = dependencies.get(p).cloned();
+            e.source_points = found.source_points;
+            e.rig_maps = found.rig_maps.clone();
             if claimed.insert(found.item) {
                 (found.item, found.pivot)
             } else {
@@ -871,13 +715,14 @@ fn make_items(
                 (copy.id, found.pivot)
             }
         } else {
-            add_plain_item(scene, e)?
+            add_plain_item(scene, e, more)?
         };
         made.entry(e.lw).or_insert(item);
         placed_entries.push((item, k, pivot));
     }
     Ok(Made {
         made,
+        dependencies,
         placed_entries,
         loaded,
         claimed,
@@ -885,8 +730,16 @@ fn make_items(
 }
 
 /// A null, light or camera: the item and its (zero) layer pivot.
-fn add_plain_item(scene: &mut Scene, e: &Entry) -> Result<(u64, DVec3)> {
+fn add_plain_item(
+    scene: &mut Scene,
+    e: &Entry,
+    notes: &mut BTreeSet<String>,
+) -> Result<(u64, DVec3)> {
     Ok(match e.kind {
+        BONE => (
+            crate::skeleton::add_joint(scene, None, DVec3::ZERO, e.name.clone())?,
+            DVec3::ZERO,
+        ),
         OBJECT => {
             let name = (!e.name.is_empty()).then(|| e.name.clone());
             (scene.add_group_locator_named(name)?, DVec3::ZERO)
@@ -897,11 +750,22 @@ fn add_plain_item(scene: &mut Scene, e: &Entry) -> Result<(u64, DVec3)> {
                 2 => LightKind::Spot,
                 3 => LightKind::Cylinder,
                 4 => LightKind::Area,
-                _ => LightKind::Directional,
+                0 => LightKind::Directional,
+                _ => {
+                    notes.insert(format!(
+                        "{} has an unsupported light type. Its transform is a locator",
+                        e.name
+                    ));
+                    return Ok((
+                        scene.add_group_locator_named(Some(e.name.clone()))?,
+                        DVec3::ZERO,
+                    ));
+                }
             };
+            notes.insert("Light intensity and colour are approximations. Keep the original shot for rendering".into());
             let mut settings = LightSettings::new(kind);
             if let Some(c) = e.light_colour {
-                settings.color = c.map(|v| crate::colour_math::srgb_to_linear(v.clamp(0., 1.)));
+                settings.color = c;
             }
             if let Some(i) = e.light_intensity {
                 settings.intensity *= i.max(0.);
@@ -916,10 +780,14 @@ fn add_plain_item(scene: &mut Scene, e: &Entry) -> Result<(u64, DVec3)> {
             }
             if kind == LightKind::Spot {
                 if let Some(c) = e.cone {
-                    settings.cone_angle = (2. * c).clamp(0.1, 179.9).to_radians();
+                    if c > 0. && c <= std::f64::consts::PI {
+                        settings.cone_angle = 2. * c;
+                    } else {
+                        notes.insert("Unsupported spotlight cone. Using the default angle".into());
+                    }
                 }
                 if let Some(edge) = e.edge {
-                    settings.soft_edge = edge.max(0.).to_radians();
+                    settings.soft_edge = edge.clamp(0., settings.cone_angle / 2.);
                 }
             }
             let id = scene.add_light(settings, Transform::default())?;
@@ -931,11 +799,7 @@ fn add_plain_item(scene: &mut Scene, e: &Entry) -> Result<(u64, DVec3)> {
             (id, DVec3::ZERO)
         }
         _ => {
-            let mut settings = crate::camera_light::new_scene_camera_settings();
-            if let Some(z) = e.zoom.filter(|z| z.is_finite() && *z > 0.) {
-                settings.film_fit = FilmFit::Horizontal;
-                settings.focal_length = z * settings.film_width / 2.;
-            }
+            let settings = e.camera.settings(&e.name, notes)?;
             let id = scene.add_camera(settings, Transform::default())?;
             if let Some(item) = scene.items.iter_mut().find(|i| i.id == id)
                 && !e.name.is_empty()
@@ -948,103 +812,75 @@ fn add_plain_item(scene: &mut Scene, e: &Entry) -> Result<(u64, DVec3)> {
     })
 }
 
-/// Gives every item its transform, visibility, pivot shift and parent.
-fn place_items(
-    scene: &mut Scene,
-    entries: &[Entry],
-    placed_entries: &[(u64, usize, DVec3)],
-    made: &BTreeMap<u32, u64>,
-    turn: DMat3,
-) {
-    let f = to_lw(turn.transpose());
-    let f_inv = f.inverse();
-    for (item, k, layer_pivot) in placed_entries {
-        let e = &entries[*k];
-        let c = |i: usize, d: f64| e.channels[i].filter(|v| v.is_finite()).unwrap_or(d);
-        let t = DVec3::new(c(0, 0.), c(1, 0.), c(2, 0.));
-        let a = DVec3::new(c(3, 0.), c(4, 0.), c(5, 0.));
-        let sc = DVec3::new(c(6, 1.), c(7, 1.), c(8, 1.));
-        let m_lw =
-            DMat4::from_translation(t) * DMat4::from_mat3(from_hpb(a)) * DMat4::from_scale(sc);
-        let m = f_inv * m_lw * f;
-        let (scale, rotation, translation) = m.to_scale_rotation_translation();
-        let mut transform = Transform::default();
-        let order = RotationOrder::Zxy;
-        transform.set_rotation_order(order);
-        transform.translation = translation;
-        transform.rotation = order.angles(normalized(rotation));
-        transform.scale = scale;
-        // The layer's points sit around its own pivot; a scene pivot
-        // elsewhere moves them by the difference.
-        let shift = match e.pivot {
-            Some(p) if e.object.is_some() => {
-                *layer_pivot - (f_inv.transform_point3(p) - f_inv.transform_point3(DVec3::ZERO))
-            }
-            _ => DVec3::ZERO,
-        };
-        let parent = e
-            .parent
-            .and_then(|p| made.get(&p))
-            .copied()
-            .filter(|p| p != item);
-        let Some(it) = scene.items.iter_mut().find(|i| i.id == *item) else {
-            continue;
-        };
-        it.transform = transform;
-        if e.hidden {
-            it.visible = false;
-        }
-        if shift != DVec3::ZERO && it.is_mesh() {
-            let mut mesh: crate::Mesh = (*it.mesh).clone();
-            for v in &mut mesh.vertices {
-                *v += shift;
-            }
-            it.mesh = mesh.into();
-        }
-        it.parent = parent;
-    }
+/// A read-only transfer from a saved Layout shot. The source is borrowed
+/// unchanged, including opaque plug-ins and unsupported rig or curve data.
+/// Original IDs also survive native save as versioned item tags. An interchange
+/// export does not transfer unsupported blocks to different item IDs.
+pub struct LayoutShot<'a> {
+    pub source: &'a [u8],
+    pub scene: Scene,
+    pub items: BTreeMap<u32, u64>,
+    pub notes: Vec<String>,
+    slots: BTreeMap<u32, copy::Slots>,
+    dependencies: BTreeMap<PathBuf, String>,
+    // Preserve the explicit header for comparison before frame-rate rounding.
+    source_timing: Option<((i64, i64), f64)>,
 }
 
-/// No loops: a parent that leads back to the item is dropped.
-fn drop_parent_loops(scene: &mut Scene) {
-    let ids: Vec<u64> = scene.items.iter().map(|i| i.id).collect();
-    for id in ids {
-        let mut seen = BTreeSet::from([id]);
-        let mut p = scene.item(id).and_then(|i| i.parent);
-        while let Some(at) = p {
-            if !seen.insert(at) {
-                if let Some(it) = scene.items.iter_mut().find(|i| i.id == id) {
-                    it.parent = None;
-                }
-                break;
-            }
-            p = scene.item(at).and_then(|i| i.parent);
-        }
-    }
+/// Read an LWSC 8 checkpoint. The path locates its referenced objects.
+/// Refuse a partial checkpoint if a referenced object or layer is missing.
+pub fn read_layout_2025<'a>(bytes: &'a [u8], path: &Path) -> Result<LayoutShot<'a>> {
+    read(bytes, path, io_options().file_to_scene(), true)
 }
 
-/// The scene's frame rate and frame range.
-fn set_time(scene: &mut Scene, fps: Option<f64>, range: (Option<i64>, Option<i64>)) {
-    if let Some(rate) = fps.filter(|f| f.is_finite() && *f > 0.) {
-        let rate = crate::time_tick::FrameRate::from_f64(rate);
-        scene.time.rate = rate;
-        if let (Some(a), Some(b)) = range
-            && b >= a
-        {
-            scene.time.start = rate.tick_of(a);
-            scene.time.end = rate.tick_of(b);
-            scene.time.current = scene.time.start;
-        }
-    }
-}
-
-/// Read a LightWave scene and the objects it loads into a new scene.
 pub(super) fn import(
     bytes: &[u8],
     path: &Path,
     turn: DMat3,
     notes: &mut Vec<String>,
 ) -> Result<Scene> {
+    let shot = read(bytes, path, turn, false)?;
+    notes.extend(shot.notes);
+    Ok(shot.scene)
+}
+
+fn set_time(scene: &mut Scene, s: &Parsed) -> Result<()> {
+    if let Some(fps) = s.fps {
+        let rate = crate::time_tick::FrameRate::from_f64(fps);
+        if !rate.is_valid() || rate.frame_duration().0 == 0 {
+            return Err("Invalid LightWave frame rate".into());
+        }
+        scene.time.rate = rate;
+    }
+    let rate = scene.time.rate;
+    let tick = |frame| {
+        let t = rate.tick_of(frame);
+        if matches!(t.0, i64::MIN | i64::MAX) || rate.frame_at(t) != frame {
+            return Err("LightWave frame is out of range");
+        }
+        Ok(t)
+    };
+    if let (Some(first), Some(last)) = s.range {
+        if first > last {
+            return Err("Invalid LightWave frame range".into());
+        }
+        scene.time.start = tick(first)?;
+        scene.time.end = tick(last)?;
+        if scene.time.end.0.checked_sub(scene.time.start.0).is_none() {
+            return Err("LightWave frame span is out of range".into());
+        }
+        scene.time.current = scene.time.start;
+    }
+    if let Some(frame) = s.current {
+        scene.time.current = tick(frame)?;
+    }
+    Ok(())
+}
+
+fn read<'a>(bytes: &'a [u8], path: &Path, turn: DMat3, checkpoint: bool) -> Result<LayoutShot<'a>> {
+    if bytes.contains(&0) || bytes.windows(2).any(|p| p[0] == b'\r' && p[1] != b'\n') {
+        return Err("Invalid LightWave scene line endings".into());
+    }
     let text = String::from_utf8_lossy(bytes);
     let mut l = Lines {
         lines: text.lines().collect(),
@@ -1053,67 +889,82 @@ pub(super) fn import(
     if l.next() != Some("LWSC") {
         return Err("This isn't a LightWave scene (no LWSC header)".into());
     }
-    let version: u32 = l.next().and_then(|v| v.parse().ok()).unwrap_or(1);
-    let mut s = Parsed::default();
-    while let Some(line) = l.next() {
-        let (word, rest) = line
-            .split_once(char::is_whitespace)
-            .map(|(a, b)| (a, b.trim()))
-            .unwrap_or((line, ""));
-        item_line(&mut s, &mut l, version, word, rest);
+    let version = l
+        .next()
+        .and_then(|v| v.parse::<u32>().ok())
+        .filter(|v| (1..=8).contains(v))
+        .ok_or("Unsupported LightWave scene version")?;
+    if checkpoint && version != 8 {
+        return Err("Expected a saved LWSC 8 Layout checkpoint".into());
     }
-    let Parsed {
-        entries,
-        fps,
-        range,
-        animated,
-        mut more,
-        ..
-    } = s;
+    let mut s = parse::read(&mut l, version)?;
     let mut scene = Scene::default();
+    set_time(&mut scene, &s)?;
     let Made {
         made,
+        dependencies,
         placed_entries,
         loaded,
         claimed,
-    } = make_items(&entries, path, turn, &mut scene, &mut more)?;
-    // Layers the scene doesn't load go; the scene holds the hierarchy.
-    let unused: BTreeSet<u64> = loaded
+    } = make_items(
+        &mut s.entries,
+        path,
+        turn,
+        &mut scene,
+        &mut s.more,
+        checkpoint,
+    )?;
+    if checkpoint && made.len() != s.entries.len() {
+        return Err("A Layout checkpoint object or layer is missing".into());
+    }
+    scene
+        .items
+        .retain(|i| !loaded.contains(&i.id) || claimed.contains(&i.id));
+    transform::place_items(
+        &mut scene,
+        &mut s.entries,
+        &placed_entries,
+        &made,
+        turn,
+        &mut s.more,
+    )?;
+    rig::install(&mut scene, &s.entries, &made, turn, &mut s.more)?;
+    morph::install(&mut scene, &mut s.entries, &made, &mut s.more)?;
+    if let Some(active) = s
+        .entries
         .iter()
-        .filter(|id| !claimed.contains(id))
-        .copied()
-        .collect();
-    scene.items.retain(|i| !unused.contains(&i.id));
-    for item in &mut scene.items {
-        item.parent = None;
+        .filter(|e| e.kind == CAMERA)
+        .nth(s.camera.unwrap_or(0))
+    {
+        scene.render_camera = made.get(&active.lw).copied();
+        if let Some(frame) = active.camera.effective_frame()? {
+            scene.render.frame = frame;
+        }
     }
-    place_items(&mut scene, &entries, &placed_entries, &made, turn);
-    drop_parent_loops(&mut scene);
-    set_time(&mut scene, fps, range);
-    if animated {
-        more.insert("Animation left out: items come in at their first key".into());
-    }
-    if scene.items.is_empty() {
-        return Err(
-            "The scene loads nothing Operandi can import; current document preserved".into(),
-        );
-    }
+    crate::animation::repose(&mut scene);
     let first = scene
         .items
         .iter()
         .find(|i| i.is_mesh() && !i.mesh.faces.is_empty())
         .or(scene.items.first())
-        .map(|i| i.id);
-    scene.select_item(first);
-    scene.validate()?;
-    notes.extend(more);
-    Ok(scene)
-}
-
-fn normalized(q: DQuat) -> DQuat {
-    if q.is_finite() && q.length_squared() > 0. {
-        q.normalize()
-    } else {
-        DQuat::IDENTITY
+        .map(|i| i.id)
+        .ok_or("The scene loads nothing Operandi can import; current document preserved")?;
+    scene.select_item(Some(first));
+    if version == 8 {
+        copy::remember(&mut scene, &made, bytes, turn, &dependencies)?;
     }
+    scene.validate()?;
+    let mut shot = LayoutShot {
+        source: bytes,
+        scene,
+        items: made,
+        dependencies,
+        source_timing: s.range.0.zip(s.range.1).zip(s.fps),
+        slots: s.entries.into_iter().map(|e| (e.lw, e.slots)).collect(),
+        notes: s.more.into_iter().collect(),
+    };
+    if version == 8 && shot.items.len() == shot.slots.len() {
+        copy::shot::remember(&mut shot, turn, &s.volatile)?;
+    }
+    Ok(shot)
 }

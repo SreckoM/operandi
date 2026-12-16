@@ -5,7 +5,9 @@ use super::{Node, NodeKind, Result, Scene, tag};
 use crate::shader_tree::TextureSource;
 
 fn archive(kind: &str) -> bool {
-    kind.starts_with("LWO3.SURF.v1.") || kind.starts_with("LWO3.CLIP.v1.")
+    kind.starts_with("LWO3.SURF.v1.")
+        || kind.starts_with("LWO3.CLIP.v1.")
+        || kind == crate::interchange::lwo::lwo3::PREVIEW_TAG
 }
 
 fn group<'a>(scene: &'a Scene, name: &str, require_source: bool) -> Result<&'a Node> {

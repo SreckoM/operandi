@@ -92,6 +92,11 @@ fn value(name: &str, kind: &str, text: &str) -> Result<Value> {
     };
     Ok(match kind {
         "integer" => integer(text)?,
+        "signed integer" => text
+            .trim()
+            .parse::<i64>()
+            .map(Value::from)
+            .map_err(|_| bad("a whole number"))?,
         "item reference" if crate::mesh_stack_editor::OpRef::parse(text).is_some() => {
             Value::String(text.to_owned())
         }

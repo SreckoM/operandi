@@ -47,7 +47,8 @@ fn rewrite(expr: &mut Expr, source: &str, dest: &str, found: &mut Option<Transfo
             *map = Some(dest.into());
         }
         Expr::ImageColor(l) | Expr::ImageAlpha(l) => rewrite(&mut l.vector, source, dest, found)?,
-        Expr::Tile(e, _)
+        Expr::Facing(e, _)
+        | Expr::Tile(e, _)
         | Expr::Inside(e, _)
         | Expr::Luma(e)
         | Expr::Gamma(e, _)
@@ -67,12 +68,13 @@ impl Plan {
     pub(super) fn prepare(
         &mut self,
         scene: &Scene,
-        item: u64,
+        source: (&Scene, u64),
         name: &str,
         p: &mut Principled,
         notes: &mut BTreeSet<String>,
     ) {
-        let Some(mesh) = scene.item(item).map(|i| &i.mesh) else {
+        let (images, item) = source;
+        let Some(mesh) = images.item(item).map(|i| &i.mesh) else {
             return;
         };
         let fallback = if mesh.uv_maps.len() == 1 {
@@ -90,7 +92,7 @@ impl Plan {
                 return;
             }
             let Some(t) = found else { return };
-            if image::route(scene, item, input, &candidate).is_none() {
+            if image::route(images, item, input, &candidate).is_none() {
                 return;
             }
             let Some(dest) = self.assign(scene, name, t) else {

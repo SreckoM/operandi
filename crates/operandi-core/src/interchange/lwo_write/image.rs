@@ -16,12 +16,76 @@ pub(in crate::interchange) struct Still {
     pub uv: String,
 }
 
+impl Still {
+    pub(in crate::interchange) fn floating(&self) -> bool {
+        color::is_float(std::path::Path::new(&self.path))
+    }
+}
+
 use crate::shader_eval::Expr;
 #[derive(Clone)]
 pub(in crate::interchange) struct Route {
     pub input: &'static str,
     pub output: &'static str,
     pub pic: Still,
+}
+
+// Call after route() has validated a single image layer. Full-strength
+// colour and packed RGB expose their Image background through alpha
+// and outside a Reset tile.
+pub(in crate::interchange) fn background(expr: &Expr) -> Option<[f64; 3]> {
+    if let Expr::Mix {
+        mode: crate::shader_eval::Mix::Blend,
+        a,
+        ..
+    } = expr
+    {
+        return a.constant();
+    }
+    None
+}
+
+// Index only active, existing pictures supplied by the editable scene.
+// The archive can choose the original spelling of such a link but can
+// never request a file lookup. A moved object cannot adopt a namesake.
+#[derive(Default)]
+pub(in crate::interchange) struct RelativePaths(std::collections::BTreeMap<String, String>);
+
+impl RelativePaths {
+    pub(super) fn for_export(folder: Option<&std::path::Path>, routes: &[Route]) -> Self {
+        use std::path::{Component, Path};
+        let mut paths = Self::default();
+        let Some(folder) = folder.and_then(|p| std::path::absolute(p).ok()) else {
+            return paths;
+        };
+        for route in routes {
+            let path = &route.pic.path;
+            let native = path.strip_prefix(':').map(|rest| format!("/{rest}"));
+            let file = Path::new(native.as_ref().unwrap_or(path));
+            let Ok(relative) = file.strip_prefix(&folder) else {
+                continue;
+            };
+            if relative
+                .components()
+                .any(|c| !matches!(c, Component::Normal(_)))
+            {
+                continue;
+            }
+            let key = relative.to_string_lossy().replace('\\', "/");
+            if !key.is_empty()
+                && !key.contains(':')
+                && !paths.0.contains_key(&key)
+                && file.is_file()
+            {
+                paths.0.insert(key, path.clone());
+            }
+        }
+        paths
+    }
+
+    pub(in crate::interchange) fn original(&self, relative: &str) -> Option<&str> {
+        self.0.get(&relative.replace('\\', "/")).map(String::as_str)
+    }
 }
 
 pub(super) fn routes(
@@ -65,14 +129,15 @@ pub(super) fn routes(
 
 pub(super) fn route(scene: &Scene, item: u64, input: &'static str, expr: &Expr) -> Option<Route> {
     let mut settings = Sampling::default();
-    let expr = sampling::strength(input, expr, &mut settings)?;
+    let mut coverage = None;
+    let expr = sampling::strength(input, expr, &mut settings, &mut coverage)?;
     // Preserve luma separately from Red. The generic flat reader treats
     // those as interchangeable for monochrome maps.
     let expr = match expr {
         Expr::Luma(inner) => inner.as_ref(),
         _ => expr,
     };
-    let (expr, color) = color::unwrap(expr, input)?;
+    let (expr, mut color) = color::unwrap(expr, input)?;
     let Flat::Picture(r) = flat(expr)? else {
         return None;
     };
@@ -92,6 +157,14 @@ pub(super) fn route(scene: &Scene, item: u64, input: &'static str, expr: &Expr) 
         })
         .filter(|s| !s.is_empty())?;
     let image = scene.images.iter().find(|i| i.id == r.image)?;
+    // Only the inverse of the sampler's normal file interpretation can
+    // be expressed as a clip override. Otherwise this is a layer edit.
+    if input == "Color"
+        && let Some(rgb) = color.rgb
+        && (rgb == color::Space::Srgb) != color::is_float(std::path::Path::new(&image.path))
+    {
+        return None;
+    }
     let path = image.path.replace('\\', "/");
     if path.is_empty() || path.contains('\0') || uv.contains('\0') {
         return None;
@@ -107,6 +180,12 @@ pub(super) fn route(scene: &Scene, item: u64, input: &'static str, expr: &Expr) 
         ("Color" | "Bump" | "Normal", false, None) => input,
         _ => return None,
     };
+    if !settings.uses_background(output) {
+        settings.background = [0.; 3];
+    }
+    if matches!(output, "Red" | "Green" | "Blue") {
+        color.alpha = coverage;
+    }
     Some(Route {
         input,
         output,
@@ -118,6 +197,35 @@ pub(super) fn route(scene: &Scene, item: u64, input: &'static str, expr: &Expr) 
             settings,
         },
     })
+}
+
+// A fresh conversion represents a scalar backdrop as grey. When the same
+// UV picture supplies Color, keep its complete IBGC if the requested
+// component agrees. Rewire shares a node only when all settings agree.
+pub(super) fn share_backgrounds(routes: &mut [Route]) {
+    let Some(color) = routes
+        .iter()
+        .find(|r| r.input == "Color")
+        .map(|r| r.pic.clone())
+    else {
+        return;
+    };
+    for route in routes {
+        if !matches!(route.input, "Roughness" | "Metallic") {
+            continue;
+        }
+        let mut candidate = route.pic.clone();
+        candidate.settings.background = color.settings.background;
+        if candidate == color
+            && ((route.output == "Alpha" && color.settings.opacity == 1.)
+                || color
+                    .settings
+                    .scalar_background(route.output)
+                    .is_some_and(|v| route.pic.settings.background == [v; 3]))
+        {
+            route.pic.settings.background = color.settings.background;
+        }
+    }
 }
 
 pub(super) fn clip(path: &str, index: Option<u32>, color: Color) -> W {
@@ -135,7 +243,7 @@ pub(super) fn clip(path: &str, index: Option<u32>, color: Color) -> W {
     clip
 }
 
-fn constant(data: &mut W, key: &[u8; 4], values: &[f64]) {
+pub(super) fn constant(data: &mut W, key: &[u8; 4], values: &[f64]) {
     let mut numbers = W::default();
     for &value in values {
         numbers.f32(value);

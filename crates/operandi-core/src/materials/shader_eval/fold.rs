@@ -707,6 +707,26 @@ fn texture_value(
     Some((value, alpha))
 }
 
+/// Decode a separately profiled coverage channel, leaving RGB alone.
+/// Build ordinary shader operations so the CPU and renderer agree.
+pub(crate) fn srgb_coverage(alpha: Expr) -> Expr {
+    // Facing is the tree's exact >0 test on a component. Keep the
+    // comparison as a tree operation so it survives MaterialX storage.
+    let offset = Expr::mix(
+        Mix::Subtract,
+        Expr::scalar(1.),
+        alpha.clone(),
+        Expr::scalar(0.04045),
+    );
+    let upper = Expr::Facing(Box::new(offset), 0);
+    let low = Expr::times(alpha.clone(), Expr::scalar(1. / 12.92));
+    let scaled = Expr::times(
+        Expr::plus(alpha, Expr::scalar(0.055)),
+        Expr::scalar(1. / 1.055),
+    );
+    Expr::mix(Mix::Blend, upper, low, Expr::gamma(scaled, 2.4))
+}
+
 /// An Image Map's value and coverage after its adjustments (G-05), in
 /// this order (provisional, ST-Q14): swizzle, alpha mode, per-channel
 /// invert, gamma, brightness, contrast, clamp; then, for scalar effects,
@@ -726,6 +746,16 @@ fn image_value(lookup: ImageLookup, s: &ImageSettings, color: bool, below: &Belo
         ImageAlpha::Use if s.swizzle == Swizzle::Rgb => Expr::scalar(1.),
         ImageAlpha::Use => image_alpha,
         ImageAlpha::Ignore => Expr::scalar(1.),
+        ImageAlpha::PackedLinear | ImageAlpha::PackedSrgb => match s.swizzle {
+            Swizzle::Red | Swizzle::Green | Swizzle::Blue => {
+                if s.alpha == ImageAlpha::PackedSrgb {
+                    srgb_coverage(image_alpha)
+                } else {
+                    image_alpha
+                }
+            }
+            _ => Expr::scalar(1.),
+        },
         // The alpha becomes the layer's value; the layer covers fully.
         ImageAlpha::AlphaOnly => {
             c = image_alpha;

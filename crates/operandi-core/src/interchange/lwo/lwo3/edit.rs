@@ -1,9 +1,9 @@
 //! Edit only the active branch of a validated surface. Keep coordinates,
 //! labels, disconnected alternatives and the original wire list intact.
-use super::{Rd, blocks, find, nested, nodes, preserve::evaluate, wires};
-use crate::interchange::lwo_write::image::equivalent;
+use super::{Rd, blocks, find, nested, nodes, wires};
+use crate::interchange::lwo_write::image::{background, equivalent};
 use crate::{
-    Result, Scene,
+    Result,
     shader_eval::{Expr, Input, Principled},
 };
 
@@ -27,12 +27,13 @@ fn attribute<'a>(data: &'a [u8], table: &[u8; 4], label: &str) -> Result<&'a [u8
 
 pub(super) fn patch(
     graph: &[u8],
-    scene: &Scene,
-    name: &str,
     current: &Principled,
     maps: &[crate::interchange::lwo_write::image::Route],
+    pictures: &crate::interchange::lwo_write::image::RelativePaths,
+    old_float: bool,
+    evaluate: impl Fn(&[u8]) -> Result<Principled>,
 ) -> Result<(Vec<u8>, bool)> {
-    let source = super::routing::rewire(graph, maps)?;
+    let source = super::routing::rewire(graph, maps, pictures, old_float)?;
     let graph = source.as_slice();
     let list = nested(graph, &[b"NNDS"])?.ok_or(DIFFERENT)?;
     let map = nodes(list)?;
@@ -44,7 +45,7 @@ pub(super) fn patch(
     let material = &map[&root.from];
     let active = |label: &str| links.iter().find(|w| w.to == root.from && w.input == label);
     let mut out = graph.to_vec();
-    let expected = evaluate(&out, scene, name)?;
+    let expected = evaluate(&out)?;
     if equivalent(&expected, current) {
         return Ok((out, false));
     }
@@ -80,7 +81,18 @@ pub(super) fn patch(
         if expected.inputs.iter().any(|(k, v)| *k == key && v == value) {
             continue;
         }
-        let Some(mut numbers) = value.constant() else {
+        // Full-strength Alpha exposes the material constant on Reset.
+        // RGB uses the Image background, already handled by rewire.
+        let under = if matches!(key, Input::Roughness | Input::Metallic)
+            && active(label).is_some_and(|w| map[&w.from].server == "Image")
+            && maps.iter().any(|route| {
+                route.input == label && route.output == "Alpha" && route.pic.settings.opacity == 1.
+            }) {
+            background(value)
+        } else {
+            None
+        };
+        let Some(mut numbers) = under.or_else(|| value.constant()) else {
             continue;
         };
         if !numbers.iter().all(|v| v.is_finite()) {
@@ -118,7 +130,7 @@ pub(super) fn patch(
         ) {
             // A constant edit supersedes just this input. Keep a shared
             // Scalar or procedural branch for its other consumers.
-            if active(label).is_some() {
+            if under.is_none() && active(label).is_some() {
                 detach.push(label);
             }
             let pos = offset(&source, field);
@@ -136,7 +148,7 @@ pub(super) fn patch(
             .collect::<Vec<_>>();
         out = super::routing::with_links(&out, &remaining)?;
     }
-    let mut imported = evaluate(&out, scene, name)?;
+    let mut imported = evaluate(&out)?;
     let alpha = direct_rgb(&mut imported, &target);
     if !equivalent(&imported, &target) {
         return Err(DIFFERENT.into());

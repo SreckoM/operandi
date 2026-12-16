@@ -401,6 +401,12 @@ impl Operandi {
             self.kit_ui.panel_revision = kit_panel::revision();
             ui.ctx().request_repaint();
         }
+        if panel_id == "lwo_link.sync" {
+            self.lwo_notice_ui(
+                ui,
+                p.values.get("file").and_then(Value::as_str).unwrap_or(""),
+            );
+        }
         self.kit_widget_ui(ui, super::kit_widget::Surface::Panel, panel_id);
         let (sections, mut values) = panel_sections(&p);
         let tabs = vec![form::panel::Tab::new(&p.decl.label, sections)];

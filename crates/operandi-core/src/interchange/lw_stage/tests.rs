@@ -89,14 +89,19 @@ fn ambiguous_relative_reference_is_rejected() {
     assert!(targets(shot, &old, &scenes).is_err());
 }
 
-#[cfg(unix)]
 #[test]
 #[ignore = "Set OPERANDI_LW_STAGE_FIXTURE to the generated 2025 Combined.lws fixture directory"]
 fn layout_2025_rig_staging_probe() {
     let dir = PathBuf::from(std::env::var_os("OPERANDI_LW_STAGE_FIXTURE").unwrap());
     let shot = fs::read(dir.join("Combined.lws")).unwrap();
     let old = dir.join("Wired.lwo");
-    let new = dir.join("Offset.lwo");
+    // Reverse staging validates that its source exists. Reserve a real
+    // sibling without depending on an Offset.lwo left by earlier QA.
+    let copy = tempfile::Builder::new()
+        .suffix(".lwo")
+        .tempfile_in(&dir)
+        .unwrap();
+    let new = copy.path().to_owned();
     assert_eq!(targets(&shot, &old, &dir).unwrap(), ["10000000:1"]);
     let staged = stage(&shot, &old, &new, &dir).unwrap();
     assert_eq!(targets(&staged, &new, &dir).unwrap(), ["10000000:1"]);

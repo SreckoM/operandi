@@ -2,8 +2,11 @@
 //! Reuse validated self-contained nodes. Archived plug-in and clip references
 //! belong to their original object and cannot safely be spliced into this one.
 use super::image::Route;
-use super::{BTreeSet, DMat3, Flat, Input, Principled, Result, Scene, W, flat, to_file};
+use super::source::{Inputs, Origin};
+use super::{BTreeSet, DMat3, Flat, Input, Result, Scene, W, flat, to_file};
 use crate::interchange::lwo::lwo3::routing;
+
+mod utility;
 
 impl W {
     pub(in crate::interchange) fn form(&mut self, kind: &[u8; 4], body: W) {
@@ -78,7 +81,7 @@ pub(in crate::interchange) fn node(
 // Leave space for one expanded shader between input and output.
 pub(in crate::interchange) const SPACING: i32 = 300;
 
-fn graph(table: W, maps: &[Route]) -> Result<W> {
+fn attributes(table: W) -> W {
     let mut meta = W::default();
     meta.integer(b"VERS", 1);
     meta.integer(b"ENUM", 0);
@@ -87,6 +90,11 @@ fn graph(table: W, maps: &[Route]) -> Result<W> {
     attrs.form(b"META", meta);
     let mut data = W::default();
     data.form(b"ATTR", attrs);
+    data
+}
+
+fn graph(table: W, maps: &[Route], utility: utility::Network) -> Result<W> {
+    let data = attributes(table);
     let mut nodes = W::default();
     const MATERIAL: &str = "Principled BSDF (1)";
 
@@ -109,6 +117,7 @@ fn graph(table: W, maps: &[Route]) -> Result<W> {
     connection.string(b"IINM", "Material");
     connection.string(b"IINN", MATERIAL);
     connection.string(b"IONM", "Material");
+    utility.append(&mut nodes, &mut connection, MATERIAL);
     let mut root = W::default();
     root.chunk(b"NLOC", W(vec![0; 8]));
     root.integer(b"NZOM", 1f32.to_bits());
@@ -119,18 +128,24 @@ fn graph(table: W, maps: &[Route]) -> Result<W> {
     graph.form(b"NNDS", nodes);
     graph.form(b"NCON", connection);
     graph.form(b"NFRS", W::default());
-    Ok(W(routing::rewire(&graph.0, maps)?))
+    Ok(W(routing::rewire(
+        &graph.0,
+        maps,
+        &Default::default(),
+        false,
+    )?))
 }
 
 pub(super) fn surface(
     out: &mut W,
     name: &str,
-    p: &Principled,
+    material: &Inputs,
     smooth: bool,
     scene: &Scene,
     notes: &mut BTreeSet<String>,
-    maps: &[Route],
+    folder: Option<&std::path::Path>,
 ) -> Result<Vec<(String, super::image::Color)>> {
+    let maps = &material.maps;
     let mut body = W::default();
     let mut header = W::default();
     header.s0(name).s0("");
@@ -144,19 +159,30 @@ pub(super) fn surface(
     // Surface record version written by Layout 2025.0.5.
     const VERSION: u32 = 0x6a4;
     body.integer(b"VERS", VERSION);
-    let nodes = match super::super::lwo::lwo3::original_graph(scene, name, p, maps) {
-        Ok((graph, detail)) => {
-            notes.insert(format!("{name}: preserved original LWO3 node network {detail}. Surface settings outside the network rebuilt"));
-            W(graph)
+    let nodes = match &material.origin {
+        Origin::MaterialX(_, source) => {
+            notes.insert(format!("{name}: Converted MaterialX '{source}' to a new Principled BSDF. Check unsupported inputs and picture alpha"));
+            static_graph(name, material, notes)?
         }
-        Err(reason) => {
-            let conversion = if !maps.is_empty() {
-                "a new Principled material with a UV image"
-            } else {
-                "static Principled values"
-            };
-            notes.insert(format!("{name}: {reason}. Converted to {conversion}. Original network and unsupported inputs omitted"));
-            static_graph(name, p, notes, maps)?
+        Origin::Fallback => static_graph(name, material, notes)?,
+        Origin::Layers => {
+            let pictures = super::image::RelativePaths::for_export(folder, maps);
+            match super::super::lwo::lwo3::original_graph(scene, name, &material.p, maps, &pictures)
+            {
+                Ok((graph, detail)) => {
+                    notes.insert(format!("{name}: preserved original LWO3 node network {detail}. Surface settings outside the network rebuilt"));
+                    W(graph)
+                }
+                Err(reason) => {
+                    let conversion = if !maps.is_empty() {
+                        "a new Principled material with a UV image"
+                    } else {
+                        "static Principled values"
+                    };
+                    notes.insert(format!("{name}: {reason}. Converted to {conversion}. Original network and unsupported inputs omitted"));
+                    static_graph(name, material, notes)?
+                }
+            }
         }
     };
     for r in maps {
@@ -178,15 +204,15 @@ pub(super) fn surface(
     Ok(paths)
 }
 
-fn static_graph(
-    name: &str,
-    p: &Principled,
-    notes: &mut BTreeSet<String>,
-    maps: &[Route],
-) -> Result<W> {
+fn static_graph(name: &str, material: &Inputs, notes: &mut BTreeSet<String>) -> Result<W> {
     // UIC-244: evaluate the combined shader, in linear space.
+    let p = &material.p;
+    let maps = &material.maps;
     let mut table = W::default();
     let mut read = |input: Input, default: [f64; 3]| {
+        let Some((_, expr)) = p.inputs.iter().find(|(key, _)| *key == input) else {
+            return default;
+        };
         if maps.iter().any(|r| {
             matches!(
                 (r.input, input),
@@ -195,11 +221,8 @@ fn static_graph(
                     | ("Metallic", Input::Metallic)
             )
         }) {
-            return default;
+            return super::image::background(expr).unwrap_or(default);
         }
-        let Some((_, expr)) = p.inputs.iter().find(|(key, _)| *key == input) else {
-            return default;
-        };
         if let Some(Flat::Const(v)) = flat(expr) {
             return v;
         }
@@ -225,7 +248,10 @@ fn static_graph(
         "Luminous Color",
         &read(Input::EmissionColor, [0.; 3]),
     )?;
-    graph(table, &super::image::color::defaults(maps))
+    let network = utility::compile(material, name, notes);
+    let mut maps = super::image::color::defaults(maps);
+    super::image::share_backgrounds(&mut maps);
+    graph(table, &maps, network)
 }
 
 pub(super) fn normals(

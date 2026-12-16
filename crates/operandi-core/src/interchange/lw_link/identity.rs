@@ -54,6 +54,7 @@ impl Link {
             local: Hashes::new(),
             remote: Hashes::new(),
             revision: 1,
+            channel_state: BTreeMap::new(),
             axis: super::super::io_options().up_axis,
         })
     }
@@ -67,7 +68,8 @@ impl Link {
             .ok_or(MISSING)?;
         let link: Self = serde_json::from_str(value).map_err(|_| INVALID)?;
         let members: BTreeSet<_> = link.ids.iter().copied().collect();
-        if members.len() != link.ids.len()
+        if !link.valid_revisions()
+            || members.len() != link.ids.len()
             || link.pivots.len() != members.len()
             || !selected.iter().all(|id| members.contains(id))
             || link

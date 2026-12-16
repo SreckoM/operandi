@@ -10,6 +10,13 @@ crash reports.
 
 - `file_commands.rs`: `scene.*` File commands (New, Save, Save As,
   Export, Close, Import).
+- `lwo_link.rs` routes kit and typed commands through the core
+  `interchange::lw_link::command::Invocation` and reports status to
+  the matching link, source material or texture bake panel.
+  `lwo_link/progress.rs` runs a background bake on an immutable
+  snapshot. Cancel and final publication share one lock.
+  `lwo_link/shot.rs` binds a one-use shot review to its original tab.
+  Recheck the chosen shot after editing, changing owners or reopening.
 - `scenes.rs`: several open scenes as root rows of the Items list.
 - `import.rs`, `import_into.rs`, `interchange_ui.rs`,
   `usd_import_dialog.rs`, `kit_import_ui.rs`, `kit_structure_ui.rs`:

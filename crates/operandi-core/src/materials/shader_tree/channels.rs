@@ -835,11 +835,14 @@ labelled_enum! {
 
 labelled_enum! {
     /// Image Map Alpha (G-05): use the image's alpha as coverage, ignore it,
-    /// or use only the alpha, as the layer's value.
+    /// or use only the alpha, as the layer's value. Packed modes apply
+    /// coverage only to the Red, Green and Blue component swizzles.
     ImageAlpha {
         Use => "Use",
         Ignore => "Ignore",
         AlphaOnly => "Alpha Only",
+        PackedLinear => "RGB Channel (Linear Alpha)",
+        PackedSrgb => "RGB Channel (sRGB Alpha)",
     }
 }
 

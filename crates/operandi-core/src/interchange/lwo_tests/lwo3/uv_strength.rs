@@ -64,12 +64,20 @@ fn normal_opacity_and_bump_strength_are_independent() {
 
 #[test]
 fn image_opacity_restores_constant_under_the_map() {
-    let mut s = maps_scene();
-    *opacity(&mut s, Effect::Roughness) = 0.4;
-    let mut back = copy(&s);
-    assert_eq!(*opacity(&mut back, Effect::Roughness), f64::from(0.4f32));
-    edit_material(&mut back, |m| assert_eq!(m.roughness, f64::from(0.2f32)));
-    assert_eq!(*opacity(&mut back, Effect::Metallic), 1.);
+    for value in [0., 0.2] {
+        let mut s = maps_scene();
+        edit_material(&mut s, |m| {
+            assert_eq!(m.roughness, 0.); // the original IBGC Green
+            m.roughness = value;
+        });
+        *opacity(&mut s, Effect::Roughness) = 0.4;
+        let mut back = copy(&s);
+        assert_eq!(*opacity(&mut back, Effect::Roughness), f64::from(0.4f32));
+        edit_material(&mut back, |m| {
+            assert_eq!(m.roughness, f64::from(value as f32))
+        });
+        assert_eq!(*opacity(&mut back, Effect::Metallic), 1.);
+    }
 }
 
 #[test]

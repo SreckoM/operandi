@@ -1,5 +1,5 @@
-//! Native procedural branches are retained for Layout, not evaluated in
-//! Operandi. Only accept the self-contained 2025 shapes verified by a save.
+//! Native procedural branches are retained for Layout. Only accept the
+//! self-contained 2025 shapes verified by a save.
 //! The leading letter of each field is the node family's prefix.
 use super::{Node, Wire, chunks, preserve::shape};
 use crate::Result;
@@ -44,22 +44,24 @@ pub(super) fn known(server: &str) -> bool {
     server == "Add" || layout(server).is_some()
 }
 
-fn constant(data: &[u8], count: usize) -> Result<()> {
+pub(super) fn constant(data: &[u8], count: usize) -> Result<[f64; 3]> {
     let v = shape(data, &[b"VPRM"])?;
     let p = shape(v[0].1, &[b"    ", b"VPVL"])?;
     let values = shape(p[1].1, &[b"    "])?[0].1;
     if p[0].1 != [0, 0, 0, 3, 0, 0, 0, 0]
         || values.len() != 4 * count + 2
         || !values.ends_with(&[0, 0])
-        || !values
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .all(|v| f32::from_be_bytes(*v).is_finite())
     {
         return Err(INVALID.into());
     }
-    Ok(())
+    let mut result = [0.; 3];
+    for (slot, bytes) in result.iter_mut().zip(values.as_chunks::<4>().0) {
+        *slot = f64::from(f32::from_be_bytes(*bytes));
+        if !slot.is_finite() {
+            return Err(INVALID.into());
+        }
+    }
+    Ok(result)
 }
 
 pub(super) fn validate(server: &str, data: &[u8]) -> Result<()> {
@@ -153,11 +155,16 @@ pub(super) fn valid_wire(from: &str, to: &str, w: &Wire) -> bool {
     }
 }
 
-// Reject cycles without recursing through untrusted scene data.
-pub(super) fn acyclic(map: &BTreeMap<String, Node<'_>>, links: &[Wire]) -> bool {
+// Visit dependencies first without recursing through untrusted scene data.
+// A cycle and its consumers stay out of the result. Independent branches
+// are still usable for preview, but export requires a complete ordering.
+pub(super) fn order<'a>(map: &'a BTreeMap<String, Node<'_>>, links: &'a [Wire]) -> Vec<&'a str> {
     let mut incoming: BTreeMap<_, usize> = map.keys().map(|n| (n, 0)).collect();
     let mut outgoing = BTreeMap::new();
     for w in links {
+        if !map.contains_key(&w.from) || !map.contains_key(&w.to) {
+            continue;
+        }
         *incoming.entry(&w.to).or_default() += 1;
         outgoing.entry(&w.from).or_insert_with(Vec::new).push(&w.to);
     }
@@ -165,7 +172,9 @@ pub(super) fn acyclic(map: &BTreeMap<String, Node<'_>>, links: &[Wire]) -> bool 
         .iter()
         .filter_map(|(n, k)| (*k == 0).then_some(*n))
         .collect();
+    let mut order = Vec::with_capacity(map.len());
     while let Some(n) = ready.pop_first() {
+        order.push(n.as_str());
         for dest in outgoing.remove(n).unwrap_or_default() {
             if let Some(k) = incoming.get_mut(dest) {
                 *k -= 1;
@@ -175,5 +184,5 @@ pub(super) fn acyclic(map: &BTreeMap<String, Node<'_>>, links: &[Wire]) -> bool 
             }
         }
     }
-    incoming.values().all(|k| *k == 0)
+    order
 }

@@ -21,7 +21,42 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = NODE_MAPS_VERSION;
+const CURRENT_VERSION: u32 = LAYOUT_BOUNDARY_VERSION;
+
+/// Version 136: Layout Repeat and Reset can take effect at the last
+/// authored key. Earlier native documents retain their original timing.
+const LAYOUT_BOUNDARY_VERSION: u32 = 136;
+
+/// Version 135: optional incoming weighted time solver. Ordinary curves
+/// omit the key field and keep their older native version.
+const BEZIER_TIME_VERSION: u32 = 135;
+
+fn native_curves(scene: &Scene) -> impl Iterator<Item = &crate::anim_curve::Curve> {
+    let anim = &scene.animation;
+    anim.channels
+        .values()
+        .map(|channel| &channel.curve)
+        .chain(anim.shadows.values())
+        .chain(
+            anim.rig
+                .pieces
+                .iter()
+                .filter_map(|piece| piece.curve.as_ref()),
+        )
+}
+
+fn has_layout_boundary(scene: &Scene) -> bool {
+    native_curves(scene).any(|curve| curve.layout_boundary.is_some())
+}
+
+fn has_bezier_time(scene: &Scene) -> bool {
+    native_curves(scene).any(|curve| {
+        curve
+            .keys
+            .iter()
+            .any(|key| key.bezier_time_in != crate::anim_curve::BezierTime::Precise)
+    })
+}
 
 /// Version 134: item nodes' mapped channels on the rig (`Rig::node_maps`,
 /// rig_node_maps.rs, NG-17a). Older builds refuse the unknown field; a
@@ -1487,7 +1522,9 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 36] = [
+    let checks: [(VersionCheck, u32); 38] = [
+        (has_layout_boundary, LAYOUT_BOUNDARY_VERSION),
+        (has_bezier_time, BEZIER_TIME_VERSION),
         (has_node_maps, NODE_MAPS_VERSION),
         (has_normal_space, NORMAL_SPACE_VERSION),
         (has_weight_map_falloffs, WEIGHT_MAP_FALLOFF_VERSION),
@@ -1641,6 +1678,13 @@ enum Layout {
 pub(super) fn check_for_save(scene: &Scene) -> Result<()> {
     scene.validate()?;
     scene.render.validate()?;
+    if native_curves(scene).any(|curve| {
+        curve
+            .layout_boundary
+            .is_some_and(|b| !b.reset_value.is_finite())
+    }) {
+        return Err("Layout reset value must be finite".into());
+    }
     for item in &scene.items {
         item.elements.validate_locked(&item.mesh)?;
     }
@@ -2279,6 +2323,16 @@ fn check_newer_render_rows(doc: &Document) -> Result<()> {
 
 /// [`check_newer_features`] for versions 120 and later.
 fn check_features_from_120(doc: &Document) -> Result<()> {
+    if doc.version < LAYOUT_BOUNDARY_VERSION && has_layout_boundary(&doc.scene) {
+        return Err(format!(
+            "Layout endpoint timing requires native version {LAYOUT_BOUNDARY_VERSION}"
+        ));
+    }
+    if doc.version < BEZIER_TIME_VERSION && has_bezier_time(&doc.scene) {
+        return Err(format!(
+            "Weighted time interpolation requires native version {BEZIER_TIME_VERSION}"
+        ));
+    }
     if doc.version < NODE_MAPS_VERSION && has_node_maps(&doc.scene) {
         return Err(format!(
             "Mapped Schematic channels require native version {NODE_MAPS_VERSION}"

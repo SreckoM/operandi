@@ -2241,6 +2241,23 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `format` (string): obj, stl, stlAscii, gltf, glb, geo, svg, lxo, ply, plyAscii, abc, usd, usda, usdc, usdz, fbx, 3mf, step, iges, lwo or lws; default from the file's extension (.stl and .ply mean binary, .stp and .igs are STEP and IGES). USD needs the running app's exporter (operandi-mcp --attach).
   - `export` (boolean): Accepted; here scene.saveAs always exports.
   - `animation` (string): USD: on (default; time samples once a frame over the scene range), off, or current (the current frame only).
+- **`operandi.mdd.attach`** — Attach standard MDD in pivot-relative or absolute LWO coordinates, or explicitly attach a Layout MDDE world cache. The cache rest points must match the editable mesh in order.
+  - `filename` (string): The existing MDD cache. Omit in the app to choose a file.
+  - `item` (integer): The mesh item. Defaults to the active item.
+  - `offset` (number): Delay playback by this many seconds. Defaults to zero.
+  - `space` (string): local (default), layout-object for absolute LWO coordinates, or layout-world for the Layout 2025.0.5 MD Multi-Baker Y-up MDDE variant.
+  - `pivot` ([x, y, z]): Source LWO layer pivot in XYZ file metres for layout-object or layout-world. Defaults to zero.
+- **`operandi.mdd.relink`** — Relink the first Mesh Stack row to a byte-identical MDD cache. Use replace:true to bind a different cache that matches the original rest points in order.
+  - `filename` (string): The existing MDD cache. Omit in the app to choose a file.
+  - `item` (integer): The mesh item. Defaults to the active item.
+  - `replace` (boolean): Allow a new cache revision. Defaults to false.
+- **`operandi.mdd.export`** — Bake the specified mesh at each scene frame. The destination must be a new MDD filename.
+  - `filename` (string): The new MDD cache. Omit in the app to choose a file.
+  - `item` (integer): The mesh item. Defaults to the active item.
+  - `first` (signed integer): First frame, inclusive. Defaults to the frame containing the scene start.
+  - `last` (signed integer): Last frame, inclusive. Defaults to the frame containing the scene end.
+  - `space` (string): local (default) or layout-object for absolute LWO coordinates.
+  - `pivot` ([x, y, z]): Source LWO layer pivot in XYZ file metres for layout-object. Defaults to zero.
 - **`operandi.scene.import`** — Add the meshes of an interchange file (OBJ, STL, glTF/GLB, GEO, PLY, FBX, Alembic, 3MF, USD ...) to the open scene as one undo step "Import <file>", with the same reader as File > Import. The added items keep the file's hierarchy and become the item selection. A missing, unreadable or unsupported file is an error and nothing changes; .opscene files open with scene.open and .lxo needs File > Open.
   - `filename` (string, required): The file to import.
 - **`reference.add`** — Add a Reference item linking a file (USD, an Operandi scene, or any file Import reads): its items show and render under it, read-only, and the scene saves only the path. It goes at the top of the scene, or under parent; the new item becomes the selection. One undo step.

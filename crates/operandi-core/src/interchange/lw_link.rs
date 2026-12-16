@@ -8,10 +8,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-mod disk;
+pub mod command;
+pub(super) mod disk;
 mod identity;
+mod ownership;
 #[cfg(test)]
 mod probe;
+pub mod sync;
 #[cfg(test)]
 mod tests;
 
@@ -31,6 +34,12 @@ struct Link {
     remote: Hashes,
     native_materials: String,
     revision: u64,
+    #[serde(
+        default,
+        deserialize_with = "ownership::read",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    channel_state: BTreeMap<String, ownership::ChannelState>,
     axis: u8,
 }
 
@@ -40,6 +49,7 @@ struct Request<'a> {
     shot: Option<&'a Path>,
     channels: Vec<String>,
     replace: bool,
+    include_status: bool,
 }
 
 fn channels(text: &str) -> Result<Vec<String>> {
@@ -51,6 +61,13 @@ fn channels(text: &str) -> Result<Vec<String>> {
 }
 
 impl Editor {
+    pub(in crate::interchange) fn ensure_link_idle(&self) -> Result<()> {
+        if !self.backup_ready() || self.session.has_active_task() {
+            return Err("Finish the active tool or selection before transferring".into());
+        }
+        Ok(())
+    }
+
     /// UIC-96, UIC-225. Commit the validated scene in one step. Undo
     /// restores the previous link without deleting any published copies.
     pub fn lwo_link(
@@ -61,41 +78,94 @@ impl Editor {
         fields: &str,
         replace: bool,
     ) -> Result<String> {
-        if !self.backup_ready() || self.session.has_active_task() {
-            return Err("Finish the active tool or selection before transferring".into());
+        self.ensure_link_idle()?;
+        if matches!(action, "sceneCopy" | "rigCopy") {
+            if replace {
+                return Err("A scene copy requires a new sibling filename".into());
+            }
+            let original = shot.ok_or("Choose the original LWSC 8 shot")?;
+            if action == "rigCopy" {
+                let saved = super::lws::save_rig_copy(&self.scene, original, file)?;
+                if saved.items == 0 {
+                    return Ok("No changes to selected rig controls. No file written".into());
+                }
+                return Ok(format!(
+                    "Saved selected rig edits to {}. Motion channels changed {}. Setup vectors changed {}. Morph amounts changed {}. Source objects unchanged.",
+                    file.display(),
+                    saved.channels,
+                    saved.rest_vectors,
+                    saved.morphs
+                ));
+            }
+            let saved = super::lws::save_layout_copy(&self.scene, original, file)?;
+            if saved.items == 0 {
+                return Ok("No changes to selected transforms. No file written".into());
+            }
+            let mut message = format!(
+                "Saved selected transforms to {}. Motion channels changed {}. Pivot positions changed {}.",
+                file.display(),
+                saved.channels,
+                saved.pivots
+            );
+            if saved.folded > 0 {
+                message.push_str(" Pivot rotation converted to static rotation and scale.");
+            }
+            return Ok(message);
         }
         let request = Request {
             action,
             file,
             shot,
-            channels: channels(fields)?,
+            channels: if matches!(action, "sampledRig" | "owners") {
+                Vec::new()
+            } else {
+                channels(fields)?
+            },
             replace,
+            include_status: true,
         };
         let mut scene = self.scene.clone();
         scene.next_id = scene.next_id.max(self.next_item_id);
         let mut batch = disk::Batch::default();
         let message = match action {
             "create" | "import" => start(&mut scene, &request, &mut batch)?,
+            "owners" | "ownOperandi" | "ownLayout" | "shareOwnership" => {
+                ownership::manage(&mut scene, &request)?
+            }
+            "sampledRig" => {
+                if replace {
+                    return Err("A sampled skeleton imports a new assembly only".into());
+                }
+                super::lws::import_sampled(
+                    self,
+                    &mut scene,
+                    shot.ok_or("Choose the original sampled shot")?,
+                    file,
+                    &mut batch,
+                )?
+            }
             "send" | "receive" | "status" | "reconnect" | "checkpoint" | "detach" => {
                 update(&mut scene, &request, &mut batch)?
             }
             _ => {
-                return Err(
-                    "Expected create, import, send, receive, status, reconnect, checkpoint or detach".into(),
-                );
+                return Err("Unknown LWO Link action".into());
             }
         };
-        if matches!(action, "status")
+        if matches!(action, "status" | "owners")
             || scene.items == self.scene.items && scene.shader_tree == self.scene.shader_tree
         {
             return Ok(message);
         }
         scene.validate()?;
         batch.publish()?;
+        self.record_link(action, scene);
+        Ok(message)
+    }
+
+    pub(in crate::interchange) fn record_link(&mut self, action: &str, scene: Scene) {
         self.next_item_id = self.next_item_id.max(scene.next_id);
         let before = std::mem::replace(&mut self.scene, scene);
         self.record(format!("LWO Link {action}"), before);
-        Ok(message)
     }
 }
 
@@ -182,6 +252,41 @@ fn start(scene: &mut Scene, r: &Request<'_>, batch: &mut disk::Batch) -> Result<
     ))
 }
 
+struct LocalObject {
+    bytes: Vec<u8>,
+    notes: Vec<String>,
+    local: Hashes,
+    native_only: bool,
+}
+
+impl Link {
+    fn inspect_local(&self, scene: &Scene, remote: &Hashes) -> Result<LocalObject> {
+        let (bytes, notes) = export(scene, self)?;
+        let mut local = lw_object::inspect(&bytes)?;
+        let native = lw_receive::fingerprint(scene, &self.ids)?;
+        let native_only = self.native_materials != native
+            && local.get("materials") == self.local.get("materials");
+        // An edit that cannot travel in LWO3 still blocks an incoming
+        // material update. Keep the file baselines independent of this guard.
+        if native_only {
+            local.insert("materials".into(), format!("native-{native}"));
+        }
+        if local.get("topology") != self.local.get("topology")
+            || remote.get("topology") != self.remote.get("topology")
+        {
+            return Err(
+                "Topology, point order or layer identity changed. Create a separate link".into(),
+            );
+        }
+        Ok(LocalObject {
+            bytes,
+            notes,
+            local,
+            native_only,
+        })
+    }
+}
+
 fn update(scene: &mut Scene, r: &Request<'_>, batch: &mut disk::Batch) -> Result<String> {
     if r.action == "detach" {
         return identity::detach(scene);
@@ -212,23 +317,12 @@ fn update(scene: &mut Scene, r: &Request<'_>, batch: &mut disk::Batch) -> Result
         link.save(scene)?;
         return Ok(format!("Reconnected {}", link.object.display()));
     }
-    let (bytes, notes) = export(scene, &link)?;
-    let mut local = lw_object::inspect(&bytes)?;
-    let native = lw_receive::fingerprint(scene, &link.ids)?;
-    let native_only =
-        link.native_materials != native && local.get("materials") == link.local.get("materials");
-    // Even an edit that cannot travel in LWO3 must block an incoming
-    // material update. Keep the file baselines independent of this guard.
-    if native_only {
-        local.insert("materials".into(), format!("native-{native}"));
-    }
-    if local.get("topology") != link.local.get("topology")
-        || remote.get("topology") != link.remote.get("topology")
-    {
-        return Err(
-            "Topology, point order or layer identity changed. Create a separate link".into(),
-        );
-    }
+    let LocalObject {
+        bytes,
+        notes,
+        local,
+        native_only,
+    } = link.inspect_local(scene, &remote)?;
     if r.action == "checkpoint" {
         link.checkpoint(&file, r.shot, batch)?;
         link.save(scene)?;
@@ -274,6 +368,15 @@ fn update(scene: &mut Scene, r: &Request<'_>, batch: &mut disk::Batch) -> Result
         link.stage(merged, batch)?;
         (local, hashes)
     } else {
+        // Both manual and paired receives reach this point. Recording
+        // would propagate the mesh to instances outside the selected link.
+        if scene
+            .items
+            .iter()
+            .any(|i| i.instance_of.is_some_and(|id| link.ids.contains(&id)))
+        {
+            return Err("Receiving would change an unlinked mesh instance".into());
+        }
         // Apply the same named-map and material dependency checks in both directions.
         lw_object::merge(&bytes, &raw, &changed)?;
         lw_receive::apply(scene, &link.ids, &file, &changed, &raw)?;
@@ -294,24 +397,31 @@ fn update(scene: &mut Scene, r: &Request<'_>, batch: &mut disk::Batch) -> Result
             );
         }
     }
-    link.revision = link
-        .revision
-        .checked_add(1)
-        .ok_or("Link revision limit reached")?;
+    link.advance(&changed)?;
     link.save(scene)?;
-    let mut summary = format!(
-        "{} {}. {}",
-        if sending { "Sent" } else { "Received" },
-        changed.join(", "),
-        link.status(&after_local, &after_remote)
-    );
+    let verb = if sending { "Sent" } else { "Received" };
+    let mut summary = format!("{verb} {}.", changed.join(", "));
+    if r.include_status {
+        summary.push(' ');
+        summary.push_str(&link.status(&after_local, &after_remote));
+    }
     if !sending && material_edit {
         summary.push_str(" Surface values are approximate. The scene smoothing angle stays local.");
     }
     if sending && material_edit {
-        summary.push_str(&notes.join(". "));
+        append_notes(&mut summary, &notes);
     }
     Ok(summary)
+}
+
+fn append_notes(summary: &mut String, notes: &[String]) {
+    for note in notes.iter().map(|n| n.trim()).filter(|n| !n.is_empty()) {
+        summary.push(' ');
+        summary.push_str(note);
+        if !note.ends_with(['.', '?', '!']) {
+            summary.push('.');
+        }
+    }
 }
 
 impl Link {
@@ -321,6 +431,16 @@ impl Link {
             let a = self.local.get(k) != local.get(k);
             let b = self.remote.get(k) != remote.get(k);
             let (src, dst) = if r.action == "send" { (a, b) } else { (b, a) };
+            if !r.replace
+                && matches!(
+                    self.change(k, local, remote, None),
+                    sync::Change::EditedByNonOwner(_)
+                )
+            {
+                return Err(format!(
+                    "{k} changed outside its owner. Review channel ownership and explicitly resolve the conflict"
+                ));
+            }
             if dst && !r.replace {
                 return Err(format!(
                     "{k} changed on the receiving side. Review status or explicitly replace that channel"
@@ -336,14 +456,17 @@ impl Link {
     fn status(&self, local: &Hashes, remote: &Hashes) -> String {
         let mut detail = Vec::new();
         for k in CHANNELS {
-            let who = match (
-                self.local.get(k) != local.get(k),
-                self.remote.get(k) != remote.get(k),
-            ) {
-                (true, true) => "conflict",
-                (true, false) => "Operandi",
-                (false, true) => "Layout",
-                _ => continue,
+            let who = match self.change(k, local, remote, None) {
+                sync::Change::BothEdited => "conflict",
+                sync::Change::EditedByNonOwner(sync::Side::Operandi) => {
+                    "conflict, Layout owns this channel"
+                }
+                sync::Change::EditedByNonOwner(sync::Side::Layout) => {
+                    "conflict, Operandi owns this channel"
+                }
+                sync::Change::Edited(sync::Side::Operandi) => "Operandi",
+                sync::Change::Edited(sync::Side::Layout) => "Layout",
+                sync::Change::Clean => continue,
             };
             detail.push(format!("{k} ({who})"));
         }

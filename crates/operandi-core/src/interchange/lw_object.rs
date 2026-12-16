@@ -111,11 +111,17 @@ struct Slot {
 type MapKey<'a> = (u16, Id, &'a [u8]);
 type Entries = BTreeMap<(u32, Option<usize>, u32), Vec<u8>>;
 
+struct Part<'a> {
+    raw: &'a [u8],
+    map: Option<MapKey<'a>>,
+    attributes: Option<&'a [u8]>,
+}
+
 #[derive(Default)]
 struct Object<'a> {
     chunks: Vec<Chunk<'a>>,
     slots: BTreeMap<usize, Slot>,
-    replacements: BTreeMap<Slot, Vec<&'a [u8]>>,
+    replacements: BTreeMap<Slot, Vec<Part<'a>>>,
     maps: BTreeMap<MapKey<'a>, Entries>,
     surfaces: materials::Surfaces<'a>,
     hashes: Hashes,
@@ -209,10 +215,8 @@ impl<'a> Object<'a> {
             polygons: group,
             channel,
         };
-        let entries = self
-            .maps
-            .entry((layer.id, kind.try_into().map_err(|_| INVALID)?, name))
-            .or_default();
+        let key = (layer.id, kind.try_into().map_err(|_| INVALID)?, name);
+        let entries = self.maps.entry(key).or_default();
         while !data.is_empty() {
             let p = vx(&mut data)?;
             if p as usize >= count {
@@ -237,20 +241,23 @@ impl<'a> Object<'a> {
                 return Err(INVALID.into());
             }
         }
-        // Layout precedes each map with its map attributes.
-        if index > 0 && &self.chunks[index - 1].id == b"VMPA" {
-            self.record(index - 1, slot);
-        }
-        self.record(index, slot);
+        self.record(index, slot, Some(key));
         Ok(())
     }
 
-    fn record(&mut self, index: usize, slot: Slot) {
+    fn record(&mut self, index: usize, slot: Slot, map: Option<MapKey<'a>>) {
         self.slots.insert(index, slot);
-        self.replacements
-            .entry(slot)
-            .or_default()
-            .push(self.chunks[index].raw);
+        let attributes = if map.is_some() && index > 0 && &self.chunks[index - 1].id == b"VMPA" {
+            self.slots.insert(index - 1, slot);
+            Some(self.chunks[index - 1].raw)
+        } else {
+            None
+        };
+        self.replacements.entry(slot).or_default().push(Part {
+            raw: self.chunks[index].raw,
+            map,
+            attributes,
+        });
     }
 
     fn parse(bytes: &'a [u8]) -> Result<Self> {
@@ -320,7 +327,7 @@ impl<'a> Object<'a> {
                             }
                             topology.extend((data.len() as u64).to_be_bytes());
                             put(&mut positions, &values(data)?);
-                            obj.record(i, slot);
+                            obj.record(i, slot, None);
                         }
                         b"BBOX" => {
                             if data.len() != 24 || layer.bbox || layer.points.is_none() {
@@ -328,7 +335,7 @@ impl<'a> Object<'a> {
                             }
                             values(data)?;
                             layer.bbox = true;
-                            obj.record(i, slot);
+                            obj.record(i, slot, None);
                         }
                         b"POLS" => {
                             layer.faces(data)?;
@@ -452,7 +459,7 @@ pub(super) fn merge(base: &[u8], incoming: &[u8], channels: &[String]) -> Result
         }
         if let Some(slot) = old.slots.get(&i).filter(|s| selected.contains(s.channel)) {
             if &c.id == b"PNTS" {
-                append(&mut body, &new, *slot);
+                append(&mut body, &old, &new, *slot)?;
             }
         } else {
             body.extend(c.raw);
@@ -470,13 +477,14 @@ pub(super) fn merge(base: &[u8], incoming: &[u8], channels: &[String]) -> Result
                 if matches!(channel, "uv" | "weights" | "morphs") {
                     append(
                         &mut body,
+                        &old,
                         &new,
                         Slot {
                             layer,
                             polygons,
                             channel,
                         },
-                    );
+                    )?;
                 }
             }
         }
@@ -496,10 +504,32 @@ pub(super) fn merge(base: &[u8], incoming: &[u8], channels: &[String]) -> Result
     Ok(out)
 }
 
-fn append(body: &mut Vec<u8>, new: &Object<'_>, slot: Slot) {
-    if let Some(parts) = new.replacements.get(&slot) {
-        for part in parts {
-            body.extend_from_slice(part);
+fn append(body: &mut Vec<u8>, old: &Object<'_>, new: &Object<'_>, slot: Slot) -> Result<()> {
+    let Some(parts) = new.replacements.get(&slot) else {
+        return Ok(());
+    };
+    // Modeler writes VMPA before a map. Operandi only edits the values and
+    // may export maps in a different order. Match within this layer and
+    // polygon block so a corner record cannot inherit point attributes.
+    let mut saved = BTreeMap::new();
+    for part in old.replacements.get(&slot).into_iter().flatten() {
+        if let Some(key) = part.map
+            && let Some(previous) = saved.insert(key, part.attributes)
+            && previous != part.attributes
+        {
+            return Err("Conflicting attributes on a split LightWave map".into());
         }
     }
+    for part in parts {
+        let attributes = part
+            .map
+            .and_then(|key| saved.get(&key))
+            .copied()
+            .unwrap_or(part.attributes);
+        if let Some(raw) = attributes {
+            body.extend_from_slice(raw);
+        }
+        body.extend_from_slice(part.raw);
+    }
+    Ok(())
 }

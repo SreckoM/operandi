@@ -5,6 +5,8 @@ use crate::{Command, Mesh, shader_tree::NodeKind};
 use glam::{DVec2, DVec3};
 use std::fs;
 
+mod sync_tests;
+
 fn editor() -> Editor {
     let mut e = Editor::default();
     e.scene.new_mesh_named(Some("Leave alone".into())).unwrap();

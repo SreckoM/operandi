@@ -10,7 +10,9 @@ don't pull in the background colour.
   the real code is in `mod.rs` here, not only `mod` lines.
 - `curvature.rs`: curvature by rays.
 - `bvh.rs`: the small bounding volume hierarchy the rays use.
-- `padding.rs`: UV padding (dilation) for any texture.
+- `padding.rs` handles UV padding (dilation) for any texture. The fallible
+  path lets a background material bake stop during a pass. A cancelled
+  apply must discard its private output.
 - `tests.rs`: this area's unit tests.
 
 ## How it fits

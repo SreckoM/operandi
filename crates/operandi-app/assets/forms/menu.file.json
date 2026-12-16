@@ -50,6 +50,9 @@
       "form": "menu.file.export"
     },
     {
+      "form": "menu.file.mdd"
+    },
+    {
       "command": "usd.exportOverrides",
       "label": "Export USD Overrides Only…",
       "tooltip": "Export USD Overrides Only… · writes only what you changed since importing from USD, as a layer over the original files"

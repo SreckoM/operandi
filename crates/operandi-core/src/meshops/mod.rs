@@ -66,6 +66,7 @@ pub(crate) mod meshop_lace;
 pub mod meshop_lattice;
 pub(crate) mod meshop_loop_slice;
 pub(crate) mod meshop_magnet;
+pub mod meshop_mdd;
 pub(crate) mod meshop_morph_influence;
 pub(crate) mod meshop_part_tag;
 pub(crate) mod meshop_pen_slice;

@@ -31,12 +31,37 @@ impl Default for Sampling {
     }
 }
 
+impl Sampling {
+    pub(in crate::interchange) fn uses_background(&self, output: &str) -> bool {
+        match output {
+            "Color" | "Red" | "Green" | "Blue" => true,
+            "Luma" => self.opacity < 1. || self.tiling.contains(&Tiling::Reset),
+            "Alpha" => self.opacity < 1.,
+            _ => false,
+        }
+    }
+
+    // One native scalar layer sees only this component of the source's
+    // RGB background. The other components may drive other consumers.
+    pub(in crate::interchange) fn scalar_background(&self, output: &str) -> Option<f64> {
+        let bg = self.background;
+        Some(match output {
+            "Red" => bg[0],
+            "Green" => bg[1],
+            "Blue" => bg[2],
+            "Alpha" => 0.,
+            "Luma" => Expr::luma(Expr::Const(bg)).constant()?[0],
+            _ => return None,
+        })
+    }
+}
+
 impl Still {
-    pub(in crate::interchange) fn inherit(&mut self, source: &Still, input: &str) {
+    pub(in crate::interchange) fn inherit(&mut self, source: &Still, input: &str, output: &str) {
         if self.normal != source.normal {
             return;
         }
-        self.color.inherit(source.color, input);
+        self.color.inherit(source.color, input, output, &self.path);
         self.settings.scale = source.settings.scale;
         self.settings.position = source.settings.position;
         self.settings.rotation = source.settings.rotation;
@@ -49,8 +74,21 @@ impl Still {
         if input == "Bump" {
             self.settings.opacity = source.settings.opacity;
         }
-        if self.settings.opacity == 1. || input == "Bump" {
+        let same_background = source
+            .settings
+            .scalar_background(output)
+            .is_some_and(|v| self.settings.background == [v.clamp(0., 1.); 3]);
+        // A colour edit belongs to IBGC, even with full layer opacity.
+        // Keep the source's full range when its clamped preview is unedited.
+        let unchanged_color = input == "Color"
+            && self.settings.background == source.settings.background.map(|v| v.clamp(0., 1.));
+        if !self.settings.uses_background(output) || same_background || unchanged_color {
             self.settings.background = source.settings.background;
+        } else if let Some(i) = ["Red", "Green", "Blue"].iter().position(|&s| s == output) {
+            // This socket only edits one component of a packed background.
+            let value = self.settings.background[i];
+            self.settings.background = source.settings.background;
+            self.settings.background[i] = value;
         }
     }
 }
@@ -78,22 +116,52 @@ fn uniform(expr: &Expr) -> Option<f64> {
 
 // Reset tiling contributes an Inside mask and some layers also use the
 // image alpha. Both are independent of the constant layer opacity.
-fn coverage(expr: &Expr) -> Option<f64> {
+fn coverage(expr: &Expr, alpha: &mut Option<super::color::Space>) -> Option<f64> {
+    use super::color::Space;
     match expr {
-        Expr::ImageAlpha(_) | Expr::Inside(_, _) => Some(1.),
+        Expr::Inside(_, _) => Some(1.),
+        Expr::ImageAlpha(_) if alpha.is_none() => {
+            *alpha = Some(Space::Linear);
+            Some(1.)
+        }
+        Expr::Mix {
+            mode: Mix::Blend,
+            fac,
+            ..
+        } if alpha.is_none() => {
+            let Expr::Facing(offset, 0) = fac.as_ref() else {
+                return None;
+            };
+            let Expr::Mix { a, .. } = offset.as_ref() else {
+                return None;
+            };
+            let sample @ Expr::ImageAlpha(_) = a.as_ref() else {
+                return None;
+            };
+            if *expr != crate::shader_eval::srgb_coverage(sample.clone()) {
+                return None;
+            }
+            *alpha = Some(Space::Srgb);
+            Some(1.)
+        }
         Expr::Mix {
             mode: Mix::Multiply,
             fac,
             a,
             b,
-        } if uniform(fac) == Some(1.) => Some(coverage(a)? * coverage(b)?),
+        } if uniform(fac) == Some(1.) => Some(coverage(a, alpha)? * coverage(b, alpha)?),
         other => uniform(other),
     }
 }
 
 // UIC-244. Recognize only a normal image layer over constant shading.
 // The UV node's background carries the underlying colour when faded.
-pub(super) fn strength<'a>(input: &str, expr: &'a Expr, s: &mut Sampling) -> Option<&'a Expr> {
+pub(super) fn strength<'a>(
+    input: &str,
+    expr: &'a Expr,
+    s: &mut Sampling,
+    alpha: &mut Option<super::color::Space>,
+) -> Option<&'a Expr> {
     let expr = if input == "Bump" {
         let default = crate::shader_tree::MaterialChannels::default().bump_amplitude;
         let (height, amount) = match expr {
@@ -120,8 +188,8 @@ pub(super) fn strength<'a>(input: &str, expr: &'a Expr, s: &mut Sampling) -> Opt
         b,
     } = expr
     {
-        let amount = coverage(fac)?;
-        if amount == 1. {
+        let amount = coverage(fac, alpha)?;
+        if amount == 1. && matches!(input, "Normal" | "Bump") {
             a.constant()?;
             return Some(b);
         }
@@ -150,6 +218,7 @@ fn quantize(expr: &mut Expr) {
     match expr {
         Expr::MeshUv { repeat, .. } => *repeat = repeat.map(rounded),
         Expr::Const(c) => *c = c.map(rounded),
+        Expr::Facing(value, _) => quantize(value),
         Expr::ImageColor(l) | Expr::ImageAlpha(l) => quantize(&mut l.vector),
         Expr::Gamma(v, _)
         | Expr::Tile(v, _)

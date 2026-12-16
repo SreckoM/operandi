@@ -15,8 +15,11 @@ pub(in crate::interchange) mod preserve;
 mod procedural;
 pub(in crate::interchange) mod routing;
 mod sampling;
+mod source_materialx;
+mod utility;
 
 pub(in crate::interchange) use preserve::original_graph;
+pub use source_materialx::lwo3_source_materialx;
 
 type Blocks<'a> = Vec<([u8; 4], &'a [u8])>;
 
@@ -76,6 +79,24 @@ pub(super) fn read(data: &[u8], file: &mut File) -> Result<()> {
 /// limited to 64 KiB. Three bytes become four base64 characters.
 const PART_BYTES: usize = 64 * 1024 / 4 * 3;
 
+// Stored only where the native preview changed. Older scenes can have
+// the material colour under a full-strength image, an uncorrected
+// floating colour or the pre-utility material defaults.
+pub(in crate::interchange) const PREVIEW_TAG: &str = "LWO3.PREVIEW";
+const UTILITY_VERSION: &str = "utilities-v1";
+const FLOAT_VERSION: &str = "floating-colour-v1";
+const BACKGROUND_VERSION: &str = "image-background-v1";
+const COVERAGE_VERSION: &str = "image-coverage-v1";
+
+#[derive(Clone, Copy, PartialEq)]
+enum Preview {
+    Legacy,
+    Utilities,
+    FloatingColour,
+    ImageBackground,
+    ImageCoverage,
+}
+
 pub(super) fn install(
     scene: &mut Scene,
     name: &str,
@@ -84,9 +105,14 @@ pub(super) fn install(
     colors: &ClipColors,
     notes: &mut BTreeSet<String>,
 ) -> Result<()> {
-    let surface = match nested(data, &[b"NODS"])
-        .and_then(|g| translate(g.ok_or("No LWO3 node graph")?, Some((folder, colors))))
-    {
+    let surface = match nested(data, &[b"NODS"]).and_then(|g| {
+        translate(
+            g.ok_or("No LWO3 node graph")?,
+            Some(folder),
+            colors,
+            Preview::ImageCoverage,
+        )
+    }) {
         Ok(surface) => surface,
         Err(reason) => {
             notes.insert(format!(
@@ -136,6 +162,17 @@ pub(super) fn install(
                 &format!("LWO3.SURF.v1.{part}"),
                 &STANDARD.encode(bytes),
             )?;
+        }
+        if surface.images.iter().any(|(_, src)| {
+            matches!(src, super::Src::Layers { layers, .. } if layers.iter().any(|(img, _, _)| img.coverage.is_some()))
+        }) {
+            crate::item_extras::set_tag(tags, PREVIEW_TAG, COVERAGE_VERSION)?;
+        } else if surface.full_backgrounds().next().is_some() {
+            crate::item_extras::set_tag(tags, PREVIEW_TAG, BACKGROUND_VERSION)?;
+        } else if surface.srgb_float {
+            crate::item_extras::set_tag(tags, PREVIEW_TAG, FLOAT_VERSION)?;
+        } else if surface.utility.uses_utilities() {
+            crate::item_extras::set_tag(tags, PREVIEW_TAG, UTILITY_VERSION)?;
         }
         Ok::<_, String>(())
     })?;
@@ -216,7 +253,21 @@ pub(super) fn read_color(data: &[u8], file: &mut File) -> Result<()> {
     };
     let path = Rd::new(bytes).s0()?;
     let fields = blocks(data)?;
-    let color = Color::read(find(&fields, b"CLRS"), find(&fields, b"CLRA"))?;
+    // Numbered clips are external to the validated node payload. A
+    // duplicate field makes this override ambiguous even if its first
+    // value looks valid. Keep the inline settings in that case.
+    for key in [b"STIL", b"CLRS", b"CLRA"] {
+        if fields.iter().filter(|(id, _)| id == key).count() > 1 {
+            return Err(format!("Duplicate still or colour settings on '{path}'"));
+        }
+    }
+    let color = Color::read(find(&fields, b"CLRS"), find(&fields, b"CLRA"))
+        .map_err(|reason| format!("{reason} on '{path}'"))?;
+    if file.colors.get(&path).is_some_and(|first| *first != color) {
+        return Err(format!(
+            "Conflicting profiles for '{path}'. Used the first valid numbered clip"
+        ));
+    }
     file.colors.entry(path).or_insert(color);
     Ok(())
 }
@@ -245,7 +296,32 @@ fn still(data: &[u8], normal: bool) -> Result<Still> {
 #[derive(Default)]
 struct Translated {
     surface: Surface,
+    srgb_float: bool,
     sampling: BTreeMap<String, crate::interchange::lwo_write::image::Sampling>,
+    utility: utility::Graph,
+}
+
+impl Translated {
+    fn full_backgrounds(&self) -> impl Iterator<Item = (crate::openpbr::Param, [f64; 3])> + '_ {
+        self.images.iter().filter_map(|(param, src)| {
+            let super::Src::Layers {
+                under: Some(bg),
+                layers,
+            } = src
+            else {
+                return None;
+            };
+            if !matches!(layers.as_slice(), [(_, _, 1.)]) {
+                return None;
+            }
+            let value = match *bg.as_slice() {
+                [v] => [v; 3],
+                [r, g, b] => [r, g, b],
+                _ => return None,
+            };
+            Some((*param, value))
+        })
+    }
 }
 impl std::ops::Deref for Translated {
     type Target = Surface;
@@ -258,26 +334,63 @@ impl std::ops::DerefMut for Translated {
         &mut self.surface
     }
 }
-fn attach(surface: &mut Translated, pic: Still, folder: Option<&Path>, wire: &Wire) {
+
+// A qualified still refers to that path. A moved object with a missing
+// picture must not silently use an unrelated file with the same basename.
+// Keep the normal object/content roots and legacy volume or bare names.
+fn picture(path: &str, folder: &Path) -> (std::path::PathBuf, bool) {
+    let clean = path.replace('\\', "/");
+    let file = Path::new(&clean);
+    if file.is_absolute() {
+        return (file.to_owned(), file.is_file());
+    }
+    if clean.contains(':')
+        || file.has_root()
+        || file.parent().is_none_or(|p| p.as_os_str().is_empty())
+    {
+        return super::picture(path, folder);
+    }
+    let local = folder.join(file);
+    if local.is_file() {
+        return (local, true);
+    }
+    if let Some(content) = folder.parent().map(|root| root.join(file))
+        && content.is_file()
+    {
+        return (content, true);
+    }
+    (local, false)
+}
+
+fn attach(
+    surface: &mut Translated,
+    pic: Still,
+    folder: Option<&Path>,
+    wire: &Wire,
+    preview: Preview,
+) {
     use super::{BlendMode, Img, Src};
+    use crate::interchange::lwo_write::image::color::Space;
+    use crate::shader_tree::ImageAlpha;
     let path = pic
         .path
         .strip_prefix(':')
         .map(|p| format!("/{p}"))
         .unwrap_or(pic.path);
     let file = if let Some(folder) = folder {
-        let (found, exists) = super::picture(&path, folder);
+        let (found, exists) = picture(&path, folder);
         if !exists {
             surface.notes.push(format!("Missing LWO3 image '{path}'"));
         }
-        if !exists && Path::new(&path).is_absolute() {
-            Path::new(&path).to_owned()
-        } else {
-            found
-        }
+        found
     } else {
         path.into()
     };
+    // LWO3 export uses forward slashes. Match the native spelling also
+    // when re-evaluating the graph without the file lookup, or an image
+    // resolved beside the object acquires a second ID on Windows.
+    #[cfg(windows)]
+    let file = std::path::PathBuf::from(file.to_string_lossy().replace('/', "\\"));
     let channel = match wire.output.as_str() {
         "Red" => Some(0),
         "Green" => Some(1),
@@ -286,10 +399,38 @@ fn attach(surface: &mut Translated, pic: Still, folder: Option<&Path>, wire: &Wi
         _ => None,
     };
     surface.sampling.insert(wire.input.clone(), pic.settings);
+    let space = pic.color.picture_space(&wire.input, &wire.output, &file);
+    if wire.input == "Color"
+        && space == "srgb_texture"
+        && crate::interchange::lwo_write::image::color::is_float(&file)
+    {
+        surface.srgb_float = true;
+    }
+    let coverage = if preview == Preview::ImageCoverage && matches!(channel, Some(0..=2)) {
+        Some(if pic.color.alpha == Some(Space::Srgb) {
+            ImageAlpha::PackedSrgb
+        } else {
+            ImageAlpha::PackedLinear
+        })
+    } else {
+        None
+    };
+    if coverage == Some(ImageAlpha::PackedLinear) && pic.color.alpha.is_none() {
+        surface.notes.push(format!(
+            "{}: no alpha override, assumed linear image coverage",
+            wire.input
+        ));
+    } else if coverage == Some(ImageAlpha::PackedSrgb) {
+        surface.notes.push(format!(
+            "{}: sRGB coverage decoded after sampling. Filtering at transitions can differ",
+            wire.input
+        ));
+    }
     let image = Img {
         file,
-        colorspace: Some(pic.color.space(&wire.input, &wire.output).into()),
+        colorspace: Some(space.into()),
         channel,
+        coverage,
         scale: 1.,
         invert: false,
         flip: [false; 3],
@@ -313,19 +454,16 @@ fn attach(surface: &mut Translated, pic: Still, folder: Option<&Path>, wire: &Wi
         }
         _ => pic.settings.opacity,
     };
-    let under = if opacity < 1. && !pic.normal {
-        let bg = pic.settings.background;
-        Some(if wire.input == "Color" {
-            bg.to_vec()
-        } else {
-            vec![match channel {
-                Some(3) => 0.,
-                Some(i) => bg[i as usize],
-                None => crate::shader_eval::Expr::luma(crate::shader_eval::Expr::Const(bg))
-                    .constant()
-                    .unwrap_or_default()[0],
-            }]
-        })
+    // Layout 2025 Image Color exposes IBGC through picture alpha and
+    // outside a Reset tile even when the layer opacity is 100%. Packed
+    // RGB data sees its component through the profiled coverage. The
+    // separate Alpha output does not expose an IBGC component.
+    let under = if wire.input == "Color" {
+        Some(pic.settings.background.to_vec())
+    } else if pic.settings.uses_background(&wire.output) {
+        pic.settings
+            .scalar_background(&wire.output)
+            .map(|v| vec![v])
     } else {
         None
     };
@@ -389,6 +527,7 @@ fn surface_preset(
         }
         if matches!(t.effect, E::Metallic | E::Roughness | E::Normal | E::Bump)
             && let TextureSource::ImageMap { settings, .. } = &mut t.source
+            && settings.alpha == ImageAlpha::Use
         {
             settings.alpha = ImageAlpha::Ignore;
         }
@@ -408,7 +547,12 @@ fn supported(server: &str, wire: &Wire, principled: bool) -> bool {
     }
 }
 
-fn translate(graph: &[u8], source: Option<(&Path, &ClipColors)>) -> Result<Translated> {
+fn translate(
+    graph: &[u8],
+    folder: Option<&Path>,
+    colors: &ClipColors,
+    preview: Preview,
+) -> Result<Translated> {
     let entries = blocks(graph)?;
     let nodes = nodes(find(&entries, b"NNDS").ok_or("No surface nodes")?)?;
     let links = wires(find(&entries, b"NCON").unwrap_or_default())?;
@@ -429,16 +573,44 @@ fn translate(graph: &[u8], source: Option<(&Path, &ClipColors)>) -> Result<Trans
     };
     let mut surface = Translated::default();
     let mut values = channels::read(material.data, principled, &mut surface.notes)?;
+    let mut compiler = utility::Compiler::new(&nodes, &links);
+    let driven: BTreeSet<_> = links.iter().map(|w| &w.to).collect();
+    let active = links.iter().filter(|w| w.to == root.from);
+    let mut inputs = BTreeSet::new();
+    let duplicates: BTreeSet<_> = active
+        .clone()
+        .map(|w| &w.input)
+        .filter(|key| !inputs.insert(*key))
+        .collect();
     // Layout 2025.0.5 saves NSTA 1 even on active surface editors.
     // Its renderer follows connected Scalars for both 0 and 1.
-    for wire in links.iter().filter(|w| w.to == root.from) {
+    for wire in active {
+        let input = &wire.input;
+        if duplicates.contains(input) {
+            surface.notes.push(format!(
+                "{input}: multiple connections retained as source data only. Used stored material setting"
+            ));
+            continue;
+        }
         let src = nodes.get(&wire.from);
+        // A saved pre-translation preview contains the unwired defaults.
+        // Comparing it with newly evaluated values would look like an edit
+        // and the exporter would disconnect these wires on a no-op save.
+        if preview == Preview::Legacy && src.is_some_and(|n| procedural::known(&n.server)) {
+            continue;
+        }
         if let Some(node) = src
             && supported(&node.server, wire, principled)
             && let Ok(mut pic) = still(node.data, node.server == "NormalMap")
         {
-            if let Some((_, colors)) = source
-                && let Some(&color) = colors.get(&pic.path)
+            if driven.contains(&wire.from) {
+                surface.notes.push(format!(
+                    "{input}: driven image '{}' retained as source data only. Used stored material setting",
+                    wire.from
+                ));
+                continue;
+            }
+            if let Some(&color) = colors.get(&pic.path)
                 && pic.color != color
             {
                 surface.notes.push(format!(
@@ -447,26 +619,33 @@ fn translate(graph: &[u8], source: Option<(&Path, &ClipColors)>) -> Result<Trans
                 ));
                 pic.color = color;
             }
-            if let Some(note) = pic.color.note(&wire.input, &wire.output) {
+            if let Some(note) = pic
+                .color
+                .note(&wire.input, &wire.output, Path::new(&pic.path))
+            {
                 surface.notes.push(format!("{}: {note}", wire.input));
             }
-            attach(&mut surface, pic, source.map(|s| s.0), wire);
-        } else if let Some(node) = src
-            && node.server == "Scalar"
-            && wire.output == "Scalar"
-            && let Some(v) = channels::scalar(node.data)?
-            && values
-                .get(&wire.input)
-                .is_some_and(|v| matches!(v, crate::openpbr::Value::Float(_)))
-        {
-            values.insert(wire.input.clone(), crate::openpbr::Value::Float(v));
+            attach(&mut surface, pic, folder, wire, preview);
         } else {
-            surface.notes.push(format!(
-                "{}: connection from '{}' retained as source data only",
-                wire.input, wire.from
-            ));
+            match compiler.bind(wire, values.get(input).copied()) {
+                Ok(value) => {
+                    values.insert(input.clone(), value);
+                    let server = src.map_or("", |s| s.server.as_str());
+                    let how = if server == "Mixer" {
+                        "approximated as a linear blend"
+                    } else {
+                        "converted to a constant"
+                    };
+                    surface.notes.push(format!("{input}: {server} '{}' {how}", wire.from));
+                }
+                Err(reason) => surface.notes.push(format!(
+                    "{input}: connection from '{}' retained as source data only ({reason}). Used stored material setting",
+                    wire.from
+                )),
+            }
         }
     }
+    surface.utility = compiler.graph;
     channels::apply(values, principled, &mut surface);
     Ok(surface)
 }

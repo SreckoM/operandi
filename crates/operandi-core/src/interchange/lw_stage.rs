@@ -170,6 +170,18 @@ fn reference(scene: &[u8], dir: &Path, rest: &[u8], key: String) -> Result<Refer
         .and_then(|s| s.strip_suffix('"'))
         .unwrap_or(raw);
     let start = raw.as_ptr() as usize - scene.as_ptr() as usize;
+    let path = resolve_object_path(dir, raw)?;
+    Ok(Reference {
+        key,
+        span: start..start + raw.len(),
+        path,
+        mac: raw.starts_with(':'),
+    })
+}
+
+/// Shared by staging and read-only Layout checkpoint imports. A missing
+/// reference must never silently bind to a file with the same basename.
+pub(super) fn resolve_object_path(dir: &Path, raw: &str) -> Result<PathBuf> {
     let mac = raw.starts_with(':');
     let name = raw.replacen(':', "/", usize::from(mac));
     if !safe(&name) {
@@ -199,12 +211,7 @@ fn reference(scene: &[u8], dir: &Path, rest: &[u8], key: String) -> Result<Refer
             _ => sibling,
         };
     }
-    Ok(Reference {
-        key,
-        span: start..start + raw.len(),
-        path,
-        mac,
-    })
+    Ok(path)
 }
 
 #[derive(Default)]

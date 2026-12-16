@@ -370,6 +370,17 @@ pub trait OpDef: Send + Sync {
     /// The op on `ctx.input`. Values were read by [`OpDef::read`]; still
     /// re-check anything a script could have set out of range (SAFE-10).
     fn run(&self, ctx: &OpContext, values: &serde_json::Value) -> Result<Mesh>;
+    /// Like `run`, with the same input's shared allocation when available.
+    /// This lets a time-dependent operation memoize data from fixed input.
+    fn run_on_shared(
+        &self,
+        ctx: &OpContext,
+        values: &serde_json::Value,
+        input: Option<&Shared<Mesh>>,
+    ) -> Result<Mesh> {
+        let _ = input;
+        self.run(ctx, values)
+    }
 }
 
 /// The item ids held by a form's `Item` and `Items` fields.
@@ -403,7 +414,14 @@ pub trait TypedOp: Serialize + DeserializeOwned + Default + Send + Sync + 'stati
     fn field_unavailable(_key: &str, _values: &serde_json::Value) -> Option<String> {
         None
     }
+    fn scene_reads(_values: &serde_json::Value, _scene: &crate::Scene, _item: u64) -> Vec<f64> {
+        Vec::new()
+    }
     fn run(&self, ctx: &OpContext) -> Result<Mesh>;
+    fn run_on_shared(&self, ctx: &OpContext, input: Option<&Shared<Mesh>>) -> Result<Mesh> {
+        let _ = input;
+        self.run(ctx)
+    }
 }
 
 /// The table entry for a [`TypedOp`].
@@ -491,8 +509,19 @@ impl<T: TypedOp> OpDef for Typed<T> {
     fn field_unavailable(&self, key: &str, values: &serde_json::Value) -> Option<String> {
         T::field_unavailable(key, values)
     }
+    fn scene_reads(&self, values: &serde_json::Value, scene: &crate::Scene, item: u64) -> Vec<f64> {
+        T::scene_reads(values, scene, item)
+    }
     fn run(&self, ctx: &OpContext, values: &serde_json::Value) -> Result<Mesh> {
         Self::parse(values)?.run(ctx)
+    }
+    fn run_on_shared(
+        &self,
+        ctx: &OpContext,
+        values: &serde_json::Value,
+        input: Option<&Shared<Mesh>>,
+    ) -> Result<Mesh> {
+        Self::parse(values)?.run_on_shared(ctx, input)
     }
 }
 
@@ -577,6 +606,14 @@ impl OpDef for WithElement {
     }
     fn run(&self, ctx: &OpContext, values: &serde_json::Value) -> Result<Mesh> {
         self.inner.run(ctx, values)
+    }
+    fn run_on_shared(
+        &self,
+        ctx: &OpContext,
+        values: &serde_json::Value,
+        input: Option<&Shared<Mesh>>,
+    ) -> Result<Mesh> {
+        self.inner.run_on_shared(ctx, values, input)
     }
 }
 

@@ -5,7 +5,7 @@ use super::*;
 use std::fs;
 
 #[derive(Default)]
-pub(super) struct Batch {
+pub(in crate::interchange) struct Batch {
     inputs: BTreeMap<PathBuf, String>,
     outputs: Vec<(PathBuf, Vec<u8>)>,
 }
@@ -14,7 +14,7 @@ fn parent(p: &Path) -> Result<&Path> {
     p.parent().ok_or_else(|| "Expected a file path".into())
 }
 
-pub(super) fn path(p: &Path, ext: &str) -> Result<PathBuf> {
+pub(in crate::interchange) fn path(p: &Path, ext: &str) -> Result<PathBuf> {
     if !p.is_absolute()
         || !p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext))
         || p.to_str().is_none_or(|s| s.chars().any(char::is_control))
@@ -35,9 +35,30 @@ fn read(p: &Path) -> Result<Vec<u8>> {
 }
 
 impl Batch {
-    pub(super) fn read(&mut self, p: &Path) -> Result<Vec<u8>> {
-        let data = read(p)?;
-        let now = digest(&data);
+    pub(super) fn matches(&self, p: &Path, expected: &str) -> bool {
+        self.inputs.get(p).is_some_and(|digest| digest == expected)
+    }
+
+    pub(super) fn control(&mut self, p: &Path) -> Result<Vec<u8>> {
+        if !p.is_file() || p.is_symlink() {
+            return Err("Missing local observation record".into());
+        }
+        let bytes = operandi_files::read_whole(p, 4096)?;
+        self.remember(p, bytes)
+    }
+
+    pub(in crate::interchange) fn read(&mut self, p: &Path) -> Result<Vec<u8>> {
+        self.remember(p, read(p)?)
+    }
+
+    fn remember(&mut self, p: &Path, data: Vec<u8>) -> Result<Vec<u8>> {
+        self.watch(p, digest(&data))?;
+        Ok(data)
+    }
+
+    /// A caller that already read a dependency can pin its contents for
+    /// the last check immediately before publishing the staged sibling.
+    pub(in crate::interchange) fn watch(&mut self, p: &Path, now: String) -> Result<()> {
         if self
             .inputs
             .insert(p.into(), now.clone())
@@ -45,10 +66,10 @@ impl Batch {
         {
             return Err("Source changed during transfer".into());
         }
-        Ok(data)
+        Ok(())
     }
 
-    pub(super) fn add(&mut self, p: PathBuf, data: Vec<u8>) -> Result<()> {
+    pub(in crate::interchange) fn add(&mut self, p: PathBuf, data: Vec<u8>) -> Result<()> {
         if p.try_exists().map_err(|e| e.to_string())? || p.is_symlink() {
             return Err(format!("Choose a new file. {} exists", p.display()));
         }
@@ -56,7 +77,7 @@ impl Batch {
         Ok(())
     }
 
-    pub(super) fn publish(self) -> Result<()> {
+    pub(in crate::interchange) fn publish(self) -> Result<()> {
         let mut temps = Temps::default();
         for (p, data) in &self.outputs {
             let tmp = parent(p)?.join(format!(".link-{}", identity::unique()));
@@ -88,6 +109,10 @@ impl Drop for Temps {
             let _ = fs::remove_file(p);
         }
     }
+}
+
+pub(in crate::interchange) fn shot_sibling(p: &Path) -> Result<PathBuf> {
+    path(&sibling(p, &identity::unique(), "lws")?, "lws")
 }
 
 fn sibling(p: &Path, suffix: &str, ext: &str) -> Result<PathBuf> {
@@ -183,10 +208,6 @@ impl Link {
         }
         self.object = file.into();
         self.attach(shot, batch)?;
-        self.revision = self
-            .revision
-            .checked_add(1)
-            .ok_or("Link revision limit reached")?;
-        Ok(())
+        self.advance(&[])
     }
 }
