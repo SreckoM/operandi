@@ -784,6 +784,37 @@ fn the_wheel_zooms_the_hovered_view_not_the_last_clicked() {
 }
 
 #[test]
+fn work_plane_settings_allow_viewport_input() {
+    let (mut a, ctx) = one_view();
+    a.run(Command::Mode(Mode::Polygon));
+    a.editor.scene.selection.faces = vec![0].into();
+    a.show_plane = true;
+    let over = a.viewport_rect.center();
+    draw(&mut a, &ctx, SIZE, vec![Event::PointerMoved(over)]);
+    let before = a.camera.distance;
+    for _ in 0..3 {
+        draw(
+            &mut a,
+            &ctx,
+            SIZE,
+            vec![Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: vec2(0., 40.),
+                modifiers: Modifiers::NONE,
+            }],
+        );
+    }
+    assert!(a.camera.distance < before, "the viewport still zooms");
+
+    draw(&mut a, &ctx, SIZE, vec![key(Key::W)]);
+    assert_eq!(
+        a.editor.session.live.as_ref().map(|l| l.tool),
+        Some(Tool::Move)
+    );
+    assert!(a.show_plane, "Work Plane Settings stays open");
+}
+
+#[test]
 fn the_space_mouse_moves_the_hovered_view_and_stops_at_rest() {
     use crate::space_mouse::decode::{DeviceState, RawAxes};
     let (mut a, ctx) = quad();

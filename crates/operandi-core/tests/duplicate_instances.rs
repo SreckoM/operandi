@@ -234,8 +234,7 @@ fn editing_the_source_changes_the_instances() {
     let copy = e.scene.items[1].id;
     e.dispatch(Command::Mode(Mode::Polygon)).unwrap();
     e.scene.select_item(Some(source(&e)));
-    e.dispatch(Command::DeleteComponents).ok();
-    // Delete with nothing selected may refuse; edit directly instead.
+    // Edit the source's points directly.
     let before = e.scene.clone();
     e.scene.items[0].mesh.vertices[0] += DVec3::Y;
     e.scene.sync_instances(Some(&before));

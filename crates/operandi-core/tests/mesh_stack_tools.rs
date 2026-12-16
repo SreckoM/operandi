@@ -690,7 +690,7 @@ fn polygon_stack_bevel_options_share_the_direct_result_and_read_v1() {
         1,
         json!({"shift": 0.4, "inset": 0.1, "group": true}),
     );
-    assert_eq!(old.def().unwrap().version(), 2);
+    assert_eq!(old.def().unwrap().version(), 3);
     assert_eq!(old.values()["segments"], 1);
     assert_eq!(old.values()["autoWeld"], false);
     assert_eq!(old.values()["falloffShift"], true);

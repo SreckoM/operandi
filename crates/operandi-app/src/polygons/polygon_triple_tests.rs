@@ -147,6 +147,37 @@ fn expected(source: &Editor) -> Scene {
 }
 
 #[test]
+fn triple_with_no_selection_triangulates_all_polygons() {
+    let mut source = fixture();
+    source.scene.selection.faces.clear();
+    let active = source.scene.active().unwrap().id;
+    let unrelated = source.scene.items.iter().find(|i| i.id != active).unwrap();
+
+    let ctx = context();
+    let mut panel = app(&source);
+    let row = triple_button(&mut panel, &ctx);
+    click(&mut panel, &ctx, row.center());
+
+    let mesh = &panel.editor.scene.active().unwrap().mesh;
+    assert_eq!(mesh.faces.len(), 4, "{}", panel.status);
+    assert!(mesh.faces.iter().all(|face| face.vertices.len() == 3));
+    assert_eq!(panel.editor.scene.item(unrelated.id).unwrap(), unrelated);
+    assert!(panel.editor.scene.selection.faces.is_empty());
+    assert_eq!(panel.editor.history.undo.len(), 1);
+
+    let mut command = app(&source);
+    command.execute("poly.triple");
+    assert_eq!(
+        command.editor.scene, panel.editor.scene,
+        "{}",
+        command.status
+    );
+    command.execute("poly.triple");
+    assert_eq!(command.editor.scene, panel.editor.scene);
+    assert_eq!(command.editor.history.undo.len(), 1);
+}
+
+#[test]
 fn tri_001_panel_row_command_and_shift_t_give_equal_complete_results() {
     let source = fixture();
     let want = expected(&source);

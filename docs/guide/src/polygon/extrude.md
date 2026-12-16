@@ -8,7 +8,8 @@
 ## How to use
 
 1. Press **3** for Polygons and select the polygons.
-2. Press **Shift+X**, or click **Extrude**.
+2. Press **Shift+X**, or click **Extrude**. **Extent** starts at zero each time
+   you pick the tool.
 3. Drag anywhere in the view: the first drag makes the extrusion and moves it
    with the pointer (a click alone makes it in place). Then drag the handles,
    or type **Extent** and click **Apply**.

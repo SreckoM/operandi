@@ -1,5 +1,6 @@
-//! What the canvas draws over its boxes: the port fan's hollow dots and
-//! their label pills (NG-78, NG-94), the ✕ that removes an unwired mapped
+//! What the canvas draws over its boxes: the port fan's label pills beside
+//! the box's own dots and its "+" buttons (NG-78, NG-94; Sylvain,
+//! 2026-12-15), the ✕ that removes an unwired mapped
 //! port (NG-128b), and the drop shadow under a raised box (NG-76a).
 use super::geometry::ScreenGeometry;
 use super::model::{BoxId, Display, PortRef};
@@ -22,6 +23,11 @@ const SHADOW_OFFSET: [i8; 2] = [0, 6];
 const SHADOW_BLUR: u8 = 18;
 const SHADOW_SPREAD: u8 = 2;
 const SHADOW_ALPHA: u8 = 170;
+/// A fan button's circled "+": its radius and line width, and the space
+/// between it and its word, in points.
+const BUTTON_RADIUS: f32 = 7.;
+const BUTTON_STROKE: f32 = 1.5;
+const BUTTON_TEXT_GAP: f32 = 4.;
 /// The remove mark's radius and the space before it, in points (NG-128b:
 /// "a small round ✕").
 const REMOVE_RADIUS: f32 = 6.;
@@ -54,8 +60,9 @@ impl FanMarks {
     }
 }
 
-/// Every port fan that's up: a hollow dot in its type's shape and colour
-/// per port, with the port's name in a pill beside it, away from the box.
+/// Every port fan that's up: each of the box's own dots gets its port's
+/// name in a pill beside it, away from the box; a port with no dot (a
+/// "+") is a button.
 /// An unwired removable port gets a ✕ past its pill, or past its dot on
 /// an expanded box (NG-128b), unless `removes` is off (a wire is drawn).
 pub(crate) fn paint_fans(
@@ -86,8 +93,14 @@ pub(crate) fn paint_fans(
             }
             continue;
         }
-        super::paint::paint_dot(painter, dot.pos, radius, port.shape, port.colour, false);
         let label = port.label.as_deref().unwrap_or(&port.name);
+        if dot.button {
+            let r = paint_button(painter, p, dot.pos, dot.port.side, label);
+            marks
+                .hulls
+                .push((dot.port.node.clone(), r.expand(REMOVE_GAP)));
+            continue;
+        }
         let anchor = dot.pos + away * (radius + PILL_GAP);
         let align = match (away.x, away.y) {
             (x, _) if x < 0. => Align2::RIGHT_CENTER,
@@ -110,6 +123,38 @@ pub(crate) fn paint_fans(
             .push((dot.port.node.clone(), hull.expand(REMOVE_GAP)));
     }
     marks
+}
+
+/// A "+" button: a circled plus at `c`, its word after it (before it for
+/// an output under the box, so both words face inward); its screen rect.
+fn paint_button(
+    painter: &Painter,
+    p: &PaintStyle,
+    c: Pos2,
+    side: super::model::Side,
+    word: &str,
+) -> Rect {
+    let stroke = Stroke::new(BUTTON_STROKE, p.pill_border.gamma_multiply(2.));
+    painter.circle(c, BUTTON_RADIUS, p.pill_fill, stroke);
+    let arm = BUTTON_RADIUS * 0.55;
+    painter.line_segment([c - vec2(arm, 0.), c + vec2(arm, 0.)], stroke);
+    painter.line_segment([c - vec2(0., arm), c + vec2(0., arm)], stroke);
+    let gap = BUTTON_RADIUS + BUTTON_TEXT_GAP;
+    let (at, align) = match side {
+        super::model::Side::Input => (c + vec2(gap, 0.), Align2::LEFT_CENTER),
+        super::model::Side::Output => (c - vec2(gap, 0.), Align2::RIGHT_CENTER),
+    };
+    let text = painter.text(
+        at,
+        align,
+        word,
+        FontId::proportional(FAN_TEXT),
+        stroke.color,
+    );
+    text.union(Rect::from_center_size(
+        c,
+        vec2(BUTTON_RADIUS, BUTTON_RADIUS) * 2.,
+    ))
 }
 
 /// The small round ✕ centred at `c`; its screen rect.
@@ -166,4 +211,29 @@ pub(crate) fn paint_shadow(painter: &Painter, r: Rect, corner: CornerRadius) {
         color: Color32::from_black_alpha(SHADOW_ALPHA),
     };
     painter.add(shadow.as_shape(r, corner));
+}
+
+/// How much bigger than its dot the hover ring around a port is, in
+/// points, and its stroke (Sylvain, 2026-12-15: ports light up under the
+/// pointer, so it is clear what a press will grab).
+const HOVER_RING_GROW: f32 = 3.;
+const HOVER_RING_STROKE: f32 = 1.6;
+/// The hover glow's opacity inside the ring.
+const HOVER_GLOW: f32 = 0.35;
+
+/// The port under the pointer lights up: a soft accent glow and ring
+/// around its dot, drawn over everything else.
+pub(crate) fn paint_port_hover(
+    painter: &Painter,
+    geo: &ScreenGeometry,
+    p: &PaintStyle,
+    port: &PortRef,
+) {
+    let Some(at) = geo.port_pos(port) else {
+        return;
+    };
+    let zoom = geo.transform().zoom;
+    let r = (p.port_radius * zoom).max(p.port_min) + HOVER_RING_GROW;
+    painter.circle_filled(at, r, p.accent.gamma_multiply(HOVER_GLOW));
+    painter.circle_stroke(at, r, Stroke::new(HOVER_RING_STROKE, p.accent));
 }

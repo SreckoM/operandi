@@ -117,7 +117,8 @@ pub(crate) fn entries() -> Vec<Arc<dyn OpDef>> {
         "cRebuild.mOp",
         "Curve Rebuild",
         "Curves",
-        true,
+        // G5 (MFP-11): no Selection input; it rebuilds every curve.
+        false,
         vec![
             choice("ptMode", "Mode", &["Point Count", "Point Spacing"]),
             count("ptCount", "Point Count", 2, MAX_POINTS as u32),

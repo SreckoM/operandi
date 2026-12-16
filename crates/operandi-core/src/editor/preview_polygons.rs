@@ -169,10 +169,9 @@ impl Editor {
         if !scene.shows(item) || scene.selection.mode != Mode::Polygon {
             return Err("Select a visible mesh in Polygon mode".into());
         }
-        // Q-SS-04 (Jason, 2026-11-18): Scale follows the selected
-        // action centre; with none, the selection's centre. Origin
-        // is the item's own origin (as the command oracles); the
-        // world points of Element and Screen are taken into the item.
+        // Q-SS-04 (Jason, 2026-11-18): Scale follows the selected action
+        // centre. Origin uses the item's own origin. Element and Screen
+        // convert their world points to item space.
         let to_local = scene.world_matrix(item.id)?.inverse();
         let symmetry = self.active_symmetry();
         let point = |at: DVec3| crate::SmoothShiftPivot::Point {
@@ -188,6 +187,8 @@ impl Editor {
         let mirrored = symmetry.axis.is_some();
         let pivot = match (live.placed_centre, self.action_context.center) {
             (Some(at), _) => point(to_local.transform_point3(at)),
+            // #1503: Thicken tapers disconnected pieces in place by default.
+            (None, C::None) if live.tool == Tool::Thicken => crate::SmoothShiftPivot::Local,
             (None, C::Local) => crate::SmoothShiftPivot::Local,
             // Part (beyond Modo): each piece about its own centre,
             // as Local; Smooth Shift doesn't read the box spot yet.

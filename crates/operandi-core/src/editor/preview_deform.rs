@@ -213,10 +213,10 @@ impl Editor {
             {
                 options.range /= space.pixels_per_uv;
             }
-            let uv_proxy = uv_space
-                .and_then(|s| s.proxy.clone())
+            let uv_proxy = uv_space.and_then(|s| s.proxy.as_deref());
+            let mesh_connectivity = uv_proxy
                 .filter(|_| crate::uv_pipe::CONNECTIVITY == crate::uv_pipe::UvConnectivity::Mesh);
-            let pieces = |seeds: &[u32]| uv_proxy.as_ref().expect("checked").connected_in_3d(seeds);
+            let pieces = |seeds: &[u32]| mesh_connectivity.expect("checked").connected_in_3d(seeds);
             // The plan rides on the live parameters from frame to frame.
             let tear_off = uv_space.is_some_and(|space| space.tear_off);
             let same_tear_off = tear_off == live.params.uv.as_ref().is_some_and(|s| s.tear_off);
@@ -236,23 +236,29 @@ impl Editor {
                     // UVT-313: a selected piece uses all of its split
                     // corners as drag seeds. Without a selection, the
                     // picked element still drives Element Move.
-                    let selected = (tear_off && !scene.selection.faces.is_empty())
-                        .then(|| {
-                            crate::transform_vertices(scene)
-                                .map(|points| points.into_iter().collect())
-                        })
-                        .transpose()?;
-                    crate::tweak::tweak_plan_with(
+                    if uv_proxy.is_some_and(|proxy| !proxy.allows_tweak(grab.element)) {
+                        return Err("Element Move: press on a selected UV component".into());
+                    }
+                    let selected = uv_proxy.and_then(|proxy| proxy.selected_points.as_ref());
+                    let seeds = selected
+                        .filter(|_| tear_off)
+                        .map(|points| points.iter().copied().collect());
+                    let mut plan = crate::tweak::tweak_plan_with(
                         base_mesh,
                         world,
                         grab,
                         options,
                         symmetry,
-                        uv_proxy
+                        mesh_connectivity
                             .is_some()
                             .then_some(&pieces as crate::tweak::PieceFinder<'_>),
-                        selected,
-                    )?
+                        seeds,
+                    )?;
+                    // Range and connectivity may find points outside the UV selection.
+                    if let Some(points) = selected {
+                        plan.moves.retain(|(v, _)| points.contains(v));
+                    }
+                    plan
                 }
             };
             let item = scene.active_mut().ok_or("Select a mesh")?;

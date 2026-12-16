@@ -182,6 +182,37 @@ fn sc60_arrange_leaves_hand_placed_nodes_alone_unless_named() {
         .find(|n| n.key == format!("item:{a}"))
         .unwrap();
     assert_ne!([a_at.x, a_at.y], [500., 500.], "named, so arranged");
+    // Named nodes stay centred where they were (NG-212d).
+    let middle = |e: &Editor| {
+        let w = &e.scene.animation.rig.workspaces[0];
+        let xs = w.nodes.iter().map(|n| n.x);
+        let ys = w.nodes.iter().map(|n| n.y);
+        let (x0, x1) = (
+            xs.clone().fold(f32::MAX, f32::min),
+            xs.fold(f32::MIN, f32::max),
+        );
+        let (y0, y1) = (
+            ys.clone().fold(f32::MAX, f32::min),
+            ys.fold(f32::MIN, f32::max),
+        );
+        [(x0 + x1) / 2., (y0 + y1) / 2.]
+    };
+    ok(
+        &mut e,
+        &format!("operandi.rig.schematicPlace workspace:{ws} place:{{item:{a}@1000/1000}}"),
+    );
+    let before = middle(&e);
+    ok(
+        &mut e,
+        &format!(
+            "operandi.rig.schematicArrange workspace:{ws} nodes:{{item:{a},item:{b},piece:{m}}}"
+        ),
+    );
+    let after = middle(&e);
+    assert!(
+        (before[0] - after[0]).abs() < 0.01 && (before[1] - after[1]).abs() < 0.01,
+        "{before:?} vs {after:?}"
+    );
 }
 
 #[test]

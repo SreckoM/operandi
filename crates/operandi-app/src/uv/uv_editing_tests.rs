@@ -577,6 +577,53 @@ fn uvt131_element_move_drags_the_uv_point_under_the_pointer() {
 }
 
 #[test]
+fn uv_element_move_respects_component_selection() {
+    let ctx = Context::default();
+    let mut a = uv_app(&ctx);
+    uv_tear_off_strip(&mut a);
+    uv_tear_off_pick(&mut a, operandi_core::Component::Polygon(0));
+    let before = uvs(&a);
+    a.run(Command::Activate(Tool::Tweak));
+    draw(&mut a, &ctx, SIZE, vec![]);
+    let mut params = a.editor.session.live.as_ref().unwrap().params.clone();
+    params.tweak_options.mode = operandi_core::TweakMode::Polygon;
+    params.tweak_options.range = 1.;
+    a.run(Command::Preview(params));
+
+    let v = view(&a);
+    let outside = v.to_screen(v.rect, DVec2::new(0.6, 0.2));
+    drag(
+        &mut a,
+        &ctx,
+        outside,
+        outside + vec2(30., 0.),
+        Modifiers::NONE,
+    );
+    assert_eq!(
+        uvs(&a),
+        before,
+        "dragging an unselected polygon must do nothing"
+    );
+
+    let inside = v.to_screen(v.rect, DVec2::new(0.2, 0.2));
+    drag(
+        &mut a,
+        &ctx,
+        inside,
+        inside + vec2(30., 0.),
+        Modifiers::NONE,
+    );
+    let after = uvs(&a);
+    for (&moved, &original) in after[0].iter().zip(&before[0]) {
+        assert!((moved - original - DVec2::new(30. / v.zoom, 0.)).length() < 1e-3);
+    }
+    // The shared edge stays welded, but Range cannot move the other corners.
+    assert_eq!(after[1][0], after[0][1]);
+    assert_eq!(after[1][3], after[0][2]);
+    assert_eq!(after[1][1..3], before[1][1..3]);
+}
+
+#[test]
 fn smooth_started_in_a_uv_view_relaxes_uvs() {
     let ctx = Context::default();
     let mut a = uv_app(&ctx);

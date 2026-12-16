@@ -15,6 +15,9 @@
 
 Right-drag in the view to change **Range**.
 
+In a UV view, a component selection limits what you can grab and where
+**Range** can spread the move. Shared UV corners stay joined with **Tear Off** off.
+
 ## Properties
 
 | Name | What it does | Default |

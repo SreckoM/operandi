@@ -140,22 +140,34 @@ fn ng79_dots_keep_their_side_while_a_box_is_dragged() {
 }
 
 #[test]
-fn ng78_a_hovered_compact_box_fans_out_every_port_and_its_fan_dots_take_hits() {
+fn a_hovered_compact_box_labels_its_own_dots_and_shows_its_other_ports_as_buttons_under_it() {
     let model = compact_trio();
     let style = CanvasStyle::default();
     let fan = fan_ports(&model, &Fan::Box(BoxId::new("src")), &|_, _| true);
     let geo = ScreenGeometry::new(&model, &style, &at(1.)).with_fan(fan);
+    assert!(geo.fan_up(&BoxId::new("src")));
+    // "out" has dots on the box: its fan dot sits on one of them (a label,
+    // no new circle).
+    let out = dots_of(&geo, "src", "out");
+    let own: Vec<_> = out.iter().filter(|d| !d.2).map(|d| d.0).collect();
+    let labelled: Vec<_> = out.iter().filter(|d| d.2).map(|d| d.0).collect();
+    assert_eq!(labelled.len(), 1);
+    assert!(own.contains(&labelled[0]), "on the box's own dot");
+    // "spare" has no dot on the box: a button under it, at the
+    // downstream corner, that takes hits.
     let spare = dots_of(&geo, "src", "spare");
     assert_eq!(spare.len(), 1);
     let (p, edge, is_fan) = spare[0];
     assert!(is_fan);
-    assert_eq!(edge, Edge::Right);
-    assert!(p.x > 100., "outside the box's downstream edge");
-    assert!(geo.fan_up(&BoxId::new("src")));
+    assert_eq!(edge, Edge::Bottom);
+    assert!(
+        p.y > 30. && p.x > 50.,
+        "under the box, on its right half: {p:?}"
+    );
     assert_eq!(
         geo.port_at(p),
         Some(PortRef::new("src", "spare", Side::Output)),
-        "an unwired port can start a wire from its fan dot"
+        "a button can take a wire"
     );
 }
 
@@ -207,4 +219,18 @@ fn ng78_the_fan_stays_up_near_its_box_and_drops_further_away() {
     expanded.boxes[0].display = Display::Expanded;
     let geo = ScreenGeometry::new(&expanded, &style, &at(1.));
     assert_eq!(state.next_fan(&geo, Some(over)), Fan::None);
+}
+
+#[test]
+fn a_declared_port_with_no_wire_still_shows_hollow_on_its_default_edge() {
+    let mut model = compact_trio();
+    model.boxes[0].ports[1].declared = true;
+    let style = CanvasStyle::default();
+    let geo = ScreenGeometry::new(&model, &style, &at(1.));
+    let spare = dots_of(&geo, "src", "spare");
+    assert_eq!(spare.len(), 1, "shown although unwired");
+    assert_eq!(spare[0].1, Edge::Right, "outputs downstream");
+    assert!(!spare[0].2, "the box's own dot, not a fan dot");
+    let d = geo.dots().iter().find(|d| d.port.port == "spare").unwrap();
+    assert!(!d.wired, "hollow");
 }

@@ -4,8 +4,8 @@
 //! - [`UvSymmetry`]: the UV Symmetry layer: Off, U or V, and the line's
 //!   Center. In a UV view a tool's edit to a UV position is copied, mirrored
 //!   across the line, to its partner: the position at the mirrored place
-//!   (matched by place, as 3D symmetry matches by position). Never 3D
-//!   symmetry (UVT-136).
+//!   (matched by place, using the full polygon outline for a polygon
+//!   selection). Never 3D symmetry (UVT-136).
 //! - Center (button): welds UV positions lying on the line.
 //! - [`symmetrize`]: copies UVs between 3D mirror polygons, mirrored across
 //!   the UV line.
@@ -18,7 +18,7 @@
 use crate::uv_edit::UvAxis;
 use crate::{Mesh, Result};
 use glam::{DVec2, DVec3};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 /// How near a UV position must be to the mirrored place to be a partner.
 pub const PARTNER_TOLERANCE: f64 = 1e-5;
@@ -71,6 +71,12 @@ fn key(p: DVec2) -> (i64, i64) {
     (q(p.x), q(p.y))
 }
 
+fn nearby_keys((kx, ky): (i64, i64)) -> impl Iterator<Item = (i64, i64)> {
+    (-1..=1).flat_map(move |dx: i64| {
+        (-1..=1).filter_map(move |dy: i64| Some((kx.checked_add(dx)?, ky.checked_add(dy)?)))
+    })
+}
+
 /// Each point's partner in `start` (UV positions as (U, V, 0)): the point
 /// at its mirrored place, or `None`. A point on the line is its own.
 pub fn partners(start: &[DVec3], s: &UvSymmetry) -> Vec<Option<usize>> {
@@ -84,9 +90,7 @@ pub fn partners(start: &[DVec3], s: &UvSymmetry) -> Vec<Option<usize>> {
             let m = s.mirror(p.truncate());
             // Look at the cell and its neighbours, so rounding never hides
             // a partner sitting on a cell edge.
-            let (kx, ky) = key(m);
-            (-1..=1)
-                .flat_map(|dx| (-1..=1).map(move |dy| (kx + dx, ky + dy)))
+            nearby_keys(key(m))
                 .filter_map(|k| at.get(&k).copied())
                 .find(|&j| start[j].truncate().distance(m) <= PARTNER_TOLERANCE * 2.)
         })
@@ -97,31 +101,140 @@ pub fn partners(start: &[DVec3], s: &UvSymmetry) -> Vec<Option<usize>> {
 /// partner follows, mirrored; when both moved, the one that moved further
 /// drives (UVY-P02). Points on the line stay on it.
 pub fn mirror_edit(start: &[DVec3], moved: &mut [DVec3], s: &UvSymmetry) {
+    if s.axis.is_some() {
+        let pairs = partners(start, s);
+        apply_pairs(
+            start,
+            moved,
+            s,
+            pairs
+                .iter()
+                .enumerate()
+                .filter_map(|(i, p)| Some((i, (*p)?))),
+        );
+    }
+}
+
+fn apply_pairs(
+    start: &[DVec3],
+    moved: &mut [DVec3],
+    s: &UvSymmetry,
+    pairs: impl Iterator<Item = (usize, usize)> + Clone,
+) {
     let Some(axis) = s.axis else {
         return;
     };
     let i_axis = UvSymmetry::index(axis);
-    let pairs = partners(start, s);
     let shift: Vec<f64> = start
         .iter()
         .zip(moved.iter())
         .map(|(a, b)| a.distance_squared(*b))
         .collect();
     let before: Vec<DVec3> = moved.to_vec();
-    for (i, partner) in pairs.iter().enumerate() {
-        let Some(j) = *partner else {
-            continue;
-        };
-        if i == j {
-            // On the line: it may slide along it, not off it.
-            moved[i][i_axis] = s.center;
-            continue;
-        }
-        if shift[i] > shift[j] {
+    let mut strongest = shift.clone();
+    for (i, j) in pairs.clone() {
+        if i != j && shift[i] > strongest[j] {
             let m = s.mirror(before[i].truncate());
             moved[j] = DVec3::new(m.x, m.y, before[j].z);
+            strongest[j] = shift[i];
         }
     }
+    for (i, j) in pairs {
+        if i == j && strongest[i] > 0. {
+            // A moved point on the line may slide along it.
+            moved[i][i_axis] = s.center;
+        }
+    }
+}
+
+/// A polygon can share UV coordinates with other polygons without sharing
+/// UV points. Match complete reflected outlines to distinguish those copies.
+#[derive(Debug)]
+pub(crate) struct PolygonPartners {
+    pub symmetry: UvSymmetry,
+    pairs: Vec<(usize, usize)>,
+}
+
+impl PolygonPartners {
+    pub fn new(mesh: &Mesh, selected: &[u32], symmetry: UvSymmetry) -> Self {
+        let uv = |i: u32| mesh.vertices[i as usize].truncate();
+        let center = |ring: &[u32]| ring.iter().map(|&i| uv(i)).sum::<DVec2>() / ring.len() as f64;
+        // Use wider cells for the outline index so a match within the
+        // corner tolerance has its center in this cell or a neighbour.
+        let center_key = |p: DVec2| key(p * 0.5);
+        let mut by_center = HashMap::<_, Vec<_>>::new();
+        for face in mesh.faces.iter() {
+            let ring = face.vertices.as_slice();
+            by_center
+                .entry((ring.len(), center_key(center(ring))))
+                .or_default()
+                .push(ring);
+        }
+
+        let mut covered = vec![false; mesh.vertices.len()];
+        let mut pairs = BTreeSet::new();
+        for &f in selected {
+            let ring = &mesh.faces[f as usize].vertices;
+            let reflected: Vec<_> = ring.iter().map(|&i| symmetry.mirror(uv(i))).collect();
+            for &i in ring {
+                covered[i as usize] = true;
+            }
+            let mut matches = nearby_keys(center_key(symmetry.mirror(center(ring))))
+                .filter_map(|k| by_center.get(&(ring.len(), k)))
+                .flatten()
+                .filter_map(|&candidate| matched_ring(&reflected, candidate, uv));
+            // Stacked outlines can leave the partner ambiguous.
+            if let Some(partner) = matches.next()
+                && matches.next().is_none()
+            {
+                for (&i, j) in ring.iter().zip(partner) {
+                    let (i, j) = (i as usize, j as usize);
+                    covered[j] = true;
+                    pairs.extend([(i, j), (j, i)]);
+                }
+            }
+        }
+        // Falloff can also move points outside the selected and paired
+        // polygons. Keep their point-based symmetry.
+        for (i, j) in partners(&mesh.vertices, &symmetry).into_iter().enumerate() {
+            if let Some(j) = j
+                && !covered[i]
+                && !covered[j]
+            {
+                pairs.insert((i, j));
+            }
+            if covered[i]
+                && uv(i as u32).distance(symmetry.mirror(uv(i as u32))) <= PARTNER_TOLERANCE * 2.
+            {
+                pairs.insert((i, i));
+            }
+        }
+        Self {
+            symmetry,
+            pairs: pairs.into_iter().collect(),
+        }
+    }
+
+    pub fn mirror_edit(&self, start: &[DVec3], moved: &mut [DVec3]) {
+        apply_pairs(start, moved, &self.symmetry, self.pairs.iter().copied());
+    }
+}
+
+fn matched_ring(reflected: &[DVec2], ring: &[u32], uv: impl Fn(u32) -> DVec2) -> Option<Vec<u32>> {
+    for offset in 0..ring.len() {
+        // UV polygons can be wound in either direction.
+        for step in [1, ring.len() - 1] {
+            let ordered = (0..ring.len()).map(|i| ring[(offset + i * step) % ring.len()]);
+            if ordered
+                .clone()
+                .zip(reflected)
+                .all(|(i, p)| uv(i).distance(*p) <= PARTNER_TOLERANCE * 2.)
+            {
+                return Some(ordered.collect());
+            }
+        }
+    }
+    None
 }
 
 impl crate::Editor {

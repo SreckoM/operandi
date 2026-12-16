@@ -8,8 +8,10 @@
 1. Click **Add Loop** (or **Add Point**) on the **Edge** tool tab: it arms.
 2. Click an edge in the view. The new loop (or point) goes where you click;
    **Control**-click puts it in the middle of the edge.
-3. Hold after the click and slide to move it along the edge.
-4. Click the button again to disarm.
+3. Hold after the click and drag to move it along the edge.
+4. With **Add Loop**, click or drag again to move the current loop. To add
+   another loop, **Shift**-click an edge.
+5. Click the tool button again to finish.
 
 ## Options
 

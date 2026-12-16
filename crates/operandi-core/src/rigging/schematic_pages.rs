@@ -336,6 +336,50 @@ fn block(
         .collect()
 }
 
+/// The middle of `places`' top-left corners.
+fn middle<'a>(places: impl Iterator<Item = &'a [f32; 2]>) -> Option<[f32; 2]> {
+    let mut lo = [f32::MAX; 2];
+    let mut hi = [f32::MIN; 2];
+    let mut any = false;
+    for p in places {
+        any = true;
+        for i in 0..2 {
+            lo[i] = lo[i].min(p[i]);
+            hi[i] = hi[i].max(p[i]);
+        }
+    }
+    any.then(|| [(lo[0] + hi[0]) / 2., (lo[1] + hi[1]) / 2.])
+}
+
+/// `block`; when the line names its nodes (`nodes:`), shifted so the
+/// block's middle sits where those nodes' middle was (`before`).
+fn laid_out(
+    scene: &Scene,
+    keys: &BTreeSet<String>,
+    keep: &BTreeMap<String, [f32; 2]>,
+    m: &Metrics,
+    a: &Args,
+    before: &BTreeMap<String, [f32; 2]>,
+) -> Vec<(String, [f32; 2])> {
+    let mut out = block(scene, keys, keep, m);
+    if a.contains_key("nodes") {
+        recentre(&mut out, before);
+    }
+    out
+}
+
+/// Shifts `arranged` so its middle sits where those nodes' middle was.
+fn recentre(arranged: &mut [(String, [f32; 2])], before: &BTreeMap<String, [f32; 2]>) {
+    let old = middle(arranged.iter().filter_map(|(k, _)| before.get(k)));
+    let new = middle(arranged.iter().map(|(_, p)| p));
+    if let (Some(old), Some(new)) = (old, new) {
+        let d = [old[0] - new[0], old[1] - new[1]];
+        for (_, p) in arranged.iter_mut() {
+            *p = [p[0] + d[0], p[1] + d[1]];
+        }
+    }
+}
+
 /// `keys` laid out together by data flow, the block's top-left at the
 /// origin: places for nodes arriving where the user is looking (SC-13).
 pub fn arranged(scene: &Scene, keys: &[String], m: &Metrics) -> Vec<(String, [f32; 2])> {
@@ -664,44 +708,51 @@ pub fn run(e: &mut Editor, name: &str, a: &Args) -> Result<Option<Command>, Stri
                 Ok(w.nodes.len() != before)
             })?;
         }
-        "operandi.rig.schematicArrange" => {
-            let ws = workspace_arg(e, a)?;
-            let view = page(&e.scene, PageId::Saved(ws), &m);
-            let w = e
-                .scene
-                .animation
-                .rig
-                .workspaces
-                .iter()
-                .find(|w| w.id == ws)
-                .expect("checked");
-            // Named nodes, or every node not moved by hand (SC-60).
-            let chosen: BTreeSet<String> = match node_keys(e, a)? {
-                Some(keys) => keys
-                    .into_iter()
-                    .filter(|k| view.positions.contains_key(k))
-                    .collect(),
-                None => view
-                    .positions
-                    .keys()
-                    .filter(|k| !w.nodes.iter().any(|n| &n.key == *k && n.pinned))
-                    .cloned()
-                    .collect(),
-            };
-            let keep: BTreeMap<String, [f32; 2]> = view
-                .positions
-                .iter()
-                .filter(|(k, _)| !chosen.contains(*k) && view.saved.contains(*k))
-                .map(|(k, p)| (k.clone(), *p))
-                .collect();
-            let arranged = block(&e.scene, &chosen, &keep, &m);
-            e.anim_step("Arrange", |e| {
-                Ok(put(workspace_mut(&mut e.scene, ws), &arranged, false))
-            })?;
-        }
+        "operandi.rig.schematicArrange" => schematic_arrange(e, a, &m)?,
         _ => return Err(format!("Unknown command {name}")),
     }
     Ok(None)
+}
+
+/// `operandi.rig.schematicArrange` (SC-60): the named nodes, or every node
+/// not moved by hand, laid out again.
+fn schematic_arrange(e: &mut Editor, a: &Args, m: &Metrics) -> Result<(), String> {
+    let ws = workspace_arg(e, a)?;
+    let view = page(&e.scene, PageId::Saved(ws), m);
+    let w = e
+        .scene
+        .animation
+        .rig
+        .workspaces
+        .iter()
+        .find(|w| w.id == ws)
+        .expect("checked");
+    // Named nodes, or every node not moved by hand (SC-60).
+    let chosen: BTreeSet<String> = match node_keys(e, a)? {
+        Some(keys) => keys
+            .into_iter()
+            .filter(|k| view.positions.contains_key(k))
+            .collect(),
+        None => view
+            .positions
+            .keys()
+            .filter(|k| !w.nodes.iter().any(|n| &n.key == *k && n.pinned))
+            .cloned()
+            .collect(),
+    };
+    let keep: BTreeMap<String, [f32; 2]> = view
+        .positions
+        .iter()
+        .filter(|(k, _)| !chosen.contains(*k) && view.saved.contains(*k))
+        .map(|(k, p)| (k.clone(), *p))
+        .collect();
+    // Named nodes (the selection, or the whole page from the toolbar) stay
+    // centred where they were (NG-212d).
+    let arranged = laid_out(&e.scene, &chosen, &keep, m, a, &view.positions);
+    e.anim_step("Arrange", |e| {
+        Ok(put(workspace_mut(&mut e.scene, ws), &arranged, false))
+    })?;
+    Ok(())
 }
 
 /// `operandi.rig.workspaces`: the saved workspaces and their nodes as

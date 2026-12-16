@@ -3,7 +3,8 @@
 //! Both tools are activated from the Edges panel and then
 //! act on the edge under the pointer: a click on a highlighted edge adds a
 //! loop (or a point) where the pointer meets the edge; holding Ctrl places it
-//! at the middle ("Split at the Middle"). Each click is one undoable edit.
+//! at the middle ("Split at the Middle"). After the first loop, plain
+//! presses reposition it and Shift-presses start a new loop.
 //! The same geometry is callable with `edge.addLoop` / `edge.addPoint`, which
 //! act on the selected edges at `position:<0–1 or %>` (default 0.5).
 //! Holding the button after the click slides the new loop/point along the
@@ -14,13 +15,19 @@
 //! Tool Properties while a tool is armed. Add Loop's Split, Cap Sections
 //! and Gap reuse Loop Slice's engine (AL-Q02); its Keep Quads is a
 //! measured no-op (AL-Q01).
-//! Not built yet: repositioning the active one with later clicks. The tab is drawn from its form, `assets/forms/toolbox.edge.json`
+//! The tab is drawn from its form, `assets/forms/toolbox.edge.json`
 //! (layouts stage 3 batch 4); its Add Loop / Add Point rows run the
 //! `Add Loop` / `Add Point` commands.
 use crate::form::Unit;
 use crate::tool_form::{self as tf, ToolFields, ToolForm};
 use crate::*;
-use operandi_core::EdgeInsertOptions;
+use operandi_core::{Checkpoint, EdgeInsertOptions};
+use std::sync::{Arc, Weak};
+
+pub(crate) struct ActiveAddLoop {
+    edge: (u32, u32),
+    checkpoint: Weak<Checkpoint>,
+}
 
 /// Tool properties of Add Loop or Add Point. `position` is the percent of
 /// the last placement (AL-06: a click replaces it) and the default for
@@ -178,8 +185,10 @@ impl ToolFields for EdgeInsertFields {
             );
         if is_loop {
             add_loop_split_fields(&mut f, o);
+            f.note("Click an edge to start. Click or drag to move the loop. Shift-click adds another. Ctrl: middle.");
+        } else {
+            f.note("Click an edge to add; hold and drag to slide it. Ctrl: middle.");
         }
-        f.note("Click an edge to add; hold and drag to slide it. Ctrl: middle.");
         f
     }
     fn publish(app: &mut Operandi, s: InsertSettings) -> Result<()> {
@@ -494,6 +503,7 @@ impl Operandi {
     pub(crate) fn toggle_edge_click(&mut self, tool: EdgeClick) {
         if self.edge_click == Some(tool) {
             self.edge_click = None;
+            self.active_add_loop = None;
             self.status = format!("{} off", tool.label());
             return;
         }
@@ -502,6 +512,7 @@ impl Operandi {
             return;
         }
         self.edge_click = Some(tool);
+        self.active_add_loop = None;
         self.status = format!(
             "{}: click an edge (Ctrl: middle). Click the row again to finish.",
             tool.label()
@@ -556,10 +567,35 @@ impl Operandi {
         Some((a, b, if a <= b { t } else { 1. - t }))
     }
 
-    /// Viewport click while an Edge click tool is armed. Returns whether the
-    /// click was consumed.
-    /// Click with an armed Add Loop / Add Point. Returns whether the click
-    /// was taken, and the slide gesture to keep while the button is held.
+    /// UIC-77 starts the first loop on a picked edge. UIC-307 settles it
+    /// when another edit takes over. Shift starts a fresh cut explicitly.
+    pub(crate) fn edge_insert_press(
+        &mut self,
+        p: Pos2,
+        r: Rect,
+        modifiers: Modifiers,
+    ) -> (bool, Option<input::GestureKind>) {
+        let tool = EdgeClick::AddLoop;
+        if self.edge_click == Some(tool)
+            && !modifiers.shift
+            && let Some(((a, b), step)) = self.current_add_loop()
+        {
+            let Some(ends) = self.edge_screen_ends(&step.before, a, b, r) else {
+                return (true, None);
+            };
+            let middle = self.add_loop_settings.middle;
+            if middle || modifiers.ctrl {
+                self.replace_edge_insert(tool, (a, b), 0.5, p, true);
+            } else {
+                self.edge_insert_slide(tool, a, b, ends, p);
+            }
+            let slide = (!middle).then_some(input::GestureKind::EdgeInsert { tool, a, b, ends });
+            return (true, slide);
+        }
+        self.edge_click_at(p, r, modifiers.ctrl)
+    }
+
+    /// An Edge click starts a new cut or point on the picked edge.
     pub(crate) fn edge_click_at(
         &mut self,
         p: Pos2,
@@ -576,9 +612,13 @@ impl Operandi {
                 // Keep the new point off the edge ends.
                 let t = if middle { 0.5 } else { position_step(t) };
                 let options = settings.options_for(tool, middle);
-                let ends = self.edge_screen_ends(a, b, r);
+                let ends = self.edge_screen_ends(&self.editor.scene, a, b, r);
+                let mark = self.editor.history_mark();
                 let succeeded = self.run_ok(tool.command(a, b, t, options.clone()));
                 if succeeded {
+                    if tool == EdgeClick::AddLoop {
+                        self.remember_add_loop((a, b), mark);
+                    }
                     let placed = self.placed_t(a, b, t, &options);
                     self.insert_settings_mut(tool).position = placed * 100.;
                     let text = self.insert_readout(tool, a, b, placed);
@@ -602,9 +642,34 @@ impl Operandi {
         (true, None)
     }
 
-    fn edge_screen_ends(&self, a: u32, b: u32, r: Rect) -> Option<[(Pos2, f64); 2]> {
-        let item = self.editor.scene.active()?;
-        let matrix = self.editor.scene.world_matrix(item.id).ok()?;
+    fn remember_add_loop(&mut self, edge: (u32, u32), mark: u64) {
+        self.active_add_loop = self
+            .editor
+            .history
+            .undo
+            .last()
+            .filter(|step| step.mark > mark)
+            .map(|step| ActiveAddLoop {
+                edge,
+                checkpoint: Arc::downgrade(step),
+            });
+    }
+
+    fn current_add_loop(&self) -> Option<((u32, u32), &Checkpoint)> {
+        let active = self.active_add_loop.as_ref()?;
+        let step = self.editor.history.undo.last()?;
+        // The slide replaces exactly its own cut. A later edit, an undone
+        // edit in Redo or an unrecorded scene change settles the cut.
+        (!self.editor.session.has_active_task()
+            && self.editor.history.redo.is_empty()
+            && std::ptr::eq(active.checkpoint.as_ptr(), Arc::as_ptr(step))
+            && same_document(&self.editor.scene, &step.after))
+        .then_some((active.edge, step))
+    }
+
+    fn edge_screen_ends(&self, scene: &Scene, a: u32, b: u32, r: Rect) -> Option<[(Pos2, f64); 2]> {
+        let item = scene.active()?;
+        let matrix = scene.world_matrix(item.id).ok()?;
         let point = |v: u32| -> Option<DVec3> {
             Some(matrix.transform_point3(*item.mesh.vertices.get(v as usize)?))
         };
@@ -690,20 +755,46 @@ impl Operandi {
         let d = qb - qa;
         let s = ((p - qa).dot(d) / d.length_sq().max(1e-8)).clamp(0., 1.);
         let t = position_step(picking::span_world_parameter(&self.camera, s, za, zb));
+        self.replace_edge_insert(tool, (a, b), t, p, false);
+    }
+
+    fn replace_edge_insert(
+        &mut self,
+        tool: EdgeClick,
+        edge: (u32, u32),
+        t: f64,
+        p: Pos2,
+        middle: bool,
+    ) {
+        if tool == EdgeClick::AddLoop {
+            self.flush_camera_view();
+            if self.edge_click != Some(tool)
+                || self
+                    .current_add_loop()
+                    .is_none_or(|(active, _)| active != edge)
+            {
+                return;
+            }
+        }
+        let (a, b) = edge;
         let mut settings = self.insert_settings(tool).clone();
         // With Absolute Distance the drag sets Distance 1 (from the end it
         // measures from) instead of a percent.
-        if settings.options.absolute {
+        if settings.options.absolute && !middle {
             let length = self.edge_world_length(a, b);
             let from_start = if settings.options.from_end { 1. - t } else { t };
             settings.options.distance1 = from_start * length;
         }
-        let options = settings.options_for(tool, false);
+        let options = settings.options_for(tool, middle);
         let before = self.editor.scene.clone();
+        let mark = self.editor.history_mark();
         if !self.run_ok(Command::Undo) {
             return;
         }
         if self.run_ok(tool.command(a, b, t, options.clone())) {
+            if tool == EdgeClick::AddLoop {
+                self.remember_add_loop(edge, mark);
+            }
             let placed = self.placed_t(a, b, t, &options);
             settings.position = placed * 100.;
             *self.insert_settings_mut(tool) = settings;

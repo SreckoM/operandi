@@ -26,6 +26,10 @@ const COMPACT_MAX_W: f32 = 170.;
 /// side of the name, in page units.
 const TITLE_CHAR_W: f32 = 7.;
 const COMPACT_PAD: f32 = 14.;
+/// Space between a compact node's declared ports along its edge, in page
+/// units: room for a dot and a little air, so every port shows and can be
+/// grabbed (Sylvain, 2026-12-15).
+const COMPACT_PORT_STEP: f32 = 14.;
 
 /// Family colours for the header strip (NG-92; Q8: a short fixed list).
 /// Placeholders until the theme has tokens (NG-138), never the accent.
@@ -57,7 +61,10 @@ impl NodeLook<'_> {
     /// A compact node's size: as wide as its name.
     fn compact_size(&self, n: &Node) -> [f32; 2] {
         let w = n.label.chars().count() as f32 * TITLE_CHAR_W + 2. * COMPACT_PAD;
-        [w.clamp(COMPACT_MIN_W, COMPACT_MAX_W), COMPACT_H]
+        // Tall enough for the busier side's ports, one step apart.
+        let ports = n.inputs.len().max(n.outputs.len()) as f32;
+        let h = ((ports + 1.) * COMPACT_PORT_STEP).max(COMPACT_H);
+        [w.clamp(COMPACT_MIN_W, COMPACT_MAX_W), h]
     }
 
     /// The node `n` saved (or shown) with its top-left at `at`: compact on
@@ -243,6 +250,25 @@ impl Operandi {
         );
     }
 
+    /// `operandi.graph.portLinks value:on|off|toggle` (NG-127d): a view
+    /// setting, saved with the user's preferences.
+    pub(crate) fn graph_port_links_command(&mut self, rest: &str) {
+        let value = rest.trim().trim_start_matches("value:").trim();
+        let on = match value {
+            "on" => true,
+            "off" => false,
+            "toggle" => !self.ui_preferences.graph_port_links,
+            other => {
+                return self.graph_refuse(format!(
+                    "operandi.graph.portLinks: value is on, off or toggle, not \"{other}\""
+                ));
+            }
+        };
+        self.ui_preferences.graph_port_links = on;
+        self.save_ui_preferences();
+        self.status = format!("Port links {}", if on { "shown" } else { "hidden" });
+    }
+
     fn graph_refuse(&mut self, why: String) {
         self.status = why;
         self.last_failure = Some(self.status.clone());
@@ -279,6 +305,15 @@ impl Operandi {
             if ui.selectable_label(on, name).on_hover_text(tip).clicked() {
                 lines.push(format!("operandi.graph.orientation value:{value}"));
             }
+        }
+        let links = self.ui_preferences.graph_port_links;
+        let tip = "Show the dashed links between a nodegraph port's instances\noperandi.graph.portLinks value:toggle";
+        if ui
+            .selectable_label(links, "Port links")
+            .on_hover_text(tip)
+            .clicked()
+        {
+            lines.push("operandi.graph.portLinks value:toggle".into());
         }
     }
 }

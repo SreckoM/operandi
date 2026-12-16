@@ -132,6 +132,9 @@ pub struct UiPreferences {
     /// The rig Schematic's flow runs top to bottom instead of left to
     /// right (NG-44, `operandi.graph.orientation`).
     pub rig_vertical: bool,
+    /// Schematic pages draw nodegraph port links (NG-127d,
+    /// `operandi.graph.portLinks`). On by default.
+    pub graph_port_links: bool,
 }
 
 /// A Never delay saved by test builds before Auto-Hide Tool Tabs: read as
@@ -160,6 +163,7 @@ impl Default for UiPreferences {
             graph_lasso: false,
             graph_compact: true,
             rig_vertical: false,
+            graph_port_links: true,
         }
     }
 }

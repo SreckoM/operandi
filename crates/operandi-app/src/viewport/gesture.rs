@@ -190,7 +190,9 @@ impl Operandi {
                 self.session_handle_drag(*id, *base, g.start, pos, r)
             }
             input::GestureKind::EdgeInsert { tool, a, b, ends } => {
-                self.edge_insert_slide(*tool, *a, *b, *ends, pos)
+                if *tool != edge_panel::EdgeClick::AddLoop || pos != g.last {
+                    self.edge_insert_slide(*tool, *a, *b, *ends, pos);
+                }
             }
             input::GestureKind::Navigate(kind) => {
                 self.navigate_gesture(*kind, g.start, g.last, pos, r)

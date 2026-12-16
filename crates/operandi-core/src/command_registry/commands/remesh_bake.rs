@@ -494,9 +494,9 @@ pub(super) const COMMANDS: &[Entry] = &[
             &[],
         ).undo(),
     script("@ppi_vert_tear.py", Tools, "Starts the Tear tool.").tool(),
-    script("poly.split", Modeling, "Connects pairs of selected vertices of one polygon with new edges.")
+    script("poly.split", Modeling, "Connects consecutive selected vertices with a cut, adding points where it crosses shared edges on a flat surface.")
         .headless(
-            "Split the selected polygons along selected vertices.",
+            "Split polygons between consecutive selected vertices in Vertex mode.",
             &[],
         ).undo(),
     script("poly.quadruple", Modeling, "Turns polygons laid out as two rows into a row of quads.")

@@ -22,7 +22,7 @@
 | Name | What it does |
 |---|---|
 | **Offset** | How far the polygons move along their normals. |
-| **Scale** | Scales the moved polygons. |
+| **Scale** | Scales the moved polygons. With the **Action Center** set to **None**, Thicken scales each connected piece around its own center. Choose **Selection** to scale them together. |
 | **Max. Smoothing Angle** | Edges sharper than this keep their corners. |
 | **Thicken** | Keeps the original polygons too, as **Thicken** does. |
 | **Sharp** | Keeps sharp corners sharp. |

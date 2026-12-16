@@ -186,7 +186,8 @@ fn deleting_a_point_removes_its_quads_and_leaves_an_eight_sided_hole() {
 
 /// `delete` runs in every mode through one command: points and polygons
 /// through `DeleteComponents` (polygon Delete also drops points left
-/// unused), edges through Edge Remove; an empty selection refuses.
+/// unused), edges through Edge Remove; an empty selection deletes
+/// everything (#1502, "nothing selected = everything"), one undo step.
 #[test]
 fn delete_command_per_mode_is_one_undo_step() {
     let mut e = Editor::default();
@@ -198,12 +199,15 @@ fn delete_command_per_mode_is_one_undo_step() {
         e.scene.selection.mode = mode;
         e.scene.selection.vertices.clear();
         e.scene.selection.faces.clear();
-        let before = e.scene.clone();
+        let before = e.scene.active().unwrap().mesh.clone();
+        command_exec::run(&mut e, "delete", &none).unwrap();
+        let gone = &e.scene.active().unwrap().mesh;
         assert!(
-            command_exec::run(&mut e, "delete", &none).is_err(),
+            gone.vertices.is_empty() && gone.faces.is_empty(),
             "{mode:?}"
         );
-        assert_eq!(e.scene, before);
+        e.dispatch(Command::Undo).unwrap();
+        assert_eq!(e.scene.active().unwrap().mesh, before, "{mode:?}");
         e.scene.selection.vertices = vec![40].into();
         e.scene.selection.faces = vec![3].into();
         let start = e.scene.clone();

@@ -37,6 +37,11 @@ pub(super) const COMMANDS: &[Entry] = &[
         .args(&[arg("value", ArgType::Choice(&["horizontal", "vertical", "toggle"]), N)])
         .example("operandi.graph.orientation value:vertical")
         .ui(),
+    script("operandi.graph.portLinks", Items, "Shows or hides the dashed links between a nodegraph port's instances on the Schematic (NG-127d). A view setting: never saved in the scene, never an undo step.")
+        .operandi()
+        .args(&[arg("value", ArgType::Choice(&["on", "off", "toggle"]), N)])
+        .example("operandi.graph.portLinks value:off")
+        .ui(),
     script("operandi.graph.newWindow", Items, "Opens another Schematic window at the level of the panel last used, with Follow selection off, so it keeps that level.")
         .operandi()
         .ui(),

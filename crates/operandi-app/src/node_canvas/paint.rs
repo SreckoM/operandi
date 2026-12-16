@@ -56,6 +56,65 @@ pub(crate) enum Overlay {
     },
 }
 
+/// Port links' look (NG-127d): width, dash and gap in page units; how far
+/// their colour goes from the background towards white (10%, the same
+/// tint; Sylvain, 2026-12-16); and how many straight pieces draw a curve.
+const LINK_WIDTH: f32 = 4.;
+const LINK_DASH: f32 = 9.;
+const LINK_GAP: f32 = 6.;
+const LINK_LIGHTER: f32 = 0.1;
+const LINK_STEPS: usize = 32;
+
+/// `c` a fraction `t` of the way to white, keeping its tint.
+fn lighter(c: Color32, t: f32) -> Color32 {
+    let up = |v: u8| (v as f32 + (255. - v as f32) * t).round() as u8;
+    Color32::from_rgb(up(c.r()), up(c.g()), up(c.b()))
+}
+
+/// Points along a cubic curve, for a dashed line that follows it.
+fn curve_points(c: [Pos2; 4], steps: usize) -> Vec<Pos2> {
+    (0..=steps)
+        .map(|i| {
+            let t = i as f32 / steps as f32;
+            let u = 1. - t;
+            let w = [u * u * u, 3. * u * u * t, 3. * u * t * t, t * t * t];
+            pos2(
+                c.iter().zip(w).map(|(p, w)| p.x * w).sum(),
+                c.iter().zip(w).map(|(p, w)| p.y * w).sum(),
+            )
+        })
+        .collect()
+}
+
+/// The port links, under everything else (NG-127d): from the first box's
+/// downstream edge to the second's upstream edge, so they follow drags.
+fn paint_links(painter: &Painter, geo: &ScreenGeometry, style: &CanvasStyle) {
+    let zoom = geo.transform().zoom;
+    let rect = |id: &BoxId| geo.boxes().find(|(b, _)| &b.id == id).map(|(_, r)| r);
+    let vertical = style.orientation == super::dots::Orientation::Vertical;
+    let Some(bg) = style.paint.background else {
+        return;
+    };
+    let stroke = Stroke::new(LINK_WIDTH * zoom, lighter(bg, LINK_LIGHTER));
+    for (from, to) in &geo.model().links {
+        let (Some(a), Some(b)) = (rect(from), rect(to)) else {
+            continue;
+        };
+        // The same curve as a wire between the two (NG-130).
+        let curve = if vertical {
+            geo.curve_between(a.center_bottom(), Edge::Bottom, b.center_top(), Edge::Top)
+        } else {
+            geo.curve_between(a.right_center(), Edge::Right, b.left_center(), Edge::Left)
+        };
+        painter.extend(eframe::egui::Shape::dashed_line(
+            &curve_points(curve, LINK_STEPS),
+            stroke,
+            LINK_DASH * zoom,
+            LINK_GAP * zoom,
+        ));
+    }
+}
+
 /// `after_box` runs right after each shown box is drawn, so what a level
 /// adds on a box (the board's value cells and padlocks) is covered by the
 /// boxes above it, like the box's own text.
@@ -73,6 +132,7 @@ pub(crate) fn paint(
     if p.drag_under {
         paint_overlay(painter, geo, p, overlay);
     }
+    paint_links(painter, geo, style);
     paint_wires(painter, geo, p);
     paint_stubs(painter, geo, style);
     for (b, r) in geo.boxes().filter(|(b, _)| !b.hidden) {
@@ -208,9 +268,21 @@ fn paint_box(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canvas
     if b.raised {
         super::paint_fan::paint_shadow(painter, r, corner);
     }
-    // NG-78, 4: a hovered compact box dims behind its fan.
-    let dim = geo.fan_up(&b.id) && b.display == Display::Compact && !b.selected;
-    let fade = |c: Color32| if dim { c.gamma_multiply(DIM) } else { c };
+    // The fan labels the box's own dots, so the box no longer dims behind
+    // it (Sylvain, 2026-12-15, replacing NG-78, 4).
+    let fade = |c: Color32| c;
+    if b.display == Display::Pin {
+        // Only its dot and the level's label; selected, a faint outline.
+        if b.selected {
+            painter.rect_stroke(
+                r,
+                corner,
+                Stroke::new(OUTLINE, p.accent),
+                StrokeKind::Outside,
+            );
+        }
+        return;
+    }
     painter.rect_filled(r, corner, fade(b.look.fill));
     if b.display == Display::Compact {
         paint_compact(painter, geo, p, b, r, &fade);
@@ -266,8 +338,6 @@ fn paint_box(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canvas
     paint_ports(painter, geo, p, b);
 }
 
-/// How bright a dimmed box is next to its normal look (NG-78, 4).
-const DIM: f32 = 0.5;
 /// The family strip's height at zoom 1, in points (NG-92).
 const STRIP_H: f32 = 3.;
 
@@ -418,7 +488,8 @@ fn paint_ports(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canv
     let zoom = geo.transform().zoom;
     let label_size = p.label.at(zoom).filter(|_| zoom >= p.label_min_zoom);
     let box_label_colour = p.label_colour.unwrap_or(b.look.text);
-    for port in &b.ports {
+    // Buttons are drawn by the fan painter (`paint_fan::paint_button`).
+    for port in b.ports.iter().filter(|p| !p.button) {
         let base = match port.side {
             Side::Output => p.output_radius.unwrap_or(p.port_radius),
             Side::Input => p.port_radius,

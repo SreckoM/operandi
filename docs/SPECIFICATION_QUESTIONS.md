@@ -10209,7 +10209,9 @@ node definitions (no behaviour spec; the plan is Jason's A31 approval).
   object transform, so Instance Mirror uses a negative X scale (DX-34).
   GUI check 7 confirms it.
 - **DXQ-3 answered (the maintainer, 2026-11-20: OK):** Symmetrize uses the
-  whole mesh and clears a component selection (DX-43).
+  whole mesh and clears a component selection (DX-43). **Replaced
+  2026-12-16** by the research addendum DX-43a..i (#1506): a polygon
+  selection is the region; Vertex/Edge selections change nothing.
 - **DX-Q4 Symmetrize plane** is in the item's own space (like Symmetry's
   Symmetrize), not world space.
 
@@ -12055,7 +12057,7 @@ One shared layer, `operandi_core::haul::Feel` (Jason: "fix the feel globally for
 - **TLM-04 action centre per tool.** AC-3 says Rotate's action centre doesn't change Move's. Operandi keeps one action centre for all tools (AC rules; its Last Selected default is already remembered across restarts), so only each tool's own options are per tool. Starting state: Rotate with Origin, then pick Move. Unclear: is the action centre really kept per toolbar entry, or is AC-3 a reading of the stored tool records?
 - **TLM-04 toolbar preset rows.** A preset row (Soft Move, Scale Absolute, the Duplicate rows ...) starts from the row's values every time and its drop isn't kept as the tool's memory. Unclear: does each row keep its own last values?
 - **TLM2-Q2 typing into a fresh primitive (provisional, 2026-12-15).** Spec tool-memory-2026-12-15 (TLM2-02) says picking shows and changes nothing. Operandi: a value typed into a picked Cube, Sphere or Cylinder before the first drag only changes the panel; Apply or a drag makes it (until now a typed value drew it at once at the remembered place). Unclear: does the reference's UI panel create it at once? (Scripted value changes didn't.)
-- **TLM-06 / TLM-Q1 amounts.** (TLM2-04 says the reference keeps the amount in the panel but never applies it on pick; Operandi still shows it at rest, which the spec allows.) Move, Rotate, Scale, Transform, Tweak, Push, Edge and Vertex Slide, Edge Weight and Edge Relax start each use with no amount; every other tool (Bevel, Inset, Extrude, Bend ...) keeps its amounts as AC-1 shows. Confirm the list.
+- **TLM-06 / TLM-Q1 amounts.** (TLM2-04 says the reference keeps the amount in the panel but never applies it on pick; Operandi still shows it at rest, which the spec allows.) Move, Rotate, Scale, Transform, Tweak, Push, Edge and Vertex Slide, Edge Weight and Edge Relax start each use with no amount. Polygon Extrude also starts each use with zero Extent (#1462). Every other tool (Bevel, Inset, Bend ...) keeps its amounts as AC-1 shows. Confirm the list.
 - **Not built yet:** Lock (TLM-12, TLM-Q2), the shared Lock UVs / Update Morphs switches (TLM-05: Operandi has no such shared switches yet), falloff settings per falloff type beyond Linear and Radial, and sculpt brush values (TLM-Q3; the sculpt panel keeps its own settings file).
 
 ### Edge Bevel Square corners (EBQ-01..09, 2026-12-14, provisional)
@@ -12080,3 +12082,47 @@ One shared layer, `operandi_core::haul::Feel` (Jason: "fix the feel globally for
 
 - **PNM-02..04.** With no mesh selected (nothing, or a camera, light or locator), a primitive builds in the last selected mesh (VP-04), also in Item mode. Operandi selects that mesh again; the reference keeps the other item selected (PNM-Q1, not built: the tools edit the selected item).
 - **PNM-D1 (the maintainer, 2026-12-15, departure).** With no last mesh, the reference refuses ("No active mesh"). Operandi makes a new **Mesh** item as its own "New Mesh" step when the tool is picked, so the button never looks dead; the shape still draws only on the first drag or Apply. If the tool closes with nothing drawn and "New Mesh" is still the newest step, the mesh and its step go. A Unit shape added to the existing mesh (Plane, Teapot, Ctrl-click) makes the mesh in its own one step.
+
+### Transform Effector handles (deformers-vs-meshops DVM-01..03, 2026-12-16, provisional)
+
+- **TEH-01 (built).** With a Transform Effector step picked and no tool on, the view shows the effector's place (Center + Position). W, E and R (and the Move, Rotate and Scale buttons and menu entries) show Move, Rotate or Scale handles there instead of starting the tool on the mesh; dragging one edits Position, Rotation or Scale live, one undo step per drag. Space, Q or Esc put the handles away. Move arrows and rings follow the mesh's axes; Scale follows the effector's turn (its Scale is applied before its Rotation).
+- **TEH-Q1 (not built).** In the reference the effector is its own item (DVM-01, DVM-14): listed in the Items list, keyable, moved with the ordinary item tools, and the step only names it. Operandi keeps the effector's placement on the step. Making it an item changes the Mesh Stack's selection rules (the stack follows the selected mesh) and saved scenes; it waits for the maintainer's call.
+- **TEH-Q2.** Rotate Effector has no handles yet (its Angle and Axis don't map onto rings one to one).
+
+## Bug batch 2026-12-15-d (#1502, #1505, #1506)
+
+- **#1502 Delete with nothing selected:** in Vertex, Edge or Polygon mode
+  Delete removes the whole active mesh (polygons, curves, loose points,
+  hidden ones too), the shared "nothing selected = everything" rule. An
+  empty mesh is refused.
+- **#1505:** hidden points and edges no longer light up or pick (HID-03
+  extended to Vertex and Edge mode picking).
+- **DX-43-Q3 Topology with a selection** (provisional): Topology on keeps
+  to the whole mesh; the addendum measured Topology off only.
+- **DX-43-Q4 Weld onto a third polygon** (provisional): the reference
+  welds a selected half's copy to on-plane points an unselected removed-side
+  polygon also uses (case U, 21/12). Operandi's meshes can't put three
+  polygons on one edge, so the copy keeps its own on-plane points there
+  (24/12, as Merge off).
+- **DX-43-Q1/Q2** (hidden or locked polygons in a selection; other axes and
+  offsets) stay open as the addendum lists them.
+
+
+## Mesh op inputs (meshops full pass 2026-12-16, GAPS G4/G5, MFP-11/12)
+
+- **G4.** Thicken and Primitive Slice have a Falloffs slot. Thicken weighs
+  its shift as Smooth Shift does; Primitive Slice adds points, so its row
+  says it isn't shaped yet, like the other slices (MSF-10).
+- **G5.** Symmetrize (polygons, DX-43a region) and Hard Edge Convert
+  (edges) gained a Selection input. Curve Sweep, Curve Fill, Curve Rebuild,
+  Transform UV Map and Set Vertex Normals lost theirs and work on the whole
+  mesh; a Selection link left in an older file is kept but unused, and the
+  row says so (results of such files change).
+- **MFP-Q6 Hard Edge Convert with a Selection** (provisional): only the
+  chosen edges become hard; Remove Normal Map and Remove Smoothing Groups
+  still act on the whole mesh. Not measured.
+- **MFP-Q7 Geodesic Weight's start points** (kept, provisional): the
+  reference forms no Selection link on it, but the spec doesn't say which
+  points it measures from. Operandi's mesh carries no selection down the
+  stack, so without its Selection input the op would do nothing; it keeps
+  the input until Research answers.

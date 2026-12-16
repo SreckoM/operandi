@@ -6,8 +6,10 @@
 //! the kept half on the plane. With Topology on, points move to mirror
 //! their partners instead (the Symmetry Symmetrize's points engine).
 //!
-//! DX-43 (DXQ-3, the maintainer's OK 2026-11-20): the whole active mesh
-//! is used; a component selection is ignored and cleared.
+//! DX-43a..i (research addendum 2026-12-16, #1506, replacing the old
+//! whole-mesh DX-43): with polygons selected only they are symmetrized
+//! (symmetrize_region.rs); a Vertex or Edge selection leaves the mesh as
+//! it is; with nothing selected the whole active mesh is used.
 //! The plane is in the mesh item's own space, like Symmetry's Symmetrize.
 use crate::{Mesh, Result, Scene, SymmetrizeSide, Symmetry};
 use glam::DVec3;
@@ -86,14 +88,25 @@ pub fn cut_at_plane(mesh: &Mesh, symmetry: Symmetry) -> Result<Mesh> {
     Ok(out)
 }
 
-/// The tool's result on the active mesh of `scene` (the whole mesh, DX-43).
+/// The tool's result on the active mesh of `scene`: the selected polygons,
+/// or the whole mesh with nothing selected (DX-43a).
 pub(crate) fn preview(scene: &mut Scene, o: &Symmetrize) -> Result<()> {
+    use crate::transforms::symmetrize_region::{Region, region, symmetrize_selected};
     let symmetry = o.symmetry()?;
     let item = scene.active().ok_or("Select a mesh for Symmetrize")?;
     if !item.is_mesh() || item.mesh.faces.is_empty() {
         return Err("Select a mesh with polygons for Symmetrize".into());
     }
-    // DX-43: a component selection is ignored.
+    match region(scene) {
+        // DX-43b: a Vertex or Edge selection changes nothing.
+        Region::Nothing => return Ok(()),
+        // Topology moves points to mirror their partners; it keeps to the
+        // whole mesh (provisional, DX-43-Q3).
+        Region::Polygons(faces) if !o.topology => {
+            return symmetrize_selected(scene, symmetry, o.direction, o.merge, &faces);
+        }
+        _ => {}
+    }
     scene.clear_components();
     if o.topology {
         return scene.symmetrize(symmetry, o.direction);

@@ -271,27 +271,7 @@ impl Symmetry {
         if !negative && !positive {
             return Ok((mesh, Creation::Itself));
         }
-        {
-            let a = &mesh.attributes;
-            let simple = a.typed_maps.is_empty()
-                && a.vertex_sets.is_empty()
-                && a.polygon_sets.is_empty()
-                && a.edge_sets.is_empty()
-                && a.point_uvs.is_empty()
-                && a.corner_weights.is_empty()
-                && a.corner_colors.is_empty()
-                && a.extrude_edge_uses.is_empty()
-                && a.relative_morphs.is_empty()
-                && a.creases.is_empty()
-                && a.uv_records.is_empty()
-                && a.corner_normals.is_empty()
-                && a.point_weights.is_empty()
-                && a.point_colors.is_empty()
-                && a.smoothing_labels.is_empty();
-            if !simple {
-                return Err("Symmetry can't mirror this tool's extra mesh data yet".into());
-            }
-        }
+        check_mirrorable(&mesh)?;
         let n = mesh.vertices.len();
         // Seam points map to themselves; the others get a mirrored copy.
         let mut mirrored_of = vec![0u32; n];
@@ -556,6 +536,29 @@ pub fn unpaired_points(mesh: &Mesh, symmetry: Symmetry, tolerance: f64) -> Vec<u
             }
         })
         .collect()
+}
+/// Refuses a mesh carrying extra data the mirror can't copy yet.
+pub(crate) fn check_mirrorable(mesh: &Mesh) -> Result<()> {
+    let a = &mesh.attributes;
+    let simple = a.typed_maps.is_empty()
+        && a.vertex_sets.is_empty()
+        && a.polygon_sets.is_empty()
+        && a.edge_sets.is_empty()
+        && a.point_uvs.is_empty()
+        && a.corner_weights.is_empty()
+        && a.corner_colors.is_empty()
+        && a.extrude_edge_uses.is_empty()
+        && a.relative_morphs.is_empty()
+        && a.creases.is_empty()
+        && a.uv_records.is_empty()
+        && a.corner_normals.is_empty()
+        && a.point_weights.is_empty()
+        && a.point_colors.is_empty()
+        && a.smoothing_labels.is_empty();
+    if !simple {
+        return Err("Symmetry can't mirror this tool's extra mesh data yet".into());
+    }
+    Ok(())
 }
 
 /// SYM-SEL-05 / SYM-B2-02: matching tolerance. It changes when the mesh is

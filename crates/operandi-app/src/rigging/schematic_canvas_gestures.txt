@@ -55,10 +55,13 @@
 ## drag from an output onto empty space does nothing
   status "Ready", item Some(3), lit nodes 1, lit wires 0, Delete Wire false
   piece at Some(("320.00", "46.00")), zoom Some("1.0000")
-## drag from an input moves its node
-  frame 4: operandi.rig.schematicPlace workspace:6 place:piece:4@330/40
+## drag from an input draws a wire, not a move
   status "Ready", item Some(3), lit nodes 1, lit wires 0, Delete Wire false
-  piece at Some(("350.00", "86.00")), zoom Some("1.0000")
+  piece at Some(("320.00", "46.00")), zoom Some("1.0000")
+## drag from an input onto an output wires a link
+  frame 4: operandi.rig.modifierSet piece:4 inputs:A=1:pos.X
+  status "Ready", item Some(3), lit nodes 1, lit wires 0, Delete Wire false
+  piece at Some(("320.00", "46.00")), zoom Some("1.0000")
 ## a drag pressed on a port but started off it
   status "Ready", item Some(3), lit nodes 1, lit wires 0, Delete Wire false
   piece at Some(("320.00", "46.00")), zoom Some("1.0000")

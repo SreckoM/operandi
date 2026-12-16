@@ -520,6 +520,21 @@ fn m15_native_digit_provenance_prevents_keypad_mode_alias() {
     }
 }
 #[test]
+fn digit_keys_switch_to_pivot_and_center_modes() {
+    for (digit, key_code, mode) in [(6, Key::Num6, Mode::Pivot), (7, Key::Num7, Mode::Center)] {
+        let mut a = box_app();
+        let ctx = Context::default();
+        a.native_numbers = vec![native::NumberKey {
+            digit,
+            keypad: false,
+            pressed: true,
+        }];
+        draw(&mut a, &ctx, vec2(1440., 900.), vec![key(key_code)]);
+        assert_eq!(a.editor.scene.selection.mode, mode, "key {digit}");
+    }
+}
+
+#[test]
 fn m15_keypad_views_toggle_opposites_without_component_mode_changes() {
     let mut a = box_app();
     let ctx = Context::default();

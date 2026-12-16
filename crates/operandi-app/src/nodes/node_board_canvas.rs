@@ -145,6 +145,7 @@ pub(crate) fn board_canvas(
         nav: &SimpleNav,
         accepts: &accepts,
         tool: None,
+        outside_wire: None,
     };
     // Value cells and padlocks are drawn with each box, so a box above
     // covers them as it covers the box (as the board did before the move).
@@ -311,6 +312,7 @@ pub(crate) fn board_model(board: &Board, selected: Option<&str>) -> CanvasModel 
         boxes,
         wires,
         stubs,
+        links: vec![],
     }
 }
 
@@ -400,6 +402,8 @@ fn input_port(board: &Board, b: &NodeBox, k: usize, s: &Socket) -> Port {
         drag,
         drops_ignored: s.target.is_none(),
         removable: false,
+        declared: false,
+        button: false,
     }
 }
 
@@ -423,6 +427,8 @@ fn output_port(b: &NodeBox, k: usize, name: &str) -> Port {
         drag,
         drops_ignored: true,
         removable: false,
+        declared: false,
+        button: false,
     }
 }
 

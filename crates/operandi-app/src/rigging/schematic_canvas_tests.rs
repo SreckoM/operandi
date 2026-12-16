@@ -378,6 +378,12 @@ impl Rig {
         let m = Metrics::default();
         let y = m.port_y(n, port, output).expect(port);
         let corner = self.node_screen(key).expect(key);
+        if port == ADD {
+            // The IN / OUT "+" buttons sit in the bottom row, inset from
+            // the corners by `BUTTON_IN` plus their radius (dots.rs).
+            let inset = 8. + 7.;
+            return corner + vec2(if output { m.node_w - inset } else { inset }, y);
+        }
         corner + vec2(if output { m.node_w } else { 0. }, y)
     }
 
@@ -637,9 +643,15 @@ fn scripts() -> Vec<Script> {
                 drag(r, l, PointerButton::Primary, a, e);
             },
         ),
-        ("drag from an input moves its node", |r, l| {
+        // Inputs draw wires too (Sylvain, 2026-12-16): the node stays.
+        ("drag from an input draws a wire, not a move", |r, l| {
             let a = r.port(&r.piece_key(), "A", false) + vec2(3., 0.);
             drag(r, l, PointerButton::Primary, a, a + vec2(30., 40.));
+        }),
+        ("drag from an input onto an output wires a link", |r, l| {
+            let a = r.port(&r.piece_key(), "A", false);
+            let b = r.port(&r.item(0), "pos.X", true);
+            drag(r, l, PointerButton::Primary, a, b);
         }),
         ("a drag pressed on a port but started off it", |r, l| {
             // Pressed on the output, moving left into the node: the drag

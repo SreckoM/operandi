@@ -3,8 +3,8 @@ Vertices
 Edges
 [x] Polygons
 Items
-Center
-Pivot
+Center	7
+Pivot	6
 Materials	4
 > Polygon Tag Type
   [x] Material
@@ -52,8 +52,8 @@ Vertices
 Edges
 [x] Polygons
 Items
-Center
-Pivot
+Center	7
+Pivot	6
 Materials	4
 > Polygon Tag Type
   [x] Material
@@ -101,8 +101,8 @@ Vertices
 Edges
 [x] Polygons
 Items
-Center
-Pivot
+Center	7
+Pivot	6
 Materials	4
 > Polygon Tag Type
   [x] Material
@@ -150,8 +150,8 @@ Vertices
 Edges
 [x] Polygons
 Items
-Center
-Pivot
+Center	7
+Pivot	6
 Materials	4
 > Polygon Tag Type
   [x] Material
@@ -199,8 +199,8 @@ Vertices
 Edges
 Polygons
 [x] Items
-Center
-Pivot
+Center	7
+Pivot	6
 Materials	4
 > Polygon Tag Type
   [x] Material
@@ -248,8 +248,8 @@ Vertices
 Edges
 [x] Polygons
 Items
-Center
-Pivot
+Center	7
+Pivot	6
 Materials	4
 > Polygon Tag Type
   [x] Material
@@ -297,8 +297,8 @@ Vertices (greyed: Finish the open dialog, menu or drag first)
 Edges (greyed: Finish the open dialog, menu or drag first)
 [x] Polygons (greyed: Finish the open dialog, menu or drag first)
 Items (greyed: Finish the open dialog, menu or drag first)
-Center (greyed: Finish the open dialog, menu or drag first)
-Pivot (greyed: Finish the open dialog, menu or drag first)
+Center	7 (greyed: Finish the open dialog, menu or drag first)
+Pivot	6 (greyed: Finish the open dialog, menu or drag first)
 Materials	4 (greyed: Finish the open dialog, menu or drag first)
 > Polygon Tag Type
   [x] Material (greyed: Finish the open dialog, menu or drag first)
@@ -346,8 +346,8 @@ Vertices
 Edges
 [x] Polygons
 Items
-Center
-Pivot
+Center	7
+Pivot	6
 Materials	4
 > Polygon Tag Type
   [x] Material

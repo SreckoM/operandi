@@ -202,8 +202,22 @@ impl Operandi {
         // Points pick where they show: on the smooth surface.
         let shown = self.shown_points(item);
         let point = |v: u32| matrix.transform_point3(shown[v as usize]);
+        // #1505, HID-03: hidden points and edges aren't drawn, so they
+        // don't light up or pick; what shares their place stays reachable.
+        let protection = (!item.elements.hidden.is_empty())
+            .then(|| operandi_core::Protection::of(&item.mesh, &item.elements))
+            .flatten();
+        let point_hidden = |v: u32| {
+            protection
+                .as_ref()
+                .is_some_and(|p| p.vertex_hidden.get(v as usize).copied().unwrap_or(false))
+        };
+        let edge_hidden = |a: u32, b: u32| protection.as_ref().is_some_and(|p| p.edge_hidden(a, b));
         if mode == Mode::Vertex {
             for v in 0..item.mesh.vertices.len() as u32 {
+                if point_hidden(v) {
+                    continue;
+                }
                 let world = point(v);
                 if let Some((q, _)) = projector.project(world)
                     && reach.contains(q)
@@ -227,6 +241,9 @@ impl Operandi {
             if let Some(surface) = self.subdivision_cache.smooth(item) {
                 for ((a, b), (wa, wb)) in surface.all_edge_paths() {
                     on_surface.insert((a, b));
+                    if edge_hidden(a, b) {
+                        continue;
+                    }
                     let (wa, wb) = (matrix.transform_point3(wa), matrix.transform_point3(wb));
                     if let (Some((qa, za)), Some((qb, zb))) =
                         (projector.project(wa), projector.project(wb))
@@ -242,6 +259,9 @@ impl Operandi {
             let on_curve = crate::view::curve_edges::curve_edge_pieces(&item.mesh, |_| true);
             for (&(a, b), piece) in &on_curve {
                 on_surface.insert((a, b));
+                if edge_hidden(a, b) {
+                    continue;
+                }
                 let operandi_core::curve_edge_pieces::EdgePiece::Curve(points) = piece else {
                     if matches!(piece, operandi_core::curve_edge_pieces::EdgePiece::Straight) {
                         on_surface.remove(&(a, b));
@@ -260,7 +280,7 @@ impl Operandi {
                 }
             }
             for &(a, b) in edges.iter() {
-                if on_surface.contains(&(a.min(b), a.max(b))) {
+                if on_surface.contains(&(a.min(b), a.max(b))) || edge_hidden(a, b) {
                     continue;
                 }
                 if let (Some((qa, za)), Some((qb, zb))) =

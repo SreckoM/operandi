@@ -58,6 +58,7 @@ impl Level {
                     nav: &SimpleNav,
                     accepts: &accepts,
                     tool: None,
+                    outside_wire: None,
                 };
                 out = Some(show(ui, &mut self.state, &mut self.view, &input));
             });
@@ -394,6 +395,7 @@ fn paint_once(model: &CanvasModel, style: &CanvasStyle, zoom: f32) -> Vec<Shape>
                 nav: &SimpleNav,
                 accepts: &accepts,
                 tool: None,
+                outside_wire: None,
             };
             show(ui, &mut CanvasState::default(), &mut view, &input);
         });
@@ -528,6 +530,7 @@ fn show_fitting_frames_before_the_frame() {
                 nav: &SimpleNav,
                 accepts: &accepts,
                 tool: None,
+                outside_wire: None,
             };
             let out = show_fitting(
                 ui,

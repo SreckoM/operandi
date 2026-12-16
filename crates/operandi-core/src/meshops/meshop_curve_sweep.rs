@@ -234,7 +234,8 @@ pub(crate) fn entries() -> Vec<Arc<dyn OpDef>> {
             "curve.sweep",
             "Curve Sweep",
             "Curves",
-            true,
+            // G5 (MFP-11): no Selection input; its Curve Index picks the curves.
+            false,
             vec![
                 Field::new("index", "Curve Index", FieldKind::Text),
                 check("makePolys", "Create Polygons"),

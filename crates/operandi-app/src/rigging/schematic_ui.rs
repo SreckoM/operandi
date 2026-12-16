@@ -76,6 +76,21 @@ pub(crate) struct SchematicView {
     /// The channel menu of an item's "+" (NG-178), open until a pick or
     /// a cancel.
     pub(super) pick: Option<super::schematic_channel_pick::ChannelPick>,
+    /// A wire dragged out of the channel menu, and the port under it on
+    /// the canvas last frame.
+    pub(super) menu_wire: Option<super::schematic_menu_wire::MenuWire>,
+    pub(super) wire_target: Option<crate::node_canvas::model::PortRef>,
+    /// A nodegraph port being named (NG-188), and the canvas's last
+    /// page-to-screen transform, to place one from a menu wire.
+    pub(super) port_draft: Option<super::schematic_ng_ports::PortDraft>,
+    /// An input's list of nodegraph ports to use (NG-189).
+    pub(super) port_choice: Option<super::schematic_ng_ports::PortChoice>,
+    /// The nodegraph port under the pointer last frame: its instances
+    /// and source are lit (NG-127c).
+    pub(super) port_hover: Option<u64>,
+    /// A selected port's name being typed in its properties (NG-189).
+    pub(super) port_name: Option<(u64, String)>,
+    pub(super) transform: Option<crate::node_canvas::view::Transform>,
     /// What the right-click menu is for (a node key, or "" for the page).
     pub(super) menu: Option<(String, Pos2)>,
     /// A workspace name being typed: (renaming which, the text).
@@ -676,10 +691,11 @@ impl Operandi {
             if let Some(p) = page
                 && ui
                     .button("Arrange")
-                    .on_hover_text("Lay the page out by data flow; nodes you moved by hand stay put (SC-60)\noperandi.rig.schematicArrange")
+                    .on_hover_text("Lay out the selected nodes by data flow, or the whole page when nothing is selected (NG-212d)\noperandi.rig.schematicArrange")
                     .clicked()
+                && let Some(line) = self.schematic_arrange_line(view)
             {
-                self.schematic_on_page(p, view, "operandi.rig.schematicArrange workspace:{ws}".into(), lines);
+                self.schematic_on_page(p, view, line, lines);
             }
             if ui
                 .button("Fit")
@@ -833,7 +849,9 @@ impl Operandi {
         lines: &mut Vec<String>,
     ) {
         self.schematic_context_menu(ui, view, page, lines);
-        self.schematic_channel_menu(ui, lines);
+        self.schematic_channel_menu(ui, &view.schematic, lines);
+        self.schematic_port_dialog(ui, view, page, lines);
+        self.schematic_port_choice(ui, view, page, lines);
         self.schematic_workspace_prompt(ui, lines);
         self.schematic_expression_prompt(ui, lines);
     }
@@ -1159,6 +1177,7 @@ impl Operandi {
                             matrix,
                             at: pointer.unwrap_or_default(),
                             search: String::new(),
+                            held: false,
                         });
                     }
                     Err(e) => self.status = e,

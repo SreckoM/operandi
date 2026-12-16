@@ -315,6 +315,8 @@ const ADDED_LATER: &[&str] = &[
     "Action Center Automatic",
     "Action Center Origin",
     "Action Center Selection",
+    "Center",
+    "Pivot",
     crate::tool_tab_cycle::NEXT,
     crate::tool_tab_cycle::PREVIOUS,
     crate::window_layout::tool_set_cycle::NEXT,
@@ -370,6 +372,9 @@ pub const ACTIONS: &[(&str, &str)] = &[
     // Note 04: polygon tag selection mode (PT-Q2: 4 was free).
     (crate::tag_mode_ui::ACTION, "4"),
     ("Items", "5"),
+    // #1456: editable mode shortcuts (UIC-63, UIC-160).
+    ("Pivot", "6"),
+    ("Center", "7"),
     ("Drop Cube", "Escape"),
     ("Cube", ""),
     ("Sphere", ""),

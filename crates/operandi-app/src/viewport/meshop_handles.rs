@@ -15,6 +15,7 @@
 //! exactly as the tool's falloff does (GitHub #27): its shape, its points,
 //! per-axis handles and Size boxes, from `falloff_view.rs`.
 use super::*;
+use crate::viewport::effector_handles::EffectorHandle;
 use crate::viewport::falloff_view::FalloffHandle;
 use operandi_core::ShapeWeights;
 use operandi_core::mesh_stack_editor::OpRef;
@@ -35,6 +36,9 @@ pub(crate) enum OpHandle {
     Falloff(FalloffHandle),
     /// A Lattice step's control point, by number.
     Lattice(usize),
+    /// A Transform Effector step's Move, Rotate or Scale handle
+    /// (effector_handles.rs).
+    Effector(EffectorHandle),
 }
 
 /// A drag on one handle: the op, the handle, the op's values at the press
@@ -171,7 +175,8 @@ impl Operandi {
         let with_falloff = !op.falloffs.is_empty();
         let lattice = def.id() == operandi_core::meshop_lattice::LATTICE_ID;
         let primitive = def.id().starts_with("prim.");
-        if !primitive && !with_falloff && !lattice {
+        let effector = def.id() == operandi_core::meshop_transform_effector::TRANSFORM_EFFECTOR_ID;
+        if !primitive && !with_falloff && !lattice && !effector {
             return None;
         }
         let values = op.kind.values();
@@ -204,7 +209,10 @@ impl Operandi {
                     .map(|(i, p)| (world.transform_point3(p), OpHandle::Lattice(i))),
             );
         }
-        if let Some(centre) = centre_of(&values) {
+        if self.is_effector_step(op) {
+            let effector = self.effector_handles(r).into_iter();
+            out.extend(effector.map(|(p, h)| (p, OpHandle::Effector(h))));
+        } else if let Some(centre) = centre_of(&values) {
             self.shape_handles(world, centre, &values, r, &mut out);
         }
         if let Some(f) = self.op_falloff(op) {
@@ -257,6 +265,9 @@ impl Operandi {
         if !self.handle_preferences.unselected_shown() {
             return None;
         }
+        if let Some(grab) = self.effector_handle_hit(pos, r) {
+            return Some(grab);
+        }
         let reach = self.handle_preferences.small_point_hit;
         let (op, start) = self.selected_primitive_op()?;
         let falloff = self.op_falloff(op);
@@ -281,6 +292,8 @@ impl Operandi {
                 OpHandle::Falloff(f) => {
                     !falloff_view::is_size_box_for(f, field) || !self.box_edge_on(p, centre, r)
                 }
+                // Hit by their own rule above.
+                OpHandle::Effector(_) => false,
                 _ => true,
             })
             .filter_map(|(p, h)| {
@@ -330,6 +343,10 @@ impl Operandi {
         let v = &grab.start;
         let mut changes = serde_json::Map::new();
         match grab.handle {
+            OpHandle::Effector(h) => {
+                self.drag_effector_handle(grab, h, from, to, r);
+                return;
+            }
             OpHandle::Centre => moved_by(v, delta, &mut changes),
             OpHandle::Move(a) | OpHandle::Plane(a) => {
                 // Along the arrow's axis only, or across the plane.
@@ -401,6 +418,7 @@ impl Operandi {
             return;
         }
         let handles = self.meshop_handles(r);
+        self.draw_effector_handles(painter, r);
         // The op's falloff first, drawn as the tool's falloff is.
         if let Some((op, _)) = self.selected_primitive_op()
             && let Some(f) = self.op_falloff(op)
@@ -486,8 +504,9 @@ impl Operandi {
                         palette::selection(),
                     );
                 }
-                // Drawn with the falloff above.
-                OpHandle::Falloff(_) => {}
+                // Drawn with the falloff above, and by
+                // draw_effector_handles.
+                OpHandle::Falloff(_) | OpHandle::Effector(_) => {}
             }
         }
     }
