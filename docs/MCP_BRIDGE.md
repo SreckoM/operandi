@@ -547,7 +547,7 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `creases` (array): Subdivision creases: [[a, b, weight], ...] by point index.
 - **`operandi.edge.zip`** — Edge Zip (MT3): each selected edge needs a quad on each side; its points and the points across those quads weld at their average, the quads collapse, one undo step, nothing selected afterwards. No arguments.
 - **`operandi.poly.diagonalRedirect`** — Diagonal Re-Direct (MT4): two selected quads touching at one corner split along the diagonal through it; each side quad off the border gets a centre point and is rebuilt so the diagonal is an edge loop, one undo step. No arguments.
-- **`poly.split`** — Split the selected polygons along selected vertices. No arguments.
+- **`poly.split`** — Split polygons between consecutive selected vertices in Vertex mode. No arguments.
 - **`poly.quadruple`** — Turn selected triangle pairs into quads. No arguments.
 - **`poly.spinQuads`** — Spin the edge shared by two selected quads. No arguments.
 - **`poly.align`** — Make the selected polygons face the same way as the first. No arguments.
@@ -1124,10 +1124,18 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `instance` (integer, required): The giving instance.
 - **`operandi.graph.ngPortRemove`** — Delete the port and its instances, one undo step.
   - `port` (integer, required): The port id.
+- **`operandi.graph.ngPortBind`** — Bind the unbound port to node's output channel, with its receiving instance at at on the workspace, one undo step. The inputs its giving instances feed need their ordinary wires from the new source (NG-67). Refused when the port still has a source, the output already feeds a port, or it would feed its own node.
+  - `port` (integer, required): The port id.
+  - `workspace` (integer, required): The workspace id.
+  - `node` (string, required): The new source node: item:<id> or piece:<id>.
+  - `channel` (string, required): The new source output channel.
+  - `at` (string, required): Where the receiving instance goes on the page: x/y.
 - **`operandi.graph.ngPortSet`** — Change the port's name or scope, one undo step. Refused when the name is empty or taken.
   - `port` (integer, required): The port id.
   - `name` (string): The new name, unique on the level.
   - `scope` (string): local or global.
+- **`operandi.graph.ngPortUnbind`** — Unbind the port, one undo step: its source and receiving instance go, and its giving instances stay with the inputs they fed, ready for ngPortBind. The source's wires to those inputs are removed separately.
+  - `port` (integer, required): The port id.
 - **`operandi.graph.ngPorts`** — Read the nodegraph ports: id, name, global, source node and channel, and instances (workspace, x, y, receiving). No arguments.
 - **`operandi.rig.schematicPlace`** — Place nodes on a workspace, one undo step: place puts each key at x/y (moving it if it is there already, marked as moved by hand unless pinned:false); nodes adds keys not on the page yet, arranged together below what is there (SC-60). Never changes the items or pieces.
   - `workspace` (integer, required): The workspace id.

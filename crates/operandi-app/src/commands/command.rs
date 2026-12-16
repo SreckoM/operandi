@@ -220,7 +220,7 @@ impl Operandi {
         }
         self.run(Command::SplitPolygon);
     }
-    /// TRI-001: the Polygon panel row, `poly.triple` and the "Triple" input
+    /// TRI-001, UIC-160: the Polygon panel row, `poly.triple` and the "Triple" input
     /// action share this one dispatch of `Command::Triple`. Field drafts of
     /// other tools are neither confirmed nor discarded (see `run`).
     pub(crate) fn polygon_triple(&mut self) {
@@ -229,13 +229,14 @@ impl Operandi {
         if !succeeded {
             return;
         }
-        self.status = if self.editor.scene == before {
-            "Triple: selected polygons are already triangles; nothing changed".into()
-        } else {
-            format!(
-                "Triple: {} selected triangles",
-                self.editor.scene.selection.faces.len()
-            )
+        self.status = match (
+            self.editor.scene == before,
+            self.editor.scene.selection.faces.len(),
+        ) {
+            (true, 0) => "Triple: nothing changed".into(),
+            (true, _) => "Triple: selected polygons are already triangles; nothing changed".into(),
+            (false, 0) => "Triple: polygons triangulated".into(),
+            (false, count) => format!("Triple: {count} selected triangles"),
         };
     }
     /// REM-001: the Polygons panel row, `poly.remove` and the remappable

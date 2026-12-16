@@ -14,8 +14,8 @@ Most tools work on what is selected. The selection mode says what a click picks:
 | **Polygons** | **3** | a polygon |
 | **Materials** | **4** | every polygon with the same tag (material, part, smoothing group or selection set; pick which in the **Select** tab) |
 | **Items** | **5** | a whole item |
-| **Center** | | an item center |
-| **Pivot** | | an item pivot |
+| **Center** | **7** | an item center |
+| **Pivot** | **6** | an item pivot |
 
 The buttons are at the left of the **Mode bar**. **Alt+Shift+Space** (**Select Next Mode**) steps through **Vertices**, **Edges** and **Polygons**. **Shift+Space** (**Toggle Item Mode**) switches to **Items**, and from **Items** (or **Center** or **Pivot**) back to the last of **Vertices**, **Edges** or **Polygons** you used (**Polygons** if you haven't used any yet).
 

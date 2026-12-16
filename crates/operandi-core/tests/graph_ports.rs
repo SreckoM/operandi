@@ -189,3 +189,76 @@ fn ng189_a_giving_instance_feeds_inputs_and_can_be_removed() {
     e.dispatch(Command::Undo).unwrap();
     assert_eq!(e.scene.animation.rig.graph_ports[0].instances.len(), 2);
 }
+
+#[test]
+fn ng69_unbind_keeps_the_giving_instances_and_bind_gives_a_new_source() {
+    let mut e = Editor::default();
+    let (a, ws) = scene(&mut e);
+    e.scene.new_mesh().unwrap();
+    let b = e.scene.items.last().unwrap().id;
+    e.scene.new_mesh().unwrap();
+    let c = e.scene.items.last().unwrap().id;
+    ok(
+        &mut e,
+        &format!("operandi.graph.map node:item:{b} channel:pos.Y as:input"),
+    );
+    ok(
+        &mut e,
+        &format!("operandi.graph.map node:item:{b} channel:pos.Z as:output"),
+    );
+    ok(
+        &mut e,
+        &format!("operandi.graph.map node:item:{c} channel:pos.X as:output"),
+    );
+    ok(
+        &mut e,
+        &format!(
+            "operandi.graph.ngPortAdd workspace:{ws} node:item:{a} channel:pos.X name:H at:0/0"
+        ),
+    );
+    let id = e.scene.animation.rig.graph_ports[0].id;
+    ok(
+        &mut e,
+        &format!(
+            "operandi.graph.ngPortPlace port:{id} workspace:{ws} at:300/0 feeds:item:{b}|pos.Y"
+        ),
+    );
+    // A bound port can't be bound again.
+    let bind = |node: u64, ch: &str| {
+        format!(
+            "operandi.graph.ngPortBind port:{id} workspace:{ws} node:item:{node} channel:{ch} at:10/10"
+        )
+    };
+    let err = refused(&mut e, &bind(c, "pos.X"));
+    assert!(err.contains("already has a source"), "{err}");
+
+    ok(&mut e, &format!("operandi.graph.ngPortUnbind port:{id}"));
+    let p = &e.scene.animation.rig.graph_ports[0];
+    assert!(p.node.is_empty() && p.channel.is_empty());
+    assert_eq!(p.instances.len(), 1, "the receiving instance goes");
+    assert_eq!(p.instances[0].feeds, [format!("item:{b}|pos.Y")]);
+    // Unbound ports save and reopen.
+    let back = persistence::decode(&persistence::encode(&e.scene).unwrap()).unwrap();
+    assert_eq!(back.animation.rig, e.scene.animation.rig);
+
+    // Never from the node it feeds.
+    let err = refused(&mut e, &bind(b, "pos.Z"));
+    assert!(err.contains("node it comes from"), "{err}");
+    ok(&mut e, &bind(c, "pos.X"));
+    let p = &e.scene.animation.rig.graph_ports[0];
+    assert_eq!(
+        (p.node.as_str(), p.channel.as_str()),
+        (format!("item:{c}").as_str(), "pos.X")
+    );
+    assert!(p.instances[0].receiving && !p.instances[1].receiving);
+    assert_eq!((p.instances[0].x, p.instances[0].y), (10., 10.));
+
+    e.dispatch(Command::Undo).unwrap();
+    assert!(e.scene.animation.rig.graph_ports[0].node.is_empty());
+    e.dispatch(Command::Undo).unwrap();
+    assert_eq!(
+        e.scene.animation.rig.graph_ports[0].node,
+        format!("item:{a}")
+    );
+    assert_eq!(e.scene.animation.rig.graph_ports[0].instances.len(), 2);
+}

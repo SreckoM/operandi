@@ -86,6 +86,74 @@ fn split_gives_each_polygon_its_own_coincident_point() {
 }
 
 #[test]
+fn split_polygon_cuts_through_shared_edge() {
+    let mut editor = Editor::default();
+    editor.scene.new_mesh().unwrap();
+    let mut mesh = Mesh {
+        vertices: vec![
+            DVec3::ZERO,
+            DVec3::X,
+            DVec3::new(3., 0., 0.),
+            DVec3::Y,
+            DVec3::new(1., 1., 0.),
+            DVec3::new(3., 1., 0.),
+        ],
+        faces: vec![face(vec![0, 1, 4, 3]), face(vec![1, 2, 5, 4])].into(),
+        ..Default::default()
+    };
+    mesh.faces[0].part = Some("Left".into());
+    mesh.faces[1].part = Some("Right".into());
+    editor.scene.active_mut().unwrap().mesh = mesh.into();
+    editor.synchronize_identities().unwrap();
+    editor.dispatch(Command::Mode(Mode::Vertex)).unwrap();
+    editor.scene.selection.vertices = vec![0, 5].into();
+    editor.scene.selection.edges = vec![(1, 4)].into();
+    let before = editor.scene.clone();
+    editor.dispatch(Command::SplitPolygon).unwrap();
+
+    let out = &editor.scene.active().unwrap().mesh;
+    assert_eq!(out.vertices.len(), 7, "one point at the crossing");
+    assert!(near(out.vertices[6], DVec3::new(1., 1. / 3., 0.)));
+    assert_eq!(out.faces.len(), 4);
+    assert_eq!(uses(out, 6), 4, "both cuts share the same point");
+    let edges = out.edges();
+    for edge in [(0, 6), (5, 6), (1, 6), (4, 6)] {
+        assert!(edges.contains(&edge), "missing edge {edge:?}");
+    }
+    assert!(!edges.contains(&(1, 4)));
+    for part in ["Left", "Right"] {
+        assert_eq!(
+            out.faces
+                .iter()
+                .filter(|f| f.part.as_deref() == Some(part))
+                .count(),
+            2
+        );
+    }
+    assert!(editor.scene.selection.edges.is_empty());
+    let after = editor.scene.clone();
+    editor.dispatch(Command::Undo).unwrap();
+    assert_eq!(editor.scene, before);
+    editor.dispatch(Command::Redo).unwrap();
+    assert_eq!(editor.scene, after);
+}
+
+#[test]
+fn split_polygon_cuts_through_shared_edge_only_on_a_complete_path() {
+    let mut editor = Editor::default();
+    editor.scene.new_mesh().unwrap();
+    editor.scene.active_mut().unwrap().mesh = seam(0.).into();
+    editor.synchronize_identities().unwrap();
+    editor.dispatch(Command::Mode(Mode::Vertex)).unwrap();
+    editor.scene.selection.vertices = vec![0, 6].into();
+    let before = editor.scene.clone();
+
+    editor.dispatch(Command::SplitPolygon).unwrap();
+
+    assert_eq!(editor.scene, before);
+}
+
+#[test]
 fn split_edge_adds_a_middle_point_shared_by_both_polygons() {
     let (out, sel) = run(&grid(), &[5, 6], VertexCommand::SplitEdge);
     assert_eq!(out.vertices.len(), 17);

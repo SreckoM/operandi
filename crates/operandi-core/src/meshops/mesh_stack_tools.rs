@@ -237,12 +237,27 @@ impl TypedOp for SymmetrizeOp {
         let id = e.scene.items.last().map(|i| i.id).ok_or("No mesh")?;
         e.scene.item_mut(id).ok_or("No mesh")?.mesh = ctx.input.clone().into();
         e.scene.select_item(Some(id));
-        e.dispatch(Command::Symmetry(crate::Symmetry {
+        let symmetry = crate::Symmetry {
             axis: Some(self.axis as usize),
             offset: self.offset,
             topology: self.topology,
             ..Default::default()
-        }))?;
+        };
+        // G5 (MFP-11): the Selection input's polygons are the region, as a
+        // polygon selection is the tool's (DX-43a..h); Topology keeps to
+        // the whole mesh (DX-43-Q3).
+        if let Some(chosen) = ctx.selection.filter(|_| !self.topology) {
+            let faces = chosen.iter().map(|&f| f as usize).collect();
+            crate::transforms::symmetrize_region::symmetrize_selected(
+                &mut e.scene,
+                symmetry,
+                side,
+                self.merge,
+                &faces,
+            )?;
+            return Ok((*e.scene.item(id).ok_or("No mesh")?.mesh).clone());
+        }
+        e.dispatch(Command::Symmetry(symmetry))?;
         e.dispatch(Command::SymmetrizePolygons {
             side,
             merge: self.merge,
@@ -418,7 +433,9 @@ pub(crate) fn polygon_entries() -> Vec<Arc<dyn OpDef>> {
             "symmetrize.meshop.item",
             "Symmetrize",
             "Polygon",
-            false,
+            // G5 (MFP-11): a polygon Selection input, as the tool's
+            // polygon selection (DX-43a); none means the whole mesh.
+            true,
             vec![
                 choice("axis", "Axis", &["X", "Y", "Z"]),
                 choice(
@@ -2465,7 +2482,8 @@ pub(crate) fn uv_entries() -> Vec<Arc<dyn OpDef>> {
             "pmodel.transformMap",
             "Transform UV Map",
             "UV",
-            true,
+            // G5 (MFP-11): no Selection input; it moves the whole map.
+            false,
             transform,
         )),
     ]

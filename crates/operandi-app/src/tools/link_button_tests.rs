@@ -125,6 +125,99 @@ fn enter_keys_pick_the_link_for_one_entry() {
     );
 }
 
+fn primitive_radius(a: &Operandi) -> DVec3 {
+    a.editor
+        .session
+        .live
+        .as_ref()
+        .unwrap()
+        .params
+        .radial
+        .unwrap()
+        .radius
+}
+
+#[test]
+fn linked_primitive_radii_keep_scaling_through_zero() {
+    for tool in [Tool::Cylinder, Tool::Sphere] {
+        let (mut a, ctx) = app(tool);
+        let mut params = a.editor.session.live.as_ref().unwrap().params.clone();
+        params.radial.as_mut().unwrap().radius = DVec3::new(4., 1., 3.);
+        a.run(Command::Preview(params));
+        settle(&mut a, &ctx);
+
+        a.link_modes.insert("radius".into(), LinkMode::Relative);
+        type_field(&mut a, &ctx, "radius1", "0", Modifiers::NONE);
+        assert_eq!(
+            primitive_radius(&a),
+            DVec3::new(3., 0., 2.),
+            "{tool:?}: {}",
+            a.status
+        );
+        type_field(&mut a, &ctx, "radius1", "-1", Modifiers::NONE);
+        assert_eq!(
+            primitive_radius(&a),
+            DVec3::new(2., 0., 1.),
+            "{tool:?}: {}",
+            a.status
+        );
+
+        a.link_modes.insert("radius".into(), LinkMode::Independent);
+        type_field(&mut a, &ctx, "radius1", "2", Modifiers::NONE);
+        a.link_modes.insert("radius".into(), LinkMode::Proportional);
+        type_field(&mut a, &ctx, "radius1", "-1", Modifiers::NONE);
+        assert_eq!(
+            primitive_radius(&a),
+            DVec3::new(1., 1., 0.5),
+            "{tool:?}: {}",
+            a.status
+        );
+    }
+}
+
+#[test]
+fn linked_primitive_radii_keep_scaling_during_a_proportional_drag() {
+    let (mut a, ctx) = app(Tool::Cylinder);
+    let mut params = a.editor.session.live.as_ref().unwrap().params.clone();
+    params.radial.as_mut().unwrap().radius = DVec3::new(1., 0.5, 1.5);
+    a.run(Command::Preview(params));
+    a.link_modes.insert("radius".into(), LinkMode::Proportional);
+    settle(&mut a, &ctx);
+
+    let at = arrows_rect(&a, "radius1").center();
+    draw(&mut a, &ctx, SIZE, vec![Event::PointerMoved(at)]);
+    draw(&mut a, &ctx, SIZE, vec![pointer(at, true, Modifiers::NONE)]);
+    let drag = |a: &mut Operandi, pixels: f32| {
+        draw(
+            a,
+            &ctx,
+            SIZE,
+            vec![Event::PointerMoved(at - vec2(pixels, 0.))],
+        );
+    };
+    drag(&mut a, 40.);
+    let near_zero = primitive_radius(&a);
+    assert!((near_zero.y - 0.1).abs() < 1e-9, "{near_zero:?}");
+    // Small pointer moves must carry through the zero detent and beyond.
+    for pixels in 49..=65 {
+        drag(&mut a, pixels as f32);
+    }
+    drag(&mut a, 100.);
+    let end = primitive_radius(&a);
+    assert!(end.y > 0.3, "{end:?}: {}", a.status);
+    assert!(
+        (end - DVec3::new(2., 1., 3.) * end.y).length() < 1e-9,
+        "{end:?}"
+    );
+    draw(
+        &mut a,
+        &ctx,
+        SIZE,
+        vec![pointer(at - vec2(100., 0.), false, Modifiers::NONE)],
+    );
+    assert_eq!(primitive_radius(&a), end);
+}
+
 #[test]
 fn whole_number_groups_round_what_they_take() {
     let (mut a, ctx) = app(Tool::Box);

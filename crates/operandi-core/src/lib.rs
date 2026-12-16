@@ -124,8 +124,8 @@ pub use meshops::{
     mesh_stack_editor, mesh_stack_items, mesh_stack_selection, mesh_stack_tools, meshop_cage,
     meshop_cage_commands, meshop_conditional_loop, meshop_curve_source, meshop_deformer_influence,
     meshop_lattice, meshop_screw, meshop_selection, meshop_selection_items, meshop_tool_chain,
-    meshop_tool_pipe, meshop_types, meshop_uv_transform, meshop_wrap, procedural, screw_parts,
-    script_mesh, splat_stack,
+    meshop_tool_pipe, meshop_transform_effector, meshop_types, meshop_uv_transform, meshop_wrap,
+    procedural, screw_parts, script_mesh, splat_stack,
 };
 #[allow(unused_imports)]
 pub(crate) use meshops::{
@@ -140,9 +140,8 @@ pub(crate) use meshops::{
     meshop_primitive_slice, meshop_push_influence, meshop_radial_sweep, meshop_rotate_effector,
     meshop_scene, meshop_set_edge_weight, meshop_set_rgb, meshop_set_seam,
     meshop_set_vertex_normals, meshop_set_weight, meshop_spline_deformer, meshop_text,
-    meshop_thicken, meshop_transform_effector, meshop_twist, meshop_uv_flip, meshop_uv_relax,
-    meshop_uv_to_mesh, meshop_uv_unwrap_relax, meshop_vertex_map_common, primitive_ops,
-    screw_heads, screw_marks,
+    meshop_thicken, meshop_twist, meshop_uv_flip, meshop_uv_relax, meshop_uv_to_mesh,
+    meshop_uv_unwrap_relax, meshop_vertex_map_common, primitive_ops, screw_heads, screw_marks,
 };
 mod scene_items;
 pub use clipboard::{Clipboard, PastePlacement};

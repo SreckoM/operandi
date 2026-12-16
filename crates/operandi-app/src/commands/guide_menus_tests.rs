@@ -119,7 +119,13 @@ fn entries(
                 let shown = shown.map(|k| saved_chord(&k, &line, &title, keys));
                 let key = shown
                     .or_else(|| keys.get(line.as_str()).cloned())
-                    .or_else(|| keys.get(title.as_str()).cloned())
+                    // Center and Pivot name selection modes. A menu label
+                    // alone must not borrow their mode shortcuts.
+                    .or_else(|| {
+                        keys.get(title.as_str())
+                            .filter(|_| !matches!(title.as_str(), "Center" | "Pivot"))
+                            .cloned()
+                    })
                     .filter(|k| !k.is_empty())
                     .or_else(|| Some(key_equivalent(&item.command_key)).filter(|k| !k.is_empty()))
                     .map(|k| format!(" (**{}**)", guide_chord(&k)))

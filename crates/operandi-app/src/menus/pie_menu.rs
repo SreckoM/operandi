@@ -1064,7 +1064,6 @@ impl Operandi {
             || self.show_bindings
             || self.recovery_asking()
             || self.recovery_warning.is_some()
-            || self.show_plane
             || self.show_diagnostics
             || self.show_about
             || ctx.input(|i| i.pointer.any_down())

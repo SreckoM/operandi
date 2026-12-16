@@ -821,7 +821,7 @@ pub enum Command {
     SpinQuads,
     /// MP-C08 one-shot Align of an explicitly selected adjacent quad pair.
     AlignPolygons,
-    /// MP-C04 one-shot Triple on the explicit polygon selection.
+    /// MP-C04 one-shot Triple on the selected polygons, or the whole mesh.
     Triple,
     /// MP-C10 one-shot Remove of the explicit polygon selection.
     RemovePolygons,

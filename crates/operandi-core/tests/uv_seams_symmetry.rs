@@ -189,6 +189,55 @@ fn uv_symmetry_mirrors_a_uv_edit_to_its_partner() {
 }
 
 #[test]
+fn uv_symmetry_move_stays_on_the_mirrored_cube_polygon() {
+    let mut e = Editor::default();
+    e.dispatch(Command::NewMesh).unwrap();
+    e.dispatch(Command::InsertUnit {
+        tool: Tool::Box,
+        destination: UnitDestination::ExistingMesh,
+    })
+    .unwrap();
+    e.dispatch(Command::Mode(Mode::Polygon)).unwrap();
+    let before = mesh(&e).uv_maps["Texture"].clone();
+    let face_with_normal = |normal| {
+        (0..before.len())
+            .find(|&f| mesh(&e).normal(f) == normal)
+            .unwrap()
+    };
+    let selected = face_with_normal(DVec3::X);
+    let partner = face_with_normal(DVec3::Z);
+    e.scene.selection.faces = vec![selected as u32].into();
+    e.dispatch(Command::UvSymmetry(UvSymmetry {
+        axis: Some(UvAxis::U),
+        center: 0.5,
+    }))
+    .unwrap();
+    e.dispatch(Command::Activate(Tool::Move)).unwrap();
+    e.dispatch(Command::UvToolSpace(Some(None))).unwrap();
+    let mut p = e.session.live.as_ref().unwrap().params.clone();
+    p.delta = DVec3::new(-0.125, 0.0625, 0.);
+    e.dispatch(Command::Preview(p)).unwrap();
+    e.dispatch(Command::Drop).unwrap();
+    let after = &mesh(&e).uv_maps["Texture"];
+    for (f, row) in before.iter().enumerate() {
+        let delta = if f == selected {
+            DVec2::new(-0.125, 0.0625)
+        } else if f == partner {
+            DVec2::new(0.125, 0.0625)
+        } else {
+            DVec2::ZERO
+        };
+        for (c, uv) in row.iter().enumerate() {
+            let shift = after[f][c].unwrap() - uv.unwrap();
+            assert!(
+                (shift - delta).length() < 1e-9,
+                "polygon {f}, corner {c} moved by {shift}, expected {delta}"
+            );
+        }
+    }
+}
+
+#[test]
 fn center_welds_the_uvs_on_the_line_and_symmetrize_copies_across() {
     let mut m = row(2);
     // Pull the middle column's two sides slightly apart.

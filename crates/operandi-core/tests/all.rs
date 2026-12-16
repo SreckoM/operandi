@@ -667,6 +667,8 @@ mod meshblend_strips;
 mod meshop_arc;
 #[path = "meshop_assign_selection_set.rs"]
 mod meshop_assign_selection_set;
+#[path = "meshop_bevel_options.rs"]
+mod meshop_bevel_options;
 #[path = "meshop_bevel_regions.rs"]
 mod meshop_bevel_regions;
 #[path = "meshop_bridge.rs"]
@@ -679,6 +681,8 @@ mod meshop_cable_grow;
 mod meshop_cable_sim;
 #[path = "meshop_chamfer_edit.rs"]
 mod meshop_chamfer_edit;
+#[path = "meshop_clone_falloff.rs"]
+mod meshop_clone_falloff;
 #[path = "meshop_curve_boolean.rs"]
 mod meshop_curve_boolean;
 #[path = "meshop_curve_convert.rs"]
@@ -737,6 +741,8 @@ mod meshop_group_rows;
 mod meshop_grow_shrink;
 #[path = "meshop_hard_edge.rs"]
 mod meshop_hard_edge;
+#[path = "meshop_inputs_g4_g5.rs"]
+mod meshop_inputs_g4_g5;
 #[path = "meshop_lace.rs"]
 mod meshop_lace;
 #[path = "meshop_loop_ring.rs"]

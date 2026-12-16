@@ -148,8 +148,9 @@ fi
 } >"$REPORT"
 cp "$REPORT" "$OUT/latest.md"
 # The nightly test build (installed with `nightly-install.sh --test-builds`):
-# only after the workspace tests pass, so testers never get a build whose
-# tests failed. It skips itself when main hasn't changed.
+# only after the workspace tests pass. It stays on this Mac with its "what
+# to check" list; publishing is a separate step after a hand check. It
+# skips itself when main hasn't changed.
 if [ "${OPERANDI_NIGHTLY_TEST_BUILD:-}" = 1 ]; then
     if [ "$TESTS_RESULT" = pass ]; then
         sh "$REPO/scripts/nightly-test-build.sh" || true

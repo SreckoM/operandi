@@ -17,4 +17,6 @@ Use the **UV** tab to create and edit the UV coordinates that place textures on 
 
 Click a section heading to collapse or reopen it. To run a one-shot unwrap, use **Unwrap…** or **Atlas Unwrap…** on the **Edit** tab.
 
+When you move selected polygons with **UV Symmetry** on, the editor matches their mirrored outlines. Separate UV corners that happen to overlap those outlines stay in place.
+
 To stop brushing with **Split and Sew Tool**, press **Q** or press **Esc** with the pointer over a viewport. Starting another tool also turns off the brush.

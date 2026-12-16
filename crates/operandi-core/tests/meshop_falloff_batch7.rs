@@ -407,8 +407,9 @@ fn bevel_and_smooth_shift_follow_their_falloff() {
 fn the_falloffs_slot_list_is_the_specs() {
     use operandi_core::meshop_tool_chain::{FALLOFF_OPS, takes_falloff};
     // The spec's 64 less the two retired deformers, plus TypeOp's Rich
-    // Text and Text Modifier.
-    assert_eq!(FALLOFF_OPS.len(), 64);
+    // Text and Text Modifier, plus Thicken and Primitive Slice (G4, MFP-12),
+    // plus the nine clone-family ops (MFP-12, G4).
+    assert_eq!(FALLOFF_OPS.len(), 75);
     assert!(FALLOFF_OPS.windows(2).all(|w| w[0] < w[1]), "sorted");
     for id in FALLOFF_OPS {
         assert!(meshop_types::op_def(id).is_some(), "{id} is an op");

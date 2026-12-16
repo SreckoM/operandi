@@ -87,7 +87,11 @@ A nodegraph port carries the value of one output across the page, so other nodes
 - To use a port, open a node's **IN** menu, drag a channel's dot and let go on empty background: a list of the level's ports opens (type to search). Pick one and a second instance of the port appears there, wired to that input, in one undo step. Ports that come from the same node are greyed (it would read itself back).
 - Drag from that instance's dot to other inputs to feed them too.
 - The rig keeps an ordinary wire from the port's source to each input; the page draws it through the instance instead.
-- Drag an instance to move it; its dashed ring moves with it. Select an instance and press Delete: a second instance goes with the wires it stands for; the first one (the one wired from the source) deletes the whole port and all its wires.
+- Drag an instance to move it; its dashed ring moves with it. Select an instance and press Delete: a second instance goes with the wires it stands for. Deleting the first one (the one wired from the source) leaves the port **unbound**: its other instances stay, drawn hollow with a dim name, and the inputs they fed go back to their own values. A port whose source node is deleted is unbound too.
+- To bind an unbound port again, drag a wire from any output and let go on empty background: the window lists **Bind "name"** for each unbound port. Pick one and the port takes that output as its source, with its first instance where you let go, and every input it fed is wired to the new source again, in one undo step.
+- An output that already feeds a port can't make a second one: letting its wire go on empty background offers **Place another instance of "name"** instead (or press Enter).
+- Hover an instance to light every instance of the same port and its source node; its tooltip gives the port's name, scope, type, source and the number of inputs it feeds.
+- Select one instance to show its port in a box at the top right of the page: its name (type a new one and press Enter), **Local** or **Global**, its type, source, instances and inputs fed, and **Delete port**, which deletes the port, all its instances and the wires they stand for, in one undo step.
 
 ## Select, move and cut
 

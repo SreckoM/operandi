@@ -141,7 +141,7 @@ pub fn hard_edges(mesh: &Mesh) -> BTreeSet<(u32, u32)> {
         .unwrap_or_default()
 }
 
-fn set_hard(mesh: &mut Mesh, edges: BTreeSet<(u32, u32)>) {
+pub(crate) fn set_hard(mesh: &mut Mesh, edges: BTreeSet<(u32, u32)>) {
     let sets = &mut mesh.attributes.edge_sets;
     if edges.is_empty() {
         sets.remove(HARD_EDGES);

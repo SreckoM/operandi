@@ -8,8 +8,8 @@ The entries of the **Select** menu, in order. A **▸** opens a submenu. Keys in
 - **Edges** (**2**) · `Edges`
 - **Polygons** (**3**) · `Polygons`
 - **Items** (**5**) · `Items`
-- **Center** · `Center`
-- **Pivot** · `Pivot`
+- **Center** (**7**) · `Center`
+- **Pivot** (**6**) · `Pivot`
 - **Materials** (**4**) · `Materials`
 - **Polygon Tag Type ▸**
   - **Material** · `operandi.select.polygonTagType type:material`

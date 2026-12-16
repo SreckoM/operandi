@@ -771,6 +771,8 @@ operandi_state! {
     /// suggests (`rename_scene`).
     scene_save_name: Option<String>,
     scene_root_rect: Option<Rect>,
+    /// Work Plane Settings is a floating palette (UIC-183), so the 3D view
+    /// and its shortcuts stay available while it is open.
     show_plane: bool,
     show_diagnostics: bool,
     /// Help > About Operandi (about.rs).
@@ -902,6 +904,8 @@ operandi_state! {
     drill: Option<drill_dialog::DrillDialog>,
     /// Armed Edge panel click tool (Add Loop / Add Point), if any.
     edge_click: Option<edge_panel::EdgeClick>,
+    /// The Add Loop placement that subsequent presses can still slide.
+    active_add_loop: Option<edge_panel::ActiveAddLoop>,
     /// Percent shown beside the pointer while an Add Loop slides.
     edge_insert_label: Option<(Pos2, String)>,
     /// Add Loop and Add Point tool properties (tool audit Tier 1).
@@ -931,6 +935,12 @@ operandi_state! {
     /// The Tool Chain falloff picked in the Mesh Stack list, with its op
     /// (mesh_stack_falloff_ui.rs): its handles show in the view.
     mesh_stack_falloff: Option<(operandi_core::mesh_stack_editor::OpRef, u64)>,
+    /// The Move, Rotate or Scale handles W, E or R put on a picked
+    /// Transform Effector step (viewport/effector_handles.rs).
+    effector_tool: Option<(
+        operandi_core::mesh_stack_editor::OpRef,
+        viewport::effector_handles::EffectorTool,
+    )>,
     /// The Mesh Stack list's input rows: which ops show their Selection and
     /// Falloffs the other way from the default, the Add Selection
     /// browser's op and the picked selection row (mesh_stack_selection_ui.rs).
@@ -2011,6 +2021,11 @@ impl Operandi {
     /// when it was refused or failed. Use this instead of reading the status
     /// text to find out what happened.
     fn run_ok(&mut self, c: Command) -> bool {
+        // W, E and R on a picked Transform Effector show its handles
+        // instead of starting a tool on the mesh (effector_handles.rs).
+        if self.effector_command(&c) {
+            return true;
+        }
         self.cancel_mesh_curve_preview();
         let starting_uv_bend = match &c {
             Command::Activate(Tool::Bend) => true,
@@ -3205,8 +3220,7 @@ impl Operandi {
             ctx.request_repaint();
             return;
         }
-        if self.show_plane
-            || self.show_diagnostics
+        if self.show_diagnostics
             || self.show_about
             || self.layout_owned_input
             || self.menu_owned_input

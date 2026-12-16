@@ -121,6 +121,29 @@ fn move_starts_each_use_at_rest() {
     assert_eq!(a.editor.scene, moved, "nothing moves again by itself");
 }
 
+#[test]
+fn polygon_extrude_starts_each_use_with_zero_extent() {
+    let mut a = polygon_app();
+    a.activate(Tool::Extrude);
+    let mut p = params(&a);
+    p.extent = DVec3::new(0.1, 0.2, 0.5);
+    p.extrude_sides = 3;
+    a.run(Command::ConfigureExtrude(p));
+    assert!(a.last_failure.is_none(), "{}", a.status);
+    let base = a.editor.scene.clone();
+    a.run(Command::Apply);
+    assert!(a.last_failure.is_none(), "{}", a.status);
+    assert_ne!(a.editor.scene, base, "the first extrusion applied");
+    a.run(Command::Drop);
+    assert!(a.editor.session.live.is_none(), "{}", a.status);
+
+    let extruded = a.editor.scene.clone();
+    a.activate(Tool::Extrude);
+    assert_eq!(params(&a).extent, DVec3::ZERO);
+    assert_eq!(params(&a).extrude_sides, 3);
+    assert_eq!(a.editor.scene, extruded, "picking it changes nothing");
+}
+
 /// AC-5 (TLM-07, TLM-14): a new document keeps the tools' memory.
 #[test]
 fn another_scene_keeps_the_memory() {

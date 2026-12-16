@@ -467,6 +467,7 @@ impl Operandi {
             (
                 self.ui_preferences.rig_vertical,
                 self.ui_preferences.graph_port_links,
+                self.schematic.port_hover,
             ),
             &mut built,
         );
@@ -499,12 +500,16 @@ impl Operandi {
             .filter_map(|n| Some((n.key.as_str(), n.detail.as_deref()?)))
             .collect();
         let weak = ui.visuals().weak_text_color();
-        let rings = super::schematic_ng_ports::rings(&self.editor.scene);
+        let rings = super::schematic_ng_ports::rings(
+            &self.editor.scene,
+            &view.schematic,
+            self.schematic.port_hover,
+        );
         let vertical = self.ui_preferences.rig_vertical;
         let mut extras = |_: &mut Ui, f: BoxFrame| {
             paint_detail(&f, &details, &metrics, weak);
-            if let Some((global, receiving)) = rings.get(f.canvas_box.id.0.as_str()) {
-                super::schematic_ng_ports::paint_ring(&f, *global, *receiving, vertical);
+            if let Some(ring) = rings.get(f.canvas_box.id.0.as_str()) {
+                super::schematic_ng_ports::paint_ring(&f, *ring, vertical);
             }
         };
         let state = &mut self.schematic.canvas;
@@ -521,6 +526,13 @@ impl Operandi {
             });
         self.schematic_events(&shown, &built, page, view, &metrics, lines);
         self.schematic_hover(&shown, view);
+        self.schematic.port_hover = shown
+            .hover
+            .node
+            .as_ref()
+            .and_then(|b| operandi_core::rigging::graph_ports::parse_key(&b.0))
+            .map(|(id, _)| id);
+        self.schematic_port_properties(ui, shown.response.rect, view, lines);
         self.schematic_note(ui, &shown);
         let mid = shown.transform.to_page(shown.response.rect.center());
         self.schematic.centre = [mid.x, mid.y];
@@ -801,6 +813,10 @@ impl Operandi {
             for w in model.wires.iter().filter(|w| w.from == n.key) {
                 tip.push_str(&format!("\nDrives {} {}", label(&w.to), w.to_port));
             }
+            shown.response.clone().on_hover_text_at_pointer(tip);
+        } else if let Some(tip) =
+            hovered.and_then(|k| super::schematic_ng_ports::port_tip(&self.editor.scene, view, k))
+        {
             shown.response.clone().on_hover_text_at_pointer(tip);
         } else if let Some(stub) = stub_of(view, &shown.hover) {
             shown.response.clone().on_hover_text_at_pointer(format!(
