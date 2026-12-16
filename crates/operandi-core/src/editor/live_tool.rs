@@ -585,6 +585,10 @@ impl Editor {
             scene.new_mesh()?;
             // The new item is named after the shape (unit-primitive rule 10).
             scene.active_mut().ok_or("Missing new mesh")?.name = tool.label().into();
+        } else {
+            // PNM-02..04, PNM-D1: the last selected mesh, else a new one,
+            // in this same step (primitive_target.rs).
+            self.unit_target(&mut scene)?;
         }
         let item = scene
             .active()
@@ -641,9 +645,7 @@ impl Editor {
         )?;
         scene.validate()?;
         let before = std::mem::replace(&mut self.scene, scene);
-        if destination == UnitDestination::NewMesh {
-            self.next_item_id = self.scene.next_id;
-        }
+        self.next_item_id = self.next_item_id.max(self.scene.next_id);
         self.record(format!("Unit {}", tool.label()), before);
         Ok(())
     }

@@ -152,3 +152,58 @@ fn deleting_the_mesh_under_an_open_primitive_makes_no_new_one() {
     assert!(e.scene.items.is_empty());
     assert!(!e.session.has_active_task());
 }
+
+/// Each Ctrl-click (Unit) insertion, as the Create tab runs it.
+fn unit_commands() -> Vec<(&'static str, Command)> {
+    let unit = |tool| Command::InsertUnit {
+        tool,
+        destination: UnitDestination::ExistingMesh,
+    };
+    vec![
+        ("Cube", unit(Tool::Box)),
+        ("Sphere", unit(Tool::Sphere)),
+        ("Cylinder", unit(Tool::Cylinder)),
+        (
+            "Ellipsoid",
+            Command::InsertEllipsoidUnit(UnitDestination::ExistingMesh),
+        ),
+        (
+            "Cone",
+            Command::InsertShapeUnit(UnitShape::Cone, UnitDestination::ExistingMesh),
+        ),
+        (
+            "Torus",
+            Command::InsertShapeUnit(UnitShape::Torus, UnitDestination::ExistingMesh),
+        ),
+    ]
+}
+
+#[test]
+fn unit_primitives_with_no_mesh_make_one_in_the_same_step() {
+    for (name, cmd) in unit_commands() {
+        let mut e = empty();
+        e.dispatch(cmd).unwrap();
+        let ids = meshes(&e);
+        assert_eq!(ids.len(), 1, "{name}");
+        assert!(polygons(&e, ids[0]) > 0, "{name}");
+        assert_eq!(e.history.undo.len(), 1, "{name}: one step");
+        e.dispatch(Command::Undo).unwrap();
+        assert!(meshes(&e).is_empty(), "{name}");
+        // The next id is past the undone mesh: ids are never reused.
+        e.dispatch(Command::NewMesh).unwrap();
+        assert!(e.scene.selection.item > Some(ids[0]), "{name}");
+    }
+}
+
+#[test]
+fn unit_primitives_go_into_the_last_selected_mesh() {
+    for (name, cmd) in unit_commands() {
+        let mut e = empty();
+        e.dispatch(Command::NewMesh).unwrap();
+        let mesh = e.scene.selection.item.unwrap();
+        e.dispatch(Command::NewCamera).unwrap();
+        e.dispatch(cmd).unwrap();
+        assert_eq!(meshes(&e), vec![mesh], "{name}: no new mesh (PNM-04)");
+        assert!(polygons(&e, mesh) > 0, "{name}");
+    }
+}

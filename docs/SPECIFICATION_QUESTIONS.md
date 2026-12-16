@@ -12082,7 +12082,7 @@ One shared layer, `operandi_core::haul::Feel` (Jason: "fix the feel globally for
 ### Primitives with no mesh selected (primitive-no-mesh-2026-12-15, PNM-xx, provisional)
 
 - **PNM-02..04.** With no mesh selected (nothing, or a camera, light or locator), a primitive builds in the last selected mesh (VP-04), also in Item mode. Operandi selects that mesh again; the reference keeps the other item selected (PNM-Q1, not built: the tools edit the selected item).
-- **PNM-D1 (the maintainer, 2026-12-15, departure).** With no last mesh, the reference refuses ("No active mesh"). Operandi makes a new **Mesh** item as its own "New Mesh" step when the tool is picked, so the button never looks dead; the shape still draws only on the first drag or Apply. If the tool closes with nothing drawn and "New Mesh" is still the newest step, the mesh and its step go. A Unit shape added to the existing mesh (Plane, Teapot, Ctrl-click) makes the mesh in its own one step.
+- **PNM-D1 (the maintainer, 2026-12-15, departure).** With no last mesh, the reference refuses ("No active mesh"). Operandi makes a new **Mesh** item as its own "New Mesh" step when the tool is picked, so the button never looks dead; the shape still draws only on the first drag or Apply. If the tool closes with nothing drawn and "New Mesh" is still the newest step, the mesh and its step go. A Unit shape added to the existing mesh (Ctrl-click Cube, Sphere, Cylinder, Cone, Torus, Capsule, Ellipsoid; Plane, Teapot) takes the last selected mesh the same way, else makes the mesh in its own one step (Jason, 2026-12-16).
 
 ### Create Polygons and Curve To Bezier (meshops-full-pass-2026-12-16; measured spec meshops-weight-poly-bezier-2026-12-16)
 

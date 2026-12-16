@@ -231,16 +231,11 @@ fn pm_t10_t15_failure_is_exactly_atomic_for_targets_tasks_profiles_and_budgets()
             }
         }
         // A moved or parented mesh takes unit shapes now
-        // (primitive_moved_mesh.rs).
-        for invalid in ["empty", "hidden"] {
+        // (primitive_moved_mesh.rs), and with no mesh to use one is made
+        // (PNM-D1, primitive_no_mesh.rs). A hidden selected mesh refuses.
+        {
             let mut e = fixture();
-            if invalid == "empty" {
-                e.scene.select_item(None);
-                // No mesh selected since the scene opened (VP-04).
-                e.scene.last_mesh = Default::default();
-            } else {
-                e.scene.active_mut().unwrap().visible = false;
-            }
+            e.scene.active_mut().unwrap().visible = false;
             let before = e.clone();
             assert!(
                 e.dispatch(Command::InsertUnit {

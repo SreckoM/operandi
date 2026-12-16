@@ -153,6 +153,12 @@ impl Editor {
             }
             staged.scene.new_mesh()?;
             staged.scene.active_mut().ok_or("Missing new mesh")?.name = "Ellipsoid".into();
+        } else {
+            // PNM-02..04, PNM-D1: the last selected mesh, else a new one,
+            // in this same step (primitive_target.rs).
+            let mut scene = staged.scene.clone();
+            staged.unit_target(&mut scene)?;
+            staged.scene = scene;
         }
         let target = staged
             .scene

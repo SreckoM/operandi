@@ -39,7 +39,8 @@ A handle that points straight at you is hidden; orbit the view to reach it.
 - **Shift**-click **Cone** adds a 1 m cone as a new mesh item at
   the scene's origin.
 - **Control**-click **Cone** adds a 1 m cone to the selected mesh, at
-  its origin.
+  its origin. With no mesh selected, it goes into the
+  mesh you selected last, or into a new **Mesh** item if there is none.
 
 ## Properties
 
