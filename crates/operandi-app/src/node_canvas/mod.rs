@@ -29,6 +29,8 @@ pub(crate) mod nav;
 pub(crate) mod nav_tests;
 pub(crate) mod paint;
 pub(crate) mod paint_fan;
+#[cfg(test)]
+pub(crate) mod paint_tests;
 pub(crate) mod port_looks;
 #[cfg(test)]
 pub(crate) mod rig_options_tests;
