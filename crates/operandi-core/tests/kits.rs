@@ -937,6 +937,95 @@ fn put_items_writes_a_file_of_items_as_one_step() {
 }
 
 #[test]
+fn put_items_tag_edits_keep_components_and_history() {
+    use operandi_core::item_put::ItemPut;
+    use operandi_core::persistence::{decode, encode};
+    use operandi_core::script_mesh::MeshData;
+    use operandi_core::{Editor, HistoryRequest};
+
+    let mut e = Editor::default();
+    let triangle = || MeshData {
+        points: vec![[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]],
+        polygons: vec![vec![0, 1, 2]],
+    };
+    let tag = |item, value: &str| ItemPut {
+        item,
+        tags: vec![("TEST".into(), value.into())],
+        ..Default::default()
+    };
+    let ids = e
+        .put_items(
+            "Create",
+            vec![
+                ItemPut {
+                    mesh: Some(triangle()),
+                    ..Default::default()
+                },
+                tag(None, "old"),
+            ],
+        )
+        .unwrap();
+    let selected = Some(ids[0]);
+    let other = Some(ids[1]);
+    e.scene.selection.item = selected;
+    e.scene.selection.vertices = vec![2].into();
+    e.scene.selection.edges = vec![(0, 1)].into();
+    e.scene.selection.faces = vec![0].into();
+    let selection = e.scene.selection.clone();
+    let before = e.history.undo.len();
+    e.put_items("Tag", vec![tag(selected, "new"), tag(other, "")])
+        .unwrap();
+    assert_eq!(e.history.undo.len(), before + 1);
+    assert_eq!(e.scene.selection, selection);
+    let check_tags = |scene: &operandi_core::Scene| {
+        assert_eq!(
+            scene.item(ids[0]).unwrap().common.extras.tags[0].value,
+            "new"
+        );
+        assert!(scene.item(ids[1]).unwrap().common.extras.tags.is_empty());
+    };
+    check_tags(&e.scene);
+    e.dispatch_history_reported(HistoryRequest::Undo).unwrap();
+    assert_eq!(e.scene.selection, selection);
+    assert!(e.scene.item(ids[0]).unwrap().common.extras.tags.is_empty());
+    assert_eq!(
+        e.scene.item(ids[1]).unwrap().common.extras.tags[0].value,
+        "old"
+    );
+
+    let undone = encode(&e.scene).unwrap();
+    assert!(e.put_items("Empty", vec![]).unwrap().is_empty());
+    assert!(
+        e.put_items(
+            "Bad",
+            vec![tag(selected, "bad"), tag(Some(u64::MAX), "bad")]
+        )
+        .is_err()
+    );
+    assert_eq!(encode(&e.scene).unwrap(), undone);
+    assert_eq!(e.scene.selection, selection);
+    assert_eq!(e.history.undo.len(), before);
+    e.dispatch_history_reported(HistoryRequest::Redo).unwrap();
+    assert_eq!(e.scene.selection, selection);
+    check_tags(&e.scene);
+    check_tags(&decode(&encode(&e.scene).unwrap()).unwrap());
+
+    // Preparing the batch moves the mesh out of the entry. It must
+    // still count as a mesh edit even when it also carries a tag.
+    e.put_items(
+        "Replace",
+        vec![ItemPut {
+            mesh: Some(triangle()),
+            ..tag(selected, "replaced")
+        }],
+    )
+    .unwrap();
+    assert!(e.scene.selection.vertices.is_empty());
+    assert!(e.scene.selection.edges.is_empty());
+    assert!(e.scene.selection.faces.is_empty());
+}
+
+#[test]
 fn welding_a_cad_mesh_keeps_its_normals_and_finds_its_hard_edges() {
     use operandi_core::script_mesh::{WeldInput, weld};
     // Two CAD faces of a box meeting at the edge x = 1: the floor (z = 0)

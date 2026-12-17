@@ -122,6 +122,9 @@ def mesh_set(points, polygons=None, item=None, materials=None, parts=None, kinds
         raise CommandError(text)
 
 
+PUT_ITEMS_TAG_ONLY_PRESERVES_SELECTION = True
+
+
 def put_items(entries, label="Put Items", instances=False):
     """Creates and changes many items as one undo step and returns their
     ids, in order. Much faster than one command per item for a bridge
@@ -142,7 +145,11 @@ def put_items(entries, label="Put Items", instances=False):
     instances=True finds copies among the entries' meshes (the same
     polygons, the points turned, moved, scaled or mirrored) and makes them
     instances of the first, placed by position, rotation and scale.
-    Any problem refuses the whole call."""
+    Any problem refuses the whole call.
+
+    If each entry gives only an existing item and one or more tags, you
+    keep your vertex, edge and polygon selections. Scripts can check for
+    this with getattr(operandi, "PUT_ITEMS_TAG_ONLY_PRESERVES_SELECTION", False)."""
     ok, text = _operandi.put_items(label, list(entries), instances)
     if not ok:
         raise CommandError(text)

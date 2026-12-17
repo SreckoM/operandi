@@ -77,6 +77,29 @@ pub struct ItemPut {
     pub mesh_from: Option<PutRef>,
 }
 
+impl ItemPut {
+    fn changes_only_tags(&self) -> bool {
+        // Keep this exhaustive so new edits opt in deliberately.
+        matches!(self, Self {
+            item: Some(_),
+            kind: _,
+            name: None,
+            parent: None,
+            mesh: None,
+            normals: None,
+            hard_edges: None,
+            material: None,
+            tags,
+            visible: None,
+            position: None,
+            rotation: None,
+            scale: None,
+            instance_of: None,
+            mesh_from: None,
+        } if !tags.is_empty())
+    }
+}
+
 fn built_mesh(
     data: MeshData,
     material: &str,
@@ -138,11 +161,14 @@ fn built_mesh(
 pub struct PreparedPuts {
     puts: Vec<ItemPut>,
     meshes: Vec<Option<Mesh>>,
+    tags_only: bool,
 }
 
 impl PreparedPuts {
     /// Checks `puts` and builds their meshes.
     pub fn new(mut puts: Vec<ItemPut>) -> Result<Self> {
+        // Classify before moving any mesh data out of the entries.
+        let tags_only = puts.iter().all(ItemPut::changes_only_tags);
         let mut meshes = Vec::with_capacity(puts.len());
         let count = puts.len();
         for (n, p) in puts.iter_mut().enumerate() {
@@ -187,7 +213,11 @@ impl PreparedPuts {
                 None => None,
             });
         }
-        Ok(Self { puts, meshes })
+        Ok(Self {
+            puts,
+            meshes,
+            tags_only,
+        })
     }
 }
 
@@ -202,7 +232,8 @@ impl Editor {
 
     /// [`Editor::put_items`] with the meshes already built.
     pub fn put_prepared(&mut self, label: &str, prepared: PreparedPuts) -> Result<Vec<u64>> {
-        let PreparedPuts { puts, meshes } = prepared;
+        let puts = prepared.puts;
+        let meshes = prepared.meshes;
         if puts.is_empty() {
             return Ok(Vec::new());
         }
@@ -345,13 +376,18 @@ impl Editor {
                 item.instance_of = Some(source);
                 item.mesh = mesh;
             }
-            e.finish_item_puts(&ids, &materials)?;
+            e.finish_item_puts(&ids, &materials, prepared.tags_only)?;
             Ok(true)
         })?;
         Ok(ids)
     }
 
-    fn finish_item_puts(&mut self, ids: &[u64], materials: &[String]) -> Result<()> {
+    fn finish_item_puts(
+        &mut self,
+        ids: &[u64],
+        materials: &[String],
+        tags_only: bool,
+    ) -> Result<()> {
         // The shader tree shows each material tag (ST-1).
         if !materials.is_empty() {
             self.scene.map_materials_into_default_tree()?;
@@ -361,7 +397,7 @@ impl Editor {
             }
         }
         let selected = self.scene.selection.item;
-        if selected.is_some_and(|s| ids.contains(&s)) {
+        if !tags_only && selected.is_some_and(|s| ids.contains(&s)) {
             let s = &mut self.scene.selection;
             s.vertices.clear();
             s.edges.clear();
