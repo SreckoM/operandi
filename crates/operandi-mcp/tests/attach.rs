@@ -199,9 +199,27 @@ fn assert_owner_only(path: &Path) {
         .collect();
     let text = String::from_utf16_lossy(&units);
     let sddl = text.lines().nth(1).unwrap_or_default().trim();
-    let wanted = owner_only_sddl(&current_user_sid().unwrap());
+    let sid = current_user_sid().unwrap();
     // icacls adds `AI` (auto-inherit) to the flags; the entries must match.
-    assert_eq!(sddl.replace("D:PAI", "D:P"), wanted, "{text}");
+    let got = sddl.replace("D:PAI", "D:P");
+    assert!(
+        [owner_only_sddl(&sid), owner_only_sddl(&sddl_alias(&sid))].contains(&got),
+        "{text}"
+    );
+}
+
+/// The short name SDDL writes for a well-known account instead of its SID:
+/// `LA` for the machine's built-in Administrator (RID 500), which GitHub's
+/// Windows runners run as. Any other account keeps its SID.
+#[cfg(windows)]
+fn sddl_alias(sid: &str) -> String {
+    /// The built-in Administrator account's relative id.
+    const BUILTIN_ADMINISTRATOR_RID: &str = "-500";
+    if sid.starts_with("S-1-5-21-") && sid.ends_with(BUILTIN_ADMINISTRATOR_RID) {
+        "LA".to_owned()
+    } else {
+        sid.to_owned()
+    }
 }
 
 /// Sends one request and waits up to `limit` for its answer line.
