@@ -41,7 +41,7 @@
               "frame": {
                 "type": "tabs",
                 "tabs": [
-                  { "kind": "Items" },
+                  { "kind": "Scenes" },
                   { "kind": "Shader Tree" },
                   { "kind": "Groups" },
                   { "kind": "Mesh Stack" },

@@ -69,7 +69,7 @@
                   "type": "tabs",
                   "tabs": [
                     {
-                      "kind": "Items"
+                      "kind": "Scenes"
                     },
                     {
                       "kind": "Shader Tree"

@@ -952,6 +952,25 @@ fn old_mesh_stack_kind_opens_the_mesh_stack_panel() {
     );
 }
 
+/// UIC-150: the Items list's tab reads "Scenes" since 2026-12-17. Layouts
+/// and scripts that still say "Items" open it, and layouts are written with
+/// the new name.
+#[test]
+fn uic150_old_items_kind_opens_the_scenes_tab() {
+    use crate::layouts::kind_named;
+    assert_eq!(kind_named("Items"), Some(PanelKind::Items));
+    assert_eq!(kind_named("Scenes"), Some(PanelKind::Items));
+    assert_eq!(
+        crate::panel_registry::panel_type(PanelKind::Items).name,
+        "Scenes"
+    );
+    let mut a = box_app();
+    a.execute("operandi.panel.show kind:{Groups}");
+    a.execute("operandi.panel.show kind:{Items}");
+    assert!(!a.status.contains("Unknown panel"), "{}", a.status);
+    assert!(a.registry_panel_open(PanelKind::Items));
+}
+
 #[test]
 fn docking_layout_side_dividers_survive_reopen() {
     let root = data_root();
@@ -1222,7 +1241,7 @@ fn duplicate_panels_keep_their_first_slots_and_window_menu_recovers_missing_pane
     let entries = panels.leaves();
     assert_eq!(entries.len(), crate::panel_registry::REGISTRY.len());
     let entry = |name| entries.iter().find(|entry| entry.title == name).unwrap();
-    assert!(entry("Items").checked);
+    assert!(entry("Scenes").checked);
     assert!(entry("UV Maps").checked);
     assert!(!entry("Groups").checked);
 
@@ -1234,7 +1253,7 @@ fn duplicate_panels_keep_their_first_slots_and_window_menu_recovers_missing_pane
         a.status
     );
     assert_eq!(a.upper_frame.front(), Some(K::Groups));
-    a.menu_action(&ctx, entry("Items").action);
+    a.menu_action(&ctx, entry("Scenes").action);
     assert_eq!(a.upper_frame.tabs, [K::Items, K::ShaderTree, K::Groups]);
     assert_eq!(a.upper_frame.front(), Some(K::Items));
     a.menu_action(&ctx, entry("UV Maps").action);

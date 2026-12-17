@@ -14,7 +14,7 @@
     },
     {
       "command": "operandi.panel.popover panel:items",
-      "label": "Items"
+      "label": "Scenes"
     },
     {
       "command": "operandi.panel.popover panel:properties",

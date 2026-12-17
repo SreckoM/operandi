@@ -641,10 +641,14 @@ fn take_keys<T>(map: &mut BTreeMap<u32, T>, keys: &[u32]) -> BTreeMap<u32, T> {
 }
 
 /// A panel kind by its registry name (UIC-157). Older layout files call the
-/// Mesh Stack panel "Mesh Ops", its name before 2026-11-19; they still open.
+/// Mesh Stack panel "Mesh Ops", its name before 2026-11-19, and the Items
+/// list "Items", its tab's name before 2026-12-17; they still open.
 pub(super) fn kind_named(name: &str) -> Option<PanelKind> {
     if name.eq_ignore_ascii_case("Mesh Ops") {
         return Some(PanelKind::MeshStack);
+    }
+    if name.eq_ignore_ascii_case("Items") {
+        return Some(PanelKind::Items);
     }
     if name.eq_ignore_ascii_case(panel_registry::panel_type(PanelKind::Timeline).name) {
         return Some(PanelKind::Timeline);

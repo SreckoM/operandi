@@ -874,9 +874,8 @@ impl Operandi {
             return Ok(());
         }
         let Some(kind) = view_area_kind(kind) else {
-            let side = panel_registry::REGISTRY
-                .iter()
-                .any(|t| t.name.eq_ignore_ascii_case(kind.trim()));
+            // By name or an older one ("Items", UIC-150).
+            let side = crate::layouts::kind_named(kind.trim()).is_some();
             return Err(if side {
                 format!(
                     "{} opens in the side columns in this build (a view-area panel shows 3D View, UV View or Empty)",

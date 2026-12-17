@@ -44,7 +44,7 @@ report a problem.
    round to the other end. The tab opens as soon as you press the keys,
    even while the strip is hidden, and the tool you are using stays
    active. See [The tool bar](tool-bar.md).
-4. **Panel-group tabs**: click a tab (**Items**, **Shader Tree**,
+4. **Panel-group tabs**: click a tab (**Scenes**, **Shader Tree**,
    **Groups**, **Mesh Stack**) to choose which list fills this panel; the
    **+** adds another one.
 5. **Transform tools**: **Transform**, **Move**, **Rotate** and **Scale**,
@@ -250,7 +250,7 @@ hides it. Switch to another app and that app can cover it.
 
 ### Float one tab of a panel
 
-A panel with several tabs (**Items**, **Shader Tree**, **Groups**, …) can
+A panel with several tabs (**Scenes**, **Shader Tree**, **Groups**, …) can
 give up one tab to a window of its own, at any time:
 
 - Drag the tab out of its panel and let go. It opens as a floating window

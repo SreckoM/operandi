@@ -129,7 +129,7 @@ fn unbound_extra_pies_ship() {
             "",
             "Color",
             "Tools",
-            "Items",
+            "Scenes",
             "",
             "UV Editor",
             "Info & Stats",

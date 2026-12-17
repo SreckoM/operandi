@@ -163,7 +163,7 @@ wide again.
 ### Keep Tool Properties in a panel of its own
 
 If you'd rather have **Tool Properties** somewhere fixed, add it as a
-panel: click **+** on the panel group beside **Items** and choose **Tool
+panel: click **+** on the panel group beside **Scenes** and choose **Tool
 Properties**. You can tear that tab off, dock it or float it like any
 other panel. While it is anywhere in the layout, the tool bar shows no
 Tool Properties in any mode: no section under the tools in **Open**, no

@@ -9,7 +9,7 @@ The entries of the **Window** menu, in order. A **▸** opens a submenu. Keys in
   - **UV** · `layout.restore UV`
   - **Animate** · `layout.restore Animate`
 - **Panels ▸**
-  - **Items** (**5**) · `operandi.panel.show kind:{Items}`
+  - **Scenes** · `operandi.panel.show kind:{Scenes}`
   - **Shader Tree** · `operandi.panel.show kind:{Shader Tree}`
   - **Groups** · `operandi.panel.show kind:{Groups}`
   - **Properties** · `operandi.panel.show kind:{Properties}`

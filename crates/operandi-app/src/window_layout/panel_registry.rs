@@ -125,7 +125,10 @@ pub struct PanelType {
 pub static REGISTRY: &[PanelType] = &[
     PanelType {
         kind: PanelKind::Items,
-        name: "Items",
+        // The tab reads "Scenes" (UIC-150, the maintainer 2026-12-17).
+        // Layouts saved before then name it "Items": `layouts::kind_named`
+        // still reads that.
+        name: "Scenes",
         category: Category::DataLists,
         draw: |a, ui, rect| a.items_body(ui, rect),
     },
@@ -666,7 +669,7 @@ mod tests {
         assert_eq!(
             lists,
             [
-                "Items",
+                "Scenes",
                 "Shader Tree",
                 "Groups",
                 "Mesh Stack",

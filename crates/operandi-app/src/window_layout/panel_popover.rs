@@ -78,8 +78,12 @@ impl PopPanel {
     /// The id its command line names: the name in camel case
     /// ("Shader Tree" is shaderTree).
     pub(crate) fn id(&self) -> String {
-        if let PopPanel::Kit(id) = self {
-            return format!("kit.{id}");
+        match self {
+            PopPanel::Kit(id) => return format!("kit.{id}"),
+            // Its tab reads "Scenes" since 2026-12-17 (UIC-150); saved pies
+            // and keys still say `panel:items`.
+            PopPanel::Kind(PanelKind::Items) => return "items".into(),
+            _ => {}
         }
         let mut out = String::new();
         for (i, word) in self.name().split_whitespace().enumerate() {

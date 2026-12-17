@@ -651,7 +651,7 @@ fn panels_pie_opens_panels_as_popovers() {
         [
             Some("Graph Editor"),
             None,
-            Some("Items"),
+            Some("Scenes"),
             Some("Properties"),
             Some("Timeline"),
             None,

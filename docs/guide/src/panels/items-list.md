@@ -3,7 +3,7 @@
 
 The **Items list** shows every item in the scene (meshes, cameras, lights,
 locators, groups) as a tree, with children under their parents. It is the
-**Items** tab of the panel at the top right.
+**Scenes** tab of the panel at the top right.
 
 ![The Items list with one mesh, Cube, selected](../images/panel-items.png)
 

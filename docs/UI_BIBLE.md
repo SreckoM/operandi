@@ -911,7 +911,9 @@ type icons and names; the selected rows darker with names in accent.
   body is blank, with no "nothing here" message [ref].
 
 ### Per-panel differences (everything else is shared)
-- **UIC-150 Items:** tool row = Add Item ▾ · Select · Filter · icon
+- **UIC-150 Items:** its tab reads **Scenes** (the maintainer,
+  2026-12-17); older layouts that name the tab "Items" still open it. Tool
+  row = Add Item ▾ · Select · Filter · icon
   toggles · funnel (item-list-header spec). State columns = visibility,
   item/component edit mode, world/local space. No value columns. [ref]
 - **UIC-151 Mesh Stack:** the "add" control is Add Operator ▾; the right
