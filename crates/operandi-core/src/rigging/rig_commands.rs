@@ -1178,9 +1178,11 @@ fn rig_modifier_add(e: &mut Editor, name: &str, a: &Args) -> Out {
         (None, Some(p)) => e.scene.animation.rig.piece(p).expect("checked").item,
         (None, None) => id(a, "item")?
             .or(e.scene.selection.item)
-            .ok_or("Give output or item")?,
+            .unwrap_or(rig::UNBOUND_MODIFIER_ITEM),
     };
-    check_item(&e.scene, owner)?;
+    if output.is_some() || owner != rig::UNBOUND_MODIFIER_ITEM {
+        check_item(&e.scene, owner)?;
+    }
     let label = if adding {
         format!("Add {}", rig::label(&kind))
     } else {

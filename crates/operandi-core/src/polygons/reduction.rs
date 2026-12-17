@@ -494,6 +494,7 @@ fn require_lossless_data(mesh: &Mesh) -> Result<()> {
         degenerate_faces,
         solid_sketch: _,
         current_uv_map: _,
+        map_order: _,
     } = &**attributes;
     common_face(mesh)?;
     if !uv_maps.values().all(|rows| all_absent(rows)) {
@@ -598,6 +599,7 @@ fn rebuild(mesh: &Mesh, vertex_sources: &[u32], triangles: &[[u32; 3]]) -> Resul
         degenerate_faces: _,
         solid_sketch,
         current_uv_map,
+        map_order,
     } = &**attributes;
     let count = triangles.len();
     let point_count = u32::try_from(vertex_sources.len())
@@ -607,6 +609,7 @@ fn rebuild(mesh: &Mesh, vertex_sources: &[u32], triangles: &[[u32; 3]]) -> Resul
         attributes: (MeshAttributes {
             solid_sketch: solid_sketch.clone(),
             current_uv_map: current_uv_map.clone(),
+            map_order: map_order.clone(),
             typed_maps: typed_maps
                 .iter()
                 .map(|(name, m)| {

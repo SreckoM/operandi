@@ -243,7 +243,7 @@ fn build_rig(scene: &Scene) -> Schematic {
                 piece: p.id,
                 locked: !crate::rig_eval::channel_piece(p),
             });
-        } else {
+        } else if p.item != rig::UNBOUND_MODIFIER_ITEM {
             item_ports.entry(p.item).or_default();
         }
         out.nodes.push(node);

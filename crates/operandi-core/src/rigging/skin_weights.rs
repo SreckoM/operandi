@@ -64,6 +64,8 @@ pub fn follow_rename(scene: &mut Scene, joint: u64, old: &str) {
         let mut mesh = item.mesh.open().clone();
         if let Some(w) = mesh.attributes.point_weights.remove(old) {
             mesh.attributes.point_weights.insert(new.clone(), w);
+            let weight = crate::statistics::MapKind::Weight;
+            crate::scene_items::vertex_map_order::rename(&mut mesh.attributes, weight, old, &new);
         }
         item.mesh = mesh.into();
         let _ = crate::skin_commands::write_skin(scene, m, op, &v);

@@ -2,7 +2,8 @@
 //! FBX of every common version. ufbx converts the file to Y-up metres, so
 //! the result follows the same Up Axis turn as glTF. One item per mesh
 //! node, world transform baked into the points (like the other flat
-//! readers), polygons kept as n-gons, the first UV set as Texture, FBX
+//! readers), polygons kept as n-gons, UV sets in file order (one set
+//! becomes Texture; two or more keep their names and order, VMO-02), FBX
 //! materials as polygon tags with their diffuse colour, and smoothing
 //! groups as smooth flags. Skinning, blend shapes, animation, cameras and
 //! lights are not imported.
@@ -49,6 +50,12 @@ pub(super) fn read(bytes: &[u8], stem: &str, notes: &mut Vec<String>) -> Result<
             })
             .collect();
         let uv = &mesh.vertex_uv;
+        let sets = uv_set_names(mesh);
+        let extra: Vec<&ufbx::VertexVec2> = if sets.len() > 1 {
+            mesh.uv_sets.iter().skip(1).map(|s| &s.vertex_uv).collect()
+        } else {
+            Vec::new()
+        };
         let mut raw = RawMesh {
             name: if node.element.name.is_empty() {
                 stem.to_owned()
@@ -56,6 +63,8 @@ pub(super) fn read(bytes: &[u8], stem: &str, notes: &mut Vec<String>) -> Result<
                 node.element.name.to_string()
             },
             points,
+            extra_uvs: vec![Vec::with_capacity(mesh.faces.len()); extra.len()],
+            uv_names: if sets.len() > 1 { sets } else { Vec::new() },
             ..Default::default()
         };
         for (f, face) in mesh.faces.iter().enumerate() {
@@ -70,11 +79,18 @@ pub(super) fn read(bytes: &[u8], stem: &str, notes: &mut Vec<String>) -> Result<
                     })
                     .collect()
             });
+            let mut extra_rows: Vec<Option<Vec<DVec2>>> = extra
+                .iter()
+                .map(|set| corner_uvs(set, corners.clone()))
+                .collect();
             if mirrored {
                 vertices[1..].reverse();
-                if let Some(u) = &mut uvs {
+                for u in uvs.iter_mut().chain(extra_rows.iter_mut().flatten()) {
                     u[1..].reverse();
                 }
+            }
+            for (set, row) in raw.extra_uvs.iter_mut().zip(extra_rows) {
+                set.push(row);
             }
             let material = mesh
                 .face_material
@@ -106,6 +122,34 @@ pub(super) fn read(bytes: &[u8], stem: &str, notes: &mut Vec<String>) -> Result<
         ));
     }
     Ok(meshes)
+}
+
+/// The mesh's UV set names in file order; a set with no name, or one
+/// named like an earlier set, is called `UVSet<n>` (n counting from 1).
+fn uv_set_names(mesh: &ufbx::Mesh) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for (i, set) in mesh.uv_sets.iter().enumerate() {
+        let name = set.name.to_string();
+        let name = if name.trim().is_empty() || names.contains(&name) {
+            format!("UVSet{}", i + 1)
+        } else {
+            name
+        };
+        names.push(name);
+    }
+    names
+}
+
+/// One UV set's coordinates at these corners, when the set has any.
+fn corner_uvs(set: &ufbx::VertexVec2, corners: std::ops::Range<usize>) -> Option<Vec<DVec2>> {
+    set.exists.then(|| {
+        corners
+            .map(|i| {
+                let t = set.values[set.indices[i] as usize];
+                DVec2::new(t.x, t.y)
+            })
+            .collect()
+    })
 }
 
 /// The material's diffuse colour as Operandi settings, PBR base colour

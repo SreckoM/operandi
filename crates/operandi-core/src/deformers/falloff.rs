@@ -764,6 +764,15 @@ impl ActiveFalloff {
     /// selected weight map, the selection rings and the per-layer weights
     /// (remembered while the mesh and selection stay the same).
     pub fn prepare(&self, scene: &Scene, id: u64) -> Result<Prepared> {
+        self.prepare_with_world(scene, id, || scene.world_matrix(id))
+    }
+
+    pub(crate) fn prepare_with_world(
+        &self,
+        scene: &Scene,
+        id: u64,
+        world: impl FnOnce() -> Result<glam::DMat4>,
+    ) -> Result<Prepared> {
         let item = scene.item(id).ok_or("Missing falloff item")?;
         let map = self
             .weight_map
@@ -787,7 +796,7 @@ impl ActiveFalloff {
                     })
         };
         if self.layers().any(per_point) {
-            let world = scene.world_matrix(id)?;
+            let world = world()?;
             let selection = item_selection(scene, id);
             use crate::falloff_reach::{ReachKey, reach_weights};
             for (i, f) in self.layers().enumerate() {

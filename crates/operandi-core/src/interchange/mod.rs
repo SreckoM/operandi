@@ -1112,6 +1112,14 @@ pub(crate) struct RawMesh {
     /// Becomes a Static Mesh item (static_mesh.rs; OBJ's Import as Static
     /// Mesh), triangulated.
     pub static_mesh: bool,
+    /// The file's UV set names in file order, when it named more than one
+    /// (FBX): the faces' own `uv` is the first, `extra_uvs` the rest.
+    /// Empty: the faces' UVs become [`UV_MAP`] as before. The mesh keeps
+    /// this order (VMO-02).
+    pub uv_names: Vec<String>,
+    /// The second and later UV sets, one row per face in `faces` order,
+    /// corners as the face lists them (`None`: no coordinates there).
+    pub extra_uvs: Vec<Vec<Option<Vec<DVec2>>>>,
 }
 
 /// Build the new scene. Each non-empty raw mesh becomes one item; each
@@ -1289,9 +1297,20 @@ fn build_mesh(raw: RawMesh, notes: &mut Vec<String>) -> Result<Option<Mesh>> {
     }
     let mut normals = normal_rows(&raw.faces, &raw.corner_normals);
     drop(raw.corner_normals);
+    // The later UV sets follow the cleaned corners by point (VMO-02).
+    let raw_corners: Vec<Vec<u32>> = if raw.extra_uvs.is_empty() {
+        Vec::new()
+    } else {
+        raw.faces.iter().map(|f| f.vertices.clone()).collect()
+    };
     let cleaned = clean_faces(raw.faces, raw.points.len())
         .ok_or_else(|| format!("{}: polygon refers to a missing point", raw.name))?;
     let skipped = cleaned.iter().filter(|f| f.is_none()).count();
+    let extra_maps: Vec<Vec<Vec<Option<DVec2>>>> = raw
+        .extra_uvs
+        .iter()
+        .map(|set| extra_uv_rows(&cleaned, &raw_corners, set))
+        .collect();
     if skipped > 0 && !normals.is_empty() {
         normals = normals
             .into_iter()
@@ -1345,9 +1364,21 @@ fn build_mesh(raw: RawMesh, notes: &mut Vec<String>) -> Result<Option<Mesh>> {
         faces: faces.into(),
         ..Default::default()
     };
+    let first_name = raw.uv_names.first().map_or(UV_MAP, String::as_str);
     if uvs.iter().flatten().any(Option::is_some) {
-        mesh.uv_maps.insert(UV_MAP.into(), uvs);
+        mesh.uv_maps.insert(first_name.into(), uvs);
     }
+    for (name, rows) in raw.uv_names.iter().skip(1).zip(extra_maps) {
+        if rows.iter().flatten().any(Option::is_some) && !mesh.uv_maps.contains_key(name) {
+            mesh.uv_maps.insert(name.clone(), rows);
+        }
+    }
+    let present: Vec<String> = (raw.uv_names.iter())
+        .filter(|n| mesh.uv_maps.contains_key(*n))
+        .cloned()
+        .collect();
+    let uv = crate::statistics::MapKind::Uv;
+    crate::scene_items::vertex_map_order::record_file_order(&mut mesh, uv, &present);
     if !normals.is_empty() {
         let name = IMPORTED_NORMAL_MAP.to_owned();
         mesh.attributes.normal_map_order = vec![name.clone()];
@@ -1499,6 +1530,39 @@ fn clean_face(f: RawFace, any_uv: bool) -> Option<CleanFace> {
         material_label: None,
     };
     Some(CleanFace { face, uvs })
+}
+
+/// One later UV set (`RawMesh::extra_uvs`) as a map's rows for the kept
+/// polygons: each kept corner takes the coordinate of the file corner at
+/// the same point (cleaning only drops repeated corners). A polygon gets
+/// a row only when every kept corner has a finite coordinate.
+fn extra_uv_rows(
+    cleaned: &[Option<CleanFace>],
+    raw_corners: &[Vec<u32>],
+    set: &[Option<Vec<DVec2>>],
+) -> Vec<Vec<Option<DVec2>>> {
+    cleaned
+        .iter()
+        .enumerate()
+        .filter_map(|(f, kept)| {
+            let kept = kept.as_ref()?;
+            let corners = &kept.face.vertices;
+            let row = set.get(f).and_then(Option::as_ref).and_then(|uvs| {
+                let raw = raw_corners.get(f)?;
+                corners
+                    .iter()
+                    .map(|v| {
+                        let at = raw.iter().position(|r| r == v)?;
+                        uvs.get(at).copied().filter(|u| u.is_finite())
+                    })
+                    .collect::<Option<Vec<DVec2>>>()
+            });
+            Some(match row {
+                Some(uvs) => uvs.into_iter().map(Some).collect(),
+                None => vec![None; corners.len()],
+            })
+        })
+        .collect()
 }
 
 /// Has the list at least three different values?
@@ -1675,7 +1739,10 @@ fn world_mesh(scene: &Scene, item: &Item) -> Result<WorldMesh> {
     let map = mesh
         .uv_maps
         .get(UV_MAP)
-        .or_else(|| mesh.uv_maps.values().next())
+        .or_else(|| {
+            crate::scene_items::vertex_map_order::first_uv_map_name(&mesh)
+                .and_then(|n| mesh.uv_maps.get(n))
+        })
         .cloned();
     let mut uvs: Option<Vec<Vec<Option<DVec2>>>> = map.or_else(|| {
         mesh.faces.iter().any(|f| f.uv.is_some()).then(|| {
@@ -1698,6 +1765,15 @@ fn world_mesh(scene: &Scene, item: &Item) -> Result<WorldMesh> {
             face.vertices[1..].reverse();
             if let Some(uv) = uvs.as_mut().and_then(|u| u.get_mut(f)) {
                 uv[1..].reverse();
+            }
+        }
+        // The mesh's own maps follow, for writers that write every map
+        // (FBX's UV sets, VMO-02).
+        for rows in mesh.uv_maps.values_mut() {
+            for (f, row) in rows.iter_mut().enumerate() {
+                if !polyline.get(f).copied().unwrap_or(true) && row.len() > 1 {
+                    row[1..].reverse();
+                }
             }
         }
     }

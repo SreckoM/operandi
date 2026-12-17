@@ -176,12 +176,26 @@ pub(super) fn text_width(ui: &Ui, text: &str) -> f32 {
 /// row is greyed (UIC-92), cut with "…" when too long (UIC-111). The
 /// tooltip covers the row's help and, when cut, the full label.
 pub(super) fn label(ui: &mut Ui, rect: Rect, text: &str, tooltip: &str) -> Response {
+    label_over(ui, rect, text, tooltip, None)
+}
+
+/// `label`, but the response covers `area` instead of just the text:
+/// a channel row's label takes clicks over the whole box its selection
+/// highlight fills, so a one-letter "Y" is as easy to hit as "Position X"
+/// (Jason, 2026-12-17; UIC-119).
+pub(super) fn label_over(
+    ui: &mut Ui,
+    rect: Rect,
+    text: &str,
+    tooltip: &str,
+    area: Option<Rect>,
+) -> Response {
     let (galley, cut) = fitted(ui, text, rect.width(), text_colour(ui));
     let at = pos2(
         rect.right() - galley.size().x,
         rect.center().y - galley.size().y / 2.,
     );
-    let shown = Rect::from_min_size(at, galley.size());
+    let shown = area.unwrap_or_else(|| Rect::from_min_size(at, galley.size()));
     // #133: `unique_id`, not `id`: the Item Transform rows each sit in their
     // own `ui.horizontal`, whose children share `ui.id()`, so the "Y" and
     // "Z" labels of Position, Rotation and Scale were one widget and only

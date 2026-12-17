@@ -67,7 +67,7 @@ impl Operandi {
     pub(crate) fn uv_map_field(&mut self, ui: &mut Ui) {
         let (maps, current) = match self.editor.scene.active() {
             Some(i) => (
-                i.mesh.uv_maps.keys().cloned().collect::<Vec<_>>(),
+                operandi_core::vertex_map_order::ordered_uv_maps(&i.mesh),
                 operandi_core::uv_maps::current_map(&i.mesh),
             ),
             None => (Vec::new(), None),

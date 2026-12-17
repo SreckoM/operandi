@@ -65,6 +65,8 @@ struct Layer {
     vmap: BTreeMap<String, BTreeMap<u32, DVec2>>,
     /// UV map name → (point, polygon, value) seam records (VMAD).
     vmad: BTreeMap<String, Vec<(u32, u32, DVec2)>>,
+    /// Map names in the order the file first lists them (VMO-02).
+    map_order: Vec<String>,
     tagged: BTreeSet<([u8; 4], u32)>,
 }
 
@@ -182,6 +184,7 @@ fn geometry_groups(chunks: &[Chunk<'_>], c: &mut Control<'_>) -> Step<(Vec<Strin
                     Some(l) => l,
                     None => return refuse(ch, "missing_geometry_scope", "Geometry before LAYR"),
                 };
+                note_map_order(ch, layer, c);
                 geometry(
                     ch,
                     &mut r,
@@ -775,6 +778,21 @@ fn geometry(
     Ok(())
 }
 
+/// A VMAP or VMAD chunk's map name joins the layer's file order
+/// (VMO-02). `geometry` reads and checks the chunk itself.
+fn note_map_order(ch: &Chunk<'_>, layer: &mut Layer, c: &mut Control<'_>) {
+    if ch.id != *b"VMAP" && ch.id != *b"VMAD" {
+        return;
+    }
+    let mut r = Reader::new(ch.data, ch.offset);
+    let named = r.id().and_then(|_| r.u16()).and_then(|_| r.string(c));
+    if let Ok(name) = named
+        && !layer.map_order.contains(&name)
+    {
+        layer.map_order.push(name);
+    }
+}
+
 /// Build a layer's UV maps once all its chunks are read: VMAP values go to
 /// every corner on that point, then VMAD records override single corners
 /// (LXE-IMP-03: without VMAD, every corner takes its point's value).
@@ -822,5 +840,7 @@ fn finish_maps(layer: &mut Layer) -> Result<()> {
         }
         mesh.uv_maps.insert(name, map);
     }
+    let uv = crate::statistics::MapKind::Uv;
+    crate::scene_items::vertex_map_order::record_file_order(mesh, uv, &layer.map_order);
     Ok(())
 }

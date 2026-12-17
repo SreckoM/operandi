@@ -3,6 +3,8 @@
 
 The Schematic shows your rig as boxes and wires: items and rig pieces (constraints, relationship links, modifiers) as nodes, and the channels they pass between them as wires. A plain link, where one channel simply copies another, is just a wire from one item to the other; delete the wire to remove the link. Open it with Animate > Schematic, or show it in a viewport zone (see [Viewport zones](../interface/windows-pie.md)).
 
+When a link moves or turns a mesh, its origin follows in the viewport. In **Vertices**, **Edges** and **Polygons** modes, **Move**, **Rotate**, **Scale** and **Transform** use the mesh's linked placement with the current [Action Center](../interface/action-centers.md).
+
 ## Levels and the bar at the top
 
 The Schematic is one editor for every kind of box and wire in a scene. It shows one **level** at a time:
@@ -41,7 +43,7 @@ A scene with a rig but no workspace yet shows everything on one page called **Wo
 - **Add Rig** puts the selected items' rig pieces on the page, with the items those pieces use.
 - Drag items from the **Items** list onto the page: each one not on the page yet comes in where you let go. Several items line up evenly across the flow: one below another when the flow runs left to right, side by side when it runs downward.
 - Drag a channel's label from the **Properties** panel onto the page: its item comes onto the page where you let go (or stays where it is), with that channel as an **output**, ready to wire. Let go on the left half of the item's own node (the top half when the flow runs downward) to add it as an **input** instead. Drag one of several selected labels to bring them all. A channel an item node shows is the same on every page.
-- **Add ▾** adds a modifier (Expression, Blend, Math and so on) to the selected item and puts it on the page. Wire it by dragging from port to port.
+- **Add ▾** puts a modifier (Expression, Linear Blend, Math and so on) on the page. You can add it with nothing selected. Drag between ports to wire it when you're ready.
 - A new rig piece that touches an item on the page shows up beside that item.
 
 Added nodes land in the middle of the view, laid out together, and a line at the bottom of the page says what was added. Nodes already on the page aren't added twice.
@@ -56,11 +58,11 @@ The port under the pointer lights up with a ring, so you can see what a press wi
 
 - Hover a compact node to see each port's name beside its dot (outputs on the right, inputs on the left), and two buttons under the node: **(+) IN** and **OUT (+)** (on the node's right when the flow runs downward). An expanded node always shows the same two buttons in its bottom row, IN on the left and OUT on the right, whichever way the flow runs. Drag from a port to wire it. While you drag a wire, every node labels the ports that can take it and shows its **+** buttons.
 - Double-click a node to **expand** it and see every port with its value; double-click it again to shrink it back. One node is expanded at a time: expanding another shrinks the first. An expanded node grows from its middle and sits on top of the others, with a shadow.
-- **Nodes: Compact / Expanded** in the toolbar switches every page between the two looks. **Flow: → / ↓** switches between left-to-right and top-to-bottom. Both are kept for next time.
+- **Nodes: Compact / Expanded** in the toolbar switches every page between the two looks. **Flow: → / ↓** turns the layout so it reads left to right or top to bottom. Both choices are kept for next time.
 
 ## Arrange
 
-**Arrange** lays nodes out by data flow: what drives sits on the left, what is driven on the right, each modifier between its inputs and the item it drives, ordered to cross as few wires as it can. With two or more nodes selected it lays out only those, centred where they were; with nothing selected it lays out the whole page. With one node selected it does nothing and the status bar says why. Arrange is one undo step.
+**Arrange** lays nodes out by data flow. Sources sit on the left in horizontal flow and at the top in vertical flow. Each modifier sits between its inputs and the item it drives, ordered to cross as few wires as it can. With two or more nodes selected it lays out only those, centred where they were; with nothing selected it lays out the whole page. With one node selected it does nothing and the status bar says why. Arrange is one undo step.
 
 ## Move around
 

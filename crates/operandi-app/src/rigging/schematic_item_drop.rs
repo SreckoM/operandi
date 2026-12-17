@@ -74,12 +74,11 @@ impl Operandi {
             return;
         }
         let at = shown.transform.to_page(p);
-        let places = drop_places(
-            &keys,
-            [at.x, at.y],
-            self.schematic_orientation(),
-            &Metrics::default(),
-        );
+        let orientation = self.schematic_orientation();
+        let mut places = drop_places(&keys, [at.x, at.y], orientation, &Metrics::default());
+        for (_, at) in &mut places {
+            *at = orientation.orient_position(*at);
+        }
         let line = self.schematic_save_line(page, view, &places);
         self.schematic.note = Some(format!(
             "Added {} item{} to this page",

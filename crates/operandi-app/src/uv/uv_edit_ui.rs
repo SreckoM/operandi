@@ -404,7 +404,7 @@ impl Operandi {
         let mut state = std::mem::take(&mut self.uv_maps_tree);
         let (names, current) = match self.editor.scene.active() {
             Some(i) => (
-                i.mesh.uv_maps.keys().cloned().collect::<Vec<_>>(),
+                operandi_core::vertex_map_order::ordered_uv_maps(&i.mesh),
                 current_map(&i.mesh),
             ),
             None => (Vec::new(), None),

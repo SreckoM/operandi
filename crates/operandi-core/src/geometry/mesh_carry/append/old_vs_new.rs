@@ -906,6 +906,7 @@ fn old_append_mesh(target: &mut Mesh, generated: Mesh) -> Result<()> {
         // mesh it was drawn on.
         solid_sketch: _,
         current_uv_map: _,
+        map_order: _,
     } = &*generated.attributes;
     if target
         .vertices

@@ -256,7 +256,9 @@ impl MapKind {
             MapKind::Other => "Other",
         }
     }
-    fn word(self) -> &'static str {
+    /// The kind's word in rows (`vertices.map:uv:Texture`) and in
+    /// `MeshAttributes::map_order`.
+    pub fn word(self) -> &'static str {
         match self {
             MapKind::Weight => "weight",
             MapKind::Uv => "uv",

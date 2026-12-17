@@ -24,6 +24,9 @@ edits.
   active.
 - `statistics.rs`, `statistics_edit.rs`: the Statistics panel's counts
   and its +/− commands.
+- `vertex_map_order.rs`: the order of a mesh's vertex maps (a file's, or
+  where a person moved them); list them with `ordered` /
+  `ordered_uv_maps`, never by the map tables' keys, which sort by name.
 - `project.rs`, `project_paths.rs`: projects and project-relative paths.
 - `profile.rs`, `profile_preset.rs`: the shared profile library (used by
   Bevel and Loop Slice).
@@ -36,7 +39,8 @@ edits.
 
 `tests/item_*.rs`, `scene_*.rs`, `statistics.rs`, `identity_*.rs`,
 `i1_*.rs` / `i2_*.rs` (identity and live history), `project*.rs`,
-`splat_items.rs`, `vdb_volumes.rs`, `last_mesh*.rs`, `item_shear.rs`.
+`splat_items.rs`, `vdb_volumes.rs`, `last_mesh*.rs`, `item_shear.rs`,
+`vertex_map_order.rs`.
 
 ## Gotchas
 

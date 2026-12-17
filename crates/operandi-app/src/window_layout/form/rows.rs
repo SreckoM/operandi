@@ -237,10 +237,29 @@ fn paint_selected(ui: &Ui, label: Rect, circle: Pos2) {
     ui.painter()
         .rect_filled(bar, CornerRadius::ZERO, theme::orange());
     ui.painter().rect_filled(
-        label.expand2(vec2(2., 0.)),
+        highlight_box(label),
         CornerRadius::same(2),
         theme::orange().gamma_multiply(0.25),
     );
+}
+
+/// How far a selected channel's highlight reaches past its label cell on
+/// each side, points.
+const HIGHLIGHT_SPILL: f32 = 2.;
+
+/// The box a selected channel row's label highlight fills. The label
+/// takes clicks over all of it, selected or not (Jason, 2026-12-17).
+fn highlight_box(label: Rect) -> Rect {
+    label.expand2(vec2(HIGHLIGHT_SPILL, 0.))
+}
+
+/// Tests find a channel row's whole label cell as "label box <channel>".
+#[cfg_attr(not(test), allow(unused_variables))]
+fn note_label_box(row: &AnimRow, cell: Rect) {
+    #[cfg(test)]
+    if let Some(first) = row.channels.first() {
+        crate::ui_inventory::row_rect(&format!("label box {first}"), cell);
+    }
 }
 
 /// The haul cell's width at a channel row's left edge (UIC-326), points:
@@ -803,6 +822,9 @@ pub(crate) fn frame(ui: &mut Ui, label: Option<&str>, tooltip: &str) -> (RowRect
             )
         }
     };
+    let anim = take_anim();
+    // UIC-119: a channel row's whole label box selects it, not just the text.
+    let area = anim.as_ref().map(|_| highlight_box(rects.label));
     let response = match label {
         Some(text) if is_overridden(text) => {
             let tip = if tooltip.is_empty() {
@@ -810,18 +832,17 @@ pub(crate) fn frame(ui: &mut Ui, label: Option<&str>, tooltip: &str) -> (RowRect
             } else {
                 format!("{tooltip}\n{OVERRIDDEN_TIP}")
             };
-            let r = widgets::label(ui, rects.label, text, &tip);
+            let r = widgets::label_over(ui, rects.label, text, &tip, area);
             revert_menu(&r, text);
             r
         }
-        Some(text) => widgets::label(ui, rects.label, text, tooltip),
+        Some(text) => widgets::label_over(ui, rects.label, text, tooltip, area),
         None => ui.interact(
             rects.label,
             ui.id().with(("no-label", rects.row.top() as i32)),
             Sense::hover(),
         ),
     };
-    let anim = take_anim();
     if anim.as_ref().is_some_and(|r| r.selected) {
         paint_selected(ui, rects.label, rects.circle);
     }
@@ -830,6 +851,7 @@ pub(crate) fn frame(ui: &mut Ui, label: Option<&str>, tooltip: &str) -> (RowRect
         // Click selects (UIC-119); a drag carries the channels (#54) or
         // sweeps a selection (#133).
         let response = response.interact(Sense::click_and_drag());
+        note_label_box(&row, rects.label);
         anim_controls(ui, &response, rects.circle, &row);
         haul_controls(ui, rects.row, &row);
         return (rects, response);
@@ -931,11 +953,15 @@ pub(crate) fn label_cell(ui: &mut Ui, label: &str) -> Response {
         paint_selected(ui, label_rect, circle);
     }
     paint_status(ui, circle, status);
-    let response = widgets::label(ui, label_rect, label, "");
+    // UIC-119: a channel row's whole label box selects it, not just the
+    // text, so the one-letter "Y" and "Z" rows are easy to hit.
+    let area = anim.as_ref().map(|_| highlight_box(label_rect));
+    let response = widgets::label_over(ui, label_rect, label, "", area);
     if let Some(row) = anim {
         // #133: a drag over the labels selects rows (Item Transform's
         // rows are drawn this way).
         let response = response.interact(Sense::click_and_drag());
+        note_label_box(&row, label_rect);
         anim_controls(ui, &response, circle, &row);
         return response;
     }

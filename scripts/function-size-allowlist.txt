@@ -138,8 +138,6 @@
 214 crates/operandi-core/src/polygons/bevel_weld.rs plan
 162 crates/operandi-core/src/polygons/polygon.rs edit_polygons
 168 crates/operandi-core/src/polygons/polygon_merge.rs hole_free_pieces
-155 crates/operandi-core/src/polygons/polygon_merge.rs remap_mesh
-157 crates/operandi-core/src/polygons/polygon_triple.rs remap_mesh
 192 crates/operandi-core/src/polygons/reduction.rs reduce_planar_disk
 179 crates/operandi-core/src/polygons/smart_inset.rs smart_inset_geometry
 200 crates/operandi-core/src/polygons/smooth_shift.rs transfer

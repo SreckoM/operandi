@@ -21,7 +21,20 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = LAYOUT_BOUNDARY_VERSION;
+const CURRENT_VERSION: u32 = MAP_ORDER_VERSION;
+
+/// Version 144: meshes keep their vertex maps' order
+/// (`MeshAttributes::map_order`, vertex_map_order.rs). Older builds refuse
+/// the unknown field; a scene whose maps are all in name order keeps its
+/// older number.
+const MAP_ORDER_VERSION: u32 = 144;
+
+fn has_map_order(scene: &Scene) -> bool {
+    scene
+        .items
+        .iter()
+        .any(|i| !i.mesh.attributes.map_order.is_empty())
+}
 
 /// Version 143: Layout Repeat and Reset can take effect at the last
 /// authored key. Earlier native documents retain their original timing.
@@ -1597,7 +1610,8 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 45] = [
+    let checks: [(VersionCheck, u32); 46] = [
+        (has_map_order, MAP_ORDER_VERSION),
         (has_layout_boundary, LAYOUT_BOUNDARY_VERSION),
         (has_bezier_time, BEZIER_TIME_VERSION),
         (has_effector_settings, EFFECTOR_SETTINGS_VERSION),
@@ -2445,6 +2459,11 @@ fn check_newer_render_rows(doc: &Document) -> Result<()> {
 
 /// [`check_newer_features`] for versions 120 and later.
 fn check_features_from_120(doc: &Document) -> Result<()> {
+    if doc.version < MAP_ORDER_VERSION && has_map_order(&doc.scene) {
+        return Err(format!(
+            "Vertex map order requires native version {MAP_ORDER_VERSION}"
+        ));
+    }
     if doc.version < LAYOUT_BOUNDARY_VERSION && has_layout_boundary(&doc.scene) {
         return Err(format!(
             "Layout endpoint timing requires native version {LAYOUT_BOUNDARY_VERSION}"

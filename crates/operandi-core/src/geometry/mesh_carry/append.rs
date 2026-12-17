@@ -421,6 +421,7 @@ pub(crate) fn append(target: &mut Mesh, generated: Mesh) -> Result<()> {
         // mesh it was drawn on, and the current UV map is the target's.
         solid_sketch: _,
         current_uv_map: _,
+        map_order: _,
     } = &*generated.attributes;
     if target
         .vertices

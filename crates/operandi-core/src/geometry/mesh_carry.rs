@@ -219,6 +219,7 @@ pub fn carry_faces(mesh: &mut Mesh, map: &FaceMap) {
         // Whole-mesh records: they stay with the mesh.
         solid_sketch: _,
         current_uv_map: _,
+        map_order: _,
     } = &mut **attributes;
     for m in typed_maps.values_mut() {
         // `points` is point data; only the corner rows follow polygons.
@@ -302,6 +303,7 @@ fn carried_attributes(a: &MeshAttributes, map: &FaceMap) -> MeshAttributes {
         degenerate_faces,
         solid_sketch,
         current_uv_map,
+        map_order,
     } = a;
     let mut uses: BTreeMap<String, Vec<[u32; 3]>> = extrude_edge_uses
         .iter()
@@ -344,6 +346,7 @@ fn carried_attributes(a: &MeshAttributes, map: &FaceMap) -> MeshAttributes {
         degenerate_faces: map.references(degenerate_faces),
         solid_sketch: solid_sketch.clone(),
         current_uv_map: current_uv_map.clone(),
+        map_order: map_order.clone(),
     }
 }
 

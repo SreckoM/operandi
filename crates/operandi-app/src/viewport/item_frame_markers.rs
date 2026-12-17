@@ -6,8 +6,11 @@ const MARKER_PICK_RADIUS: f32 = 10.;
 const MARKER_STROKE: f32 = 1.5;
 
 impl Operandi {
-    fn item_frame_markers(&self, r: Rect) -> impl Iterator<Item = (u64, Pos2, f64)> + '_ {
-        let scene = &self.editor.scene;
+    fn item_frame_markers<'a>(
+        &'a self,
+        scene: &'a operandi_core::Scene,
+        r: Rect,
+    ) -> impl Iterator<Item = (u64, Pos2, f64)> + 'a {
         let mode = scene.selection.mode;
         scene.items.iter().filter_map(move |item| {
             if !mode.edits_item_frame() || !scene.shows(item) || item.environment.is_some() {
@@ -20,12 +23,22 @@ impl Operandi {
     }
 
     pub(super) fn pick_item_frame_marker(&self, point: Pos2, r: Rect) -> Option<u64> {
-        self.item_frame_markers(r)
+        let scene = self
+            .editor
+            .before_replicators(operandi_core::evaluate::Purpose::Pick);
+        self.pick_item_frame_marker_on(&scene, point, r)
+    }
+
+    fn pick_item_frame_marker_on(
+        &self,
+        scene: &operandi_core::Scene,
+        point: Pos2,
+        r: Rect,
+    ) -> Option<u64> {
+        self.item_frame_markers(scene, r)
             .filter(|&(id, at, _)| {
                 point.distance(at) <= MARKER_PICK_RADIUS
-                    && self
-                        .editor
-                        .scene
+                    && scene
                         .item(id)
                         .is_some_and(|item| item.is_viewport_selectable())
             })
@@ -39,15 +52,17 @@ impl Operandi {
     }
 
     pub(super) fn draw_item_frame_markers(&self, painter: &Painter, r: Rect, hover: Option<Pos2>) {
-        let scene = &self.editor.scene;
-        if !scene.selection.mode.edits_item_frame() || self.playblasting() {
+        if !self.editor.scene.selection.mode.edits_item_frame() || self.playblasting() {
             return;
         }
+        let scene = self
+            .editor
+            .before_replicators(operandi_core::evaluate::Purpose::Pick);
         let hovered = hover
             .filter(|_| self.editor.session.live.is_none())
-            .and_then(|p| self.pick_item_frame_marker(p, r));
+            .and_then(|p| self.pick_item_frame_marker_on(&scene, p, r));
         let selected: std::collections::BTreeSet<_> = scene.selected_items().into_iter().collect();
-        for (id, point, _) in self.item_frame_markers(r) {
+        for (id, point, _) in self.item_frame_markers(&scene, r) {
             let color = if selected.contains(&id) || hovered == Some(id) {
                 theme::chrome::active()
             } else {

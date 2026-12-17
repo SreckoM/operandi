@@ -188,7 +188,28 @@ fn layer(
             report.omit(note);
         }
     }
+    record_map_order(mesh, &maps);
     Ok(layer)
+}
+
+/// The mesh keeps its maps in the order the file lists them (VMO-02).
+fn record_map_order(mesh: &mut Mesh, maps: &[Map]) {
+    use crate::statistics::MapKind;
+    let listed: Vec<(MapKind, String)> = maps
+        .iter()
+        .filter_map(|m| {
+            let kind = match &m.kind {
+                b"TXUV" => MapKind::Uv,
+                b"WGHT" => MapKind::Weight,
+                b"MORF" | b"SPOT" => MapKind::Morph,
+                b"RGB " | b"RGBA" => MapKind::Color,
+                b"NORM" => MapKind::Normal,
+                _ => return None,
+            };
+            Some((kind, m.name.clone()))
+        })
+        .collect();
+    crate::scene_items::vertex_map_order::record_file_orders(mesh, &listed);
 }
 
 fn read_layer_header(

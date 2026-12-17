@@ -518,6 +518,7 @@ impl Operandi {
         places: &mut Vec<(String, [f32; 2])>,
     ) {
         let scene = &self.editor.scene;
+        let orientation = self.schematic_orientation();
         let mut extra = vec![];
         for (key, at) in places.iter() {
             let Some(id) = graph_groups::parse_key(key) else {
@@ -532,6 +533,7 @@ impl Operandi {
                 let listed =
                     places.iter().any(|(m, _)| m == k) || extra.iter().any(|(m, _)| m == k);
                 if inside && !listed {
+                    let p = orientation.orient_position(*p);
                     extra.push((k.clone(), [p[0] + d[0], p[1] + d[1]]));
                 }
             }

@@ -197,9 +197,10 @@ impl Editor {
                         if self.action_context.axis == crate::AxisOrientation::Selection
                             && live.params.uv.is_none() =>
                     {
+                        let base = self.component_pivot_scene(&live.base, live.tool);
                         crate::pivot_service::PivotRequest {
                             placed: Some(point),
-                            ..self.pivot_request(&live.base, live.tool)
+                            ..self.pivot_request(&base, live.tool)
                         }
                         .frame()
                         .map_or(frame.basis, |f| f.basis)

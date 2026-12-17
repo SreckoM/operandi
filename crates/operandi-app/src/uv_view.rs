@@ -2261,7 +2261,7 @@ impl Operandi {
             .editor
             .scene
             .active()
-            .map(|i| i.mesh.uv_maps.keys().cloned().collect())
+            .map(|i| operandi_core::vertex_map_order::ordered_uv_maps(&i.mesh))
             .unwrap_or_default();
         let shown = self.uv_view_map(uv);
         let dot_slot = if self.is_uv_editor(view) {

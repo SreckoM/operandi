@@ -21,6 +21,7 @@
 use super::wire::{Chunk, Reader};
 use super::{Candidate, Control, Error, MAX_LAYER_SETTINGS_BYTES, Report, Result};
 use crate::scene_items::transform_stack::{StackKind, TransformStack};
+use crate::statistics::MapKind;
 use crate::{
     Face,
     Mesh,
@@ -126,6 +127,8 @@ struct Layer {
     /// LXA-90, offsets with Z negated like the points).
     weights: BTreeMap<String, BTreeMap<u32, f64>>,
     morphs: BTreeMap<String, BTreeMap<u32, DVec3>>,
+    /// Every read map in file order, which the mesh keeps (VMO-02).
+    map_order: Vec<(MapKind, String)>,
 }
 
 /// A channel value: the type's low 4 bits give the kind (1 integer, 2
@@ -422,6 +425,7 @@ fn gather(chunks: &[Chunk<'_>], c: &mut Control<'_>) -> Result<Gathered> {
                 let layer = layers
                     .last_mut()
                     .ok_or_else(|| r.error("missing_geometry_scope", "Geometry before any LAYR"))?;
+                note_map_order(ch, layer, c);
                 geometry(
                     layer,
                     ch,
@@ -1298,6 +1302,29 @@ fn short_polygons_as_lines(faces: &[Face], representations: &mut [PolygonReprese
     turned
 }
 
+/// A UV, weight or morph map chunk's name joins the layer's file order
+/// (VMO-02), with the kinds `geometry` reads. `geometry` reads and checks
+/// the chunk itself.
+fn note_map_order(ch: &Chunk<'_>, layer: &mut Layer, c: &mut Control<'_>) {
+    if ch.id != *b"VMAP" && ch.id != *b"VMAD" {
+        return;
+    }
+    let mut r = Reader::new(ch.data, ch.offset);
+    let (Ok(kind), Ok(dimension), Ok(name)) = (r.id(), r.u16(), r.string(c)) else {
+        return;
+    };
+    let point_map = ch.id == *b"VMAP";
+    let kind = match (&kind, dimension) {
+        (b"TXUV", 2) => MapKind::Uv,
+        (b"WGHT", 1) if point_map => MapKind::Weight,
+        (b"MORF", 3) if point_map => MapKind::Morph,
+        _ => return,
+    };
+    if !layer.map_order.contains(&(kind, name.clone())) {
+        layer.map_order.push((kind, name));
+    }
+}
+
 /// Builds one layer's mesh, with notes on what was dropped or marked.
 fn build_mesh(
     mut layer: Layer,
@@ -1316,6 +1343,12 @@ fn build_mesh(
         let map = renames.and_then(|r| r.get(&map)).cloned().unwrap_or(map);
         mesh.attributes.point_weights.insert(map, values);
     }
+    let file_order: Vec<(MapKind, String)> = (layer.map_order.into_iter())
+        .map(|(k, n)| match (k, renames.and_then(|r| r.get(&n))) {
+            (MapKind::Weight, Some(to)) => (k, to.clone()),
+            _ => (k, n),
+        })
+        .collect();
     mesh.attributes.relative_morphs = layer.morphs;
     // Every mesh carries a "Texture" UV map, empty when the file has none.
     let mut maps: BTreeSet<String> = layer.point_uvs.keys().cloned().collect();
@@ -1342,6 +1375,7 @@ fn build_mesh(
             .collect();
         mesh.uv_maps.insert(name, rows);
     }
+    crate::scene_items::vertex_map_order::record_file_orders(&mut mesh, &file_order);
     if mesh
         .faces
         .iter()

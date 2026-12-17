@@ -13,6 +13,8 @@
 //! - `operandi.statistics.rename row: name:`, `.delete row:`,
 //!   `.paste row: from:` (sets: add members, Q8; maps: overwrite values),
 //!   `.clear row:` (vertex maps: every value zero, map kept) — §7.
+//! - `operandi.statistics.move row: index:` moves a vertex map in its
+//!   kind's order (vertex_map_order.rs, VMO-04).
 //! - `operandi.statistics.count row:` answers "n (m selected)" (UIC-163).
 //!
 //! Rows are named as `statistics::Row` prints them (`polygons.vertices:3`,
@@ -81,6 +83,13 @@ pub fn run_command(
             rename(e, &row, to)?;
         }
         "operandi.statistics.delete" => delete(e, &row)?,
+        "operandi.statistics.move" => {
+            let index = a
+                .get("index")
+                .and_then(|v| v.as_u64().or_else(|| v.as_str()?.trim().parse().ok()))
+                .ok_or("Missing index: (the map's new place, 0 = first)")?;
+            crate::scene_items::vertex_map_order::move_command(e, &row, index as usize)?;
+        }
         "operandi.statistics.clear" => clear_map(e, &row)?,
         "operandi.statistics.paste" => {
             let from = row_arg(a, "from")?;
@@ -366,7 +375,7 @@ pub fn hide_row(e: &mut Editor, row: &Row, hide: bool) -> Result<()> {
 /// The mesh items a named row's rename or delete reaches: every mesh for
 /// parts and materials (scene-wide names, with the Shader Tree's masks),
 /// the counted meshes for per-mesh sets, maps and smoothing groups.
-fn named_targets(e: &Editor, row: &Row) -> Vec<u64> {
+pub(crate) fn named_targets(e: &Editor, row: &Row) -> Vec<u64> {
     match row {
         Row::Part(_) | Row::Material(_) => e
             .scene
@@ -528,6 +537,7 @@ fn rename_on_mesh(mesh: &mut crate::MeshSlot, row: &Row, from: &str, to: &str) -
             {
                 rename_key(&mut a.typed_maps, from, to)?;
             }
+            crate::scene_items::vertex_map_order::rename(&mut m.attributes, *kind, from, to);
         }
         _ => return Err("Only named rows can be renamed".into()),
     }
@@ -561,7 +571,7 @@ fn rename_in_shader_tree(scene: &mut crate::Scene, row: &Row, from: &str, to: &s
 }
 
 /// Validates and records an edit, or puts the scene back.
-fn finish(e: &mut Editor, before: crate::Scene, label: String) -> Result<()> {
+pub(crate) fn finish(e: &mut Editor, before: crate::Scene, label: String) -> Result<()> {
     if e.scene == before {
         return Err("Nothing to change".into());
     }
@@ -679,6 +689,7 @@ pub fn delete(e: &mut Editor, row: &Row) -> Result<()> {
                 {
                     m.attributes.typed_maps.remove(&name);
                 }
+                crate::scene_items::vertex_map_order::forget(&mut m.attributes, *kind, &name);
             }
             _ => {}
         }
