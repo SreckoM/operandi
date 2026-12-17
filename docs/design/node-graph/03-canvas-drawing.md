@@ -301,13 +301,16 @@ sizes are *provisional* and belong to the theme, not to this page.
   same dots, rows and wires. The tooltip (NG-136) says what a port is
   bound to ("Sphere · pos.X", or "mesh from the step below").
 - **NG-115** A node whose target has channels it doesn't map (NG-17)
-  ends its input list and its output list each with a small **"+"** row;
-  clicking it opens the channel picker (NG-176) for that side. Like the
-  rig's `+` port today, it's a UI affordance, not a port (NG-26). On a
-  **compact** node the "+" appears only on hover, one on the upstream
-  edge (add an input) and one on the downstream edge (add an output),
-  beside the port fan (NG-78); while a wire is dragged over the node it
-  becomes the **add connector** (NG-178). Its header shows the target's name, and the
+  has an **IN** and an **OUT** "+" button; clicking one opens the
+  channel picker (NG-176) for that side. Like the rig's `+` port today,
+  it's a UI affordance, not a port (NG-26). On a compact node and on an
+  expanded one alike, the buttons appear only while the pointer is over
+  the node, under it (an expanded node's always under it; a compact
+  node's on its right when the flow runs downward), beside the port fan
+  (NG-78); while a wire is dragged they show on every node that can
+  take it, as the **add connector** (NG-178): let go on one and the
+  picker opens to choose the channel the wire ends on (Sylvain,
+  2026-12-16). Its header shows the target's name, and the
   kind in its detail line when the two differ ("Left Hand · Position
   constraint").
 
@@ -397,6 +400,37 @@ sizes are *provisional* and belong to the theme, not to this page.
   toggle in the toolbar shows or hides them for the whole canvas
   (`graph.portLinks`, a view setting: never saved in the scene, never an
   undo step); shown by default.
+- **NG-127e** **Port banks** (Sylvain, 2026-12-16; replaces the label
+  margin and the "+ input" / "+ output" slots of NG-127). On each side of
+  an open frame that has ports, a **darker column** (a row when the flow
+  runs downward) holds the ports, centred along it. Each port's name sits
+  in the bank with a dot on each side of it: the outer dot on the frame's
+  edge takes the wires outside, the inner dot on the bank's inner edge
+  takes the members' wires; no wire is drawn across the bank, under the
+  name. A port nothing uses has a faded name. A port's name is the one
+  the user gave it (double-click the name in its bank to edit it in
+  place, in the name's own place and size; Enter or a click elsewhere
+  keeps it, Esc cancels; emptied, it goes back to the default); by default the name of the
+  node it's wired to inside the group, or with only an outside node
+  wired, that node's, or `none` with nothing wired (two ports on one
+  side that would share a node's name also show their channel). The
+  bank is as deep as the longest name plus room for its two dots, and
+  members never sit in it; between a bank and the members there is at
+  least twice a wire's least reach out of a port, so a wire from the bank
+  to a member bends once instead of folding into a Z. A side with no
+  ports still has its bank, at least 20 points deep. A wire let go on a
+  bank's background makes a port there and wires it: an outside output
+  or a member's input on the input bank, a member's output or an outside
+  input on the output bank (a wire on the wrong bank is refused, naming
+  the bank to use). A port may be wired outside only, inside only, or
+  both; the rig has a wire only when both sides are there, and the wires
+  of a one-sided port are drawn from its record. Cutting a stretch beside
+  a port takes away only that side; the port stays, with the other side,
+  until the user removes it. An open group has no IN / OUT buttons; a
+  closed group shows **IN** (left) and **OUT** (right) "+" buttons under
+  it while the pointer is over it, which take wires like the banks
+  (NG-178a), and a click on one makes a port on that side with nothing
+  wired (`none`, until it's wired).
 - **NG-128a** **Removing an unused port** (Sylvain, 2026-12-13). On an
   open group, a port that **nothing inside uses any more** (an input that
   feeds no member, an output that no member feeds) shows a small round

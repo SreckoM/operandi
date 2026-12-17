@@ -465,8 +465,12 @@ the material board; this section makes them one.
   multi-selection. **Ungroup** (Cmd+Shift+G, Ctrl+Shift+G) puts a group's
   members back in its parent and restores the direct wires. Each is one
   undo step; the result never changes (NG-57).
-- **NG-216** **Go in and out**: double-click a group (or its go-in mark)
-  to go in; the breadcrumb or the go-out key comes back out (NG-153).
+- **NG-216** **Go in and out**: a click on a group's go-in mark, left of
+  its ▾ / ▸ mark, goes in (a double-click on the title band already
+  closes and opens the group, NG-127a; *provisional*, 2026-12-17); the
+  breadcrumb or the go-out key comes back out (NG-153). Inside, the
+  group's ports are the port bars (NG-126), and `graph.openLevel
+  level:group:<id>` goes straight in.
 - **NG-217** **Adding ports.** Inside a group, drag a wire from a
   member's input to the **input bar's empty slot** to make a new group
   input wired to it (named and typed after that input); drag from a

@@ -16,20 +16,7 @@ use operandi_core::rig_schematic::Node;
 use operandi_core::rigging::rig_port_types::{item_channel_type, piece_port_type};
 use operandi_core::schematic_layout::{ADD, Metrics};
 
-/// A compact node's height, in page units (NG-75: a header only).
-pub(super) const COMPACT_H: f32 = 28.;
-/// A compact node is as wide as its name, within these, in page units
-/// (NG-91).
-const COMPACT_MIN_W: f32 = 80.;
-const COMPACT_MAX_W: f32 = 170.;
-/// About how wide a title character is at 13 units, and the room either
-/// side of the name, in page units.
-const TITLE_CHAR_W: f32 = 7.;
-const COMPACT_PAD: f32 = 14.;
-/// Space between a compact node's declared ports along its edge, in page
-/// units: room for a dot and a little air, so every port shows and can be
-/// grabbed (Sylvain, 2026-12-15).
-const COMPACT_PORT_STEP: f32 = 14.;
+pub(super) use operandi_core::schematic_layout::COMPACT_H;
 
 /// Family colours for the header strip (NG-92; Q8: a short fixed list).
 /// Placeholders until the theme has tokens (NG-138), never the accent.
@@ -60,11 +47,7 @@ pub(super) struct NodePlace {
 impl NodeLook<'_> {
     /// A compact node's size: as wide as its name.
     fn compact_size(&self, n: &Node) -> [f32; 2] {
-        let w = n.label.chars().count() as f32 * TITLE_CHAR_W + 2. * COMPACT_PAD;
-        // Tall enough for the busier side's ports, one step apart.
-        let ports = n.inputs.len().max(n.outputs.len()) as f32;
-        let h = ((ports + 1.) * COMPACT_PORT_STEP).max(COMPACT_H);
-        [w.clamp(COMPACT_MIN_W, COMPACT_MAX_W), h]
+        operandi_core::schematic_layout::compact_size(n)
     }
 
     /// The node `n` saved (or shown) with its top-left at `at`: compact on

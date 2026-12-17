@@ -88,7 +88,7 @@ pub(crate) enum Display {
     /// nodes they're wired to (NG-77); unwired ports show only in the
     /// port fan (NG-78).
     Compact,
-    /// A nodegraph port instance (NG-127c): no box drawn, its one dot
+    /// A nodegraph port instance (NG-127e): no box drawn, its one dot
     /// centred on the edge the flow gives its side (left or top for an
     /// input, right or bottom for an output). The level draws its name.
     Pin,
@@ -197,6 +197,22 @@ pub(crate) struct CanvasBox {
     /// Drawn with a deep drop shadow (NG-76a: the node expanded on a
     /// compact page). The level puts it last, so it's on top.
     pub raised: bool,
+    /// A frame's port banks (NG-127e); `None` on other boxes.
+    pub banks: Option<Banks>,
+}
+
+/// A group frame's port banks (Sylvain, 2026-12-16): a darker column on
+/// each side with ports (a row in a downward flow) holding the ports'
+/// names, with a dot on each side of a name: the outer one on the
+/// frame's edge for the wires outside, the inner one on the bank's edge
+/// for the members' wires. In page units.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Banks {
+    /// How far each bank (inputs, outputs) reaches into the frame: its
+    /// width, or its height in a downward flow; 0 for no bank.
+    pub depth: [f32; 2],
+    /// The step between two ports along the bank.
+    pub step: f32,
 }
 
 impl CanvasBox {

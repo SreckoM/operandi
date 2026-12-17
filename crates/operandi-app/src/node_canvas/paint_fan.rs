@@ -87,8 +87,8 @@ pub(crate) fn paint_fans(
         let away = dot.edge.out();
         let mark = removes && port.removable && !dot.wired;
         if !dot.fan {
-            // A frame's labels sit outside it, so its ✕ goes inside, by
-            // the dot (NG-128a).
+            // An expanded box's names sit inside it, and a frame's fill
+            // its bank, so the ✕ goes past the dot, inward (NG-128a).
             if mark && matches!(b.display, Display::Expanded | Display::Frame) {
                 let c = dot.pos + away * (radius + REMOVE_GAP + REMOVE_RADIUS);
                 marks
@@ -99,7 +99,14 @@ pub(crate) fn paint_fans(
         }
         let label = port.label.as_deref().unwrap_or(&port.name);
         if dot.button {
-            let r = paint_button(painter, p, dot.pos, dot.port.side, label);
+            // IN reads after its "+", OUT before it, so both face inward;
+            // a frame's IN is its members' half, an output (NG-127e).
+            let after = if b.display == Display::Frame {
+                dot.port.port.starts_with("in:")
+            } else {
+                dot.port.side == super::model::Side::Input
+            };
+            let r = paint_button(painter, p, dot.pos, after, label);
             marks
                 .hulls
                 .push((dot.port.node.clone(), r.expand(REMOVE_GAP)));
@@ -129,24 +136,19 @@ pub(crate) fn paint_fans(
     marks
 }
 
-/// A "+" button: a circled plus at `c`, its word after it (before it for
-/// an output under the box, so both words face inward); its screen rect.
-fn paint_button(
-    painter: &Painter,
-    p: &PaintStyle,
-    c: Pos2,
-    side: super::model::Side,
-    word: &str,
-) -> Rect {
+/// A "+" button: a circled plus at `c`, its word after it or before it;
+/// its screen rect.
+fn paint_button(painter: &Painter, p: &PaintStyle, c: Pos2, after: bool, word: &str) -> Rect {
     let stroke = Stroke::new(BUTTON_STROKE, p.pill_border.gamma_multiply(2.));
     painter.circle(c, BUTTON_RADIUS, p.pill_fill, stroke);
     let arm = BUTTON_RADIUS * 0.55;
     painter.line_segment([c - vec2(arm, 0.), c + vec2(arm, 0.)], stroke);
     painter.line_segment([c - vec2(0., arm), c + vec2(0., arm)], stroke);
     let gap = BUTTON_RADIUS + BUTTON_TEXT_GAP;
-    let (at, align) = match side {
-        super::model::Side::Input => (c + vec2(gap, 0.), Align2::LEFT_CENTER),
-        super::model::Side::Output => (c - vec2(gap, 0.), Align2::RIGHT_CENTER),
+    let (at, align) = if after {
+        (c + vec2(gap, 0.), Align2::LEFT_CENTER)
+    } else {
+        (c - vec2(gap, 0.), Align2::RIGHT_CENTER)
     };
     let text = painter.text(
         at,

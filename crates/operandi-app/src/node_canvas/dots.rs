@@ -235,21 +235,9 @@ fn expanded_dots(input: &DotInput, b: &CanvasBox, r: Rect, dots: &mut DotLayout)
     for port in &b.ports {
         let at = PortRef::new(b.id.0.clone(), port.name.clone(), port.side);
         let y = r.top() + port.y * zoom;
+        // Its "+" buttons show under it while its fan is up, as on a
+        // compact box (`fan_dots`; Sylvain, 2026-12-16).
         if port.button {
-            // In its row at the bottom, at the box's corner: IN on the
-            // left, OUT on the right, whatever the flow.
-            let x = match port.side {
-                Side::Input => r.left() + (BUTTON_IN + BUTTON_RADIUS) * zoom,
-                Side::Output => r.right() - (BUTTON_IN + BUTTON_RADIUS) * zoom,
-            };
-            dots.push(Dot {
-                wired: false,
-                port: at,
-                pos: pos2(x, y),
-                edge: Edge::Bottom,
-                fan: true,
-                button: true,
-            });
             continue;
         }
         let (x, edge) = match port.side {
@@ -289,49 +277,76 @@ fn pin_dots(input: &DotInput, b: &CanvasBox, r: Rect, dots: &mut DotLayout) {
     }
 }
 
-/// The step between two ports along a group frame's edge, in page units.
+/// The step between two ports along a group frame's edge when the box
+/// sets no banks, in page units.
 const FRAME_PORT_STEP: f32 = 20.;
 
-/// A group frame's dots (NG-127): `in:` ports on the upstream edge,
-/// `out:` ports on the downstream one, centred on the middle of that edge
-/// (below the title band on a side edge) in the order the box lists them
-/// (Sylvain's QA, 2026-12-16). The side that faces the members leaves the
-/// edge inward, so their wires curve into the frame.
+/// A group frame's dots (NG-127, NG-127e): `in:` ports in the upstream
+/// bank, `out:` ports in the downstream one, centred along it in the
+/// order the box lists them. Each port has two dots: the outside half on
+/// the frame's edge, the members' half on the bank's inner edge, facing
+/// in, so their wires curve into the frame. The "+" buttons sit under
+/// the frame: IN at its left corner, OUT at its right, whatever the flow
+/// (Sylvain, 2026-12-16).
 fn frame_dots(input: &DotInput, b: &CanvasBox, r: Rect, dots: &mut DotLayout) {
-    // Each edge's port names, once each (a port has two halves).
+    let zoom = input.zoom;
+    let banks = b.banks.unwrap_or_default();
+    let step = if banks.step > 0. {
+        banks.step
+    } else {
+        FRAME_PORT_STEP
+    };
+    // Each bank's port names, once each (a port has two halves).
     let mut names = [HashMap::new(), HashMap::new()];
-    for port in &b.ports {
+    for port in b.ports.iter().filter(|p| !p.button) {
         let list = &mut names[usize::from(!port.name.starts_with("in:"))];
         let next = list.len();
         list.entry(port.name.as_str()).or_insert(next);
     }
-    let body_top = r.top() + (b.header_h * input.zoom).min(r.height());
+    let body_top = r.top() + (b.header_h * zoom).min(r.height());
     for port in &b.ports {
         let at = PortRef::new(b.id.0.clone(), port.name.clone(), port.side);
         let upstream = port.name.starts_with("in:");
+        if port.button {
+            let inset = (BUTTON_IN + BUTTON_RADIUS) * zoom;
+            let x = if upstream {
+                r.left() + inset
+            } else {
+                r.right() - inset
+            };
+            dots.push(Dot {
+                wired: false,
+                port: at,
+                pos: pos2(x, r.bottom() + BUTTON_OUT * zoom),
+                edge: Edge::Bottom,
+                fan: true,
+                button: true,
+            });
+            continue;
+        }
         let outer = if upstream { Side::Input } else { Side::Output };
         let edge = Edge::default_for(outer, input.orientation);
         let list = &names[usize::from(!upstream)];
         let k = list[port.name.as_str()] as f32;
-        let off = (k - (list.len() as f32 - 1.) / 2.) * FRAME_PORT_STEP * input.zoom;
+        let off = (k - (list.len() as f32 - 1.) / 2.) * step * zoom;
+        let depth = banks.depth[usize::from(!upstream)] * zoom;
+        let inside = port.side != outer;
+        // How far in from the frame's edge this half sits.
+        let d = if inside { depth } else { 0. };
         let mid_y = (body_top + r.bottom()) / 2. + off;
         let mid_x = r.center().x + off;
         let pos = match edge {
-            Edge::Left => pos2(r.left(), mid_y),
-            Edge::Right => pos2(r.right(), mid_y),
-            Edge::Top => pos2(mid_x, r.top()),
-            Edge::Bottom => pos2(mid_x, r.bottom()),
+            Edge::Left => pos2(r.left() + d, mid_y),
+            Edge::Right => pos2(r.right() - d, mid_y),
+            Edge::Top => pos2(mid_x, if inside { body_top + d } else { r.top() }),
+            Edge::Bottom => pos2(mid_x, r.bottom() - d),
         };
         let other = PortRef::new(b.id.0.clone(), port.name.clone(), port.side.other());
         dots.push(Dot {
             wired: input.index.wired(&at) || input.index.wired(&other),
             port: at,
             pos,
-            edge: if port.side == outer {
-                edge
-            } else {
-                edge.opposite()
-            },
+            edge: if inside { edge.opposite() } else { edge },
             fan: false,
             button: false,
         });
@@ -468,7 +483,14 @@ fn fan_dots(input: &DotInput, b: &CanvasBox, r: Rect, ports: &[PortRef], dots: &
         let step = *k as f32 * BUTTON_STEP * zoom;
         *k += 1;
         let (out, inset) = (BUTTON_OUT * zoom, BUTTON_IN * zoom);
-        let (pos, edge) = match (input.orientation, at.side) {
+        // An expanded box's buttons are under it whatever the flow
+        // (Sylvain, 2026-12-15).
+        let flow = if b.display == Display::Expanded {
+            Orientation::Horizontal
+        } else {
+            input.orientation
+        };
+        let (pos, edge) = match (flow, at.side) {
             (Orientation::Horizontal, Side::Input) => (
                 pos2(r.left() + inset, r.bottom() + out + step),
                 Edge::Bottom,
@@ -513,7 +535,20 @@ pub(crate) fn fan_ports(
             .map(|p| PortRef::new(b.id.0.clone(), p.name.clone(), p.side))
             .collect()
     };
-    let compact = |b: &&CanvasBox| !b.hidden && b.display == Display::Compact;
+    // An expanded box's fan holds only its "+" buttons: its own dots
+    // already show their names.
+    let compact =
+        |b: &&CanvasBox| !b.hidden && matches!(b.display, Display::Compact | Display::Expanded);
+    let refs = |b: &CanvasBox| -> Vec<PortRef> {
+        let all = refs(b);
+        if b.display == Display::Expanded {
+            all.into_iter()
+                .filter(|p| b.port(&p.port, p.side).is_some_and(|q| q.button))
+                .collect()
+        } else {
+            all
+        }
+    };
     match fan {
         Fan::None => {}
         Fan::Box(id) => {
@@ -527,6 +562,7 @@ pub(crate) fn fan_ports(
                     // A wire from outside the canvas (a menu) may start at
                     // a port the box doesn't have yet.
                     b.port(&from.port, from.side)
+                        .filter(|q| b.display == Display::Compact || q.button)
                         .map(|_| from.clone())
                         .into_iter()
                         .collect()

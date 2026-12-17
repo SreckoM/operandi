@@ -82,11 +82,11 @@
 ## Fit frames the page (SC-66)
   frame 0: operandi.rig.schematicFit
   status "Ready", item Some(3), lit nodes 1, lit wires 0, Delete Wire false
-  piece at Some(("396.23", "282.95")), zoom Some("1.2208")
+  piece at Some(("396.23", "285.39")), zoom Some("1.2208")
 ## Fit selected frames the selected node
   frame 3: operandi.rig.schematicFit selected:true
   status "Ready", item Some(3), lit nodes 2, lit wires 0, Delete Wire true
-  piece at Some(("147.50", "271.50")), zoom Some("1.5000")
+  piece at Some(("147.50", "274.50")), zoom Some("1.5000")
 ## a node drag interrupted by the panel closing
   (panel not drawn for three frames; released)
   frame 11: select.item item:3 mode:remove

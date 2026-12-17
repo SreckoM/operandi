@@ -288,6 +288,9 @@ fn paint_box(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canvas
         };
         painter.rect_filled(header, round, band);
     }
+    if b.display == Display::Frame {
+        super::paint_banks::paint_bank_fills(painter, geo, b, r, corner);
+    }
     let outline = if b.selected {
         Stroke::new(OUTLINE + SELECTED_EXTRA, p.accent)
     } else {
@@ -324,6 +327,9 @@ fn paint_box(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canvas
         paint_strip(painter, r, corner, zoom, strip);
     }
     paint_ports(painter, geo, p, b);
+    if b.display == Display::Frame {
+        super::paint_banks::paint_bank_labels(painter, geo, p, b, r);
+    }
 }
 
 /// The family strip's height at zoom 1, in points (NG-92).
@@ -497,7 +503,10 @@ fn paint_ports(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canv
         }
         let filled = !p.hollow_unwired || geo.port_dot(&r).is_some_and(|d| d.wired);
         paint_dot(painter, at, radius, port.shape, port.colour, filled);
-        let (Some(label), Some(size)) = (port.label.as_ref(), label_size) else {
+        // A frame's names sit in its banks (paint_banks).
+        let (Some(label), Some(size), false) =
+            (port.label.as_ref(), label_size, b.display == Display::Frame)
+        else {
             continue;
         };
         let (offset, align) = match port.side {
@@ -562,7 +571,7 @@ fn paint_overlay(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, overla
 
 /// The go-in mark (NG-81): a small open square with an arrow pointing
 /// into it, "this box holds a level".
-fn paint_go_in(painter: &Painter, mark: Rect, colour: Color32) {
+pub(crate) fn paint_go_in(painter: &Painter, mark: Rect, colour: Color32) {
     let stroke = Stroke::new(GO_IN_STROKE, colour);
     painter.rect_stroke(mark, 1., stroke, StrokeKind::Inside);
     let inner = mark.shrink(mark.width() * 0.25);

@@ -20,7 +20,7 @@
 //! `panels`.
 use super::schematic_instances::{Domain, FIRST, Host, InstanceId};
 use super::schematic_path::{
-    Crumb, DEFAULT_PAGE, LevelAddress, LevelPath, MATERIAL, MTLX, RIG, SCENE, word_arg,
+    Crumb, DEFAULT_PAGE, GROUP, LevelAddress, LevelPath, MATERIAL, MTLX, RIG, SCENE, word_arg,
 };
 use crate::*;
 use operandi_core::shader_tree::{NodeId, NodeKind, ShaderTree};
@@ -131,6 +131,7 @@ impl Operandi {
             .get(self.schematics.current())
             .map_or(Domain::Rig, |i| i.domain);
         if domain == Domain::Rig {
+            crumbs.extend(self.schematic_group_crumbs());
             return LevelPath(crumbs);
         }
         let tree = &self.editor.scene.shader_tree;
@@ -251,8 +252,21 @@ impl Operandi {
     ) -> std::result::Result<(), String> {
         let tree = &self.editor.scene.shader_tree;
         match (level.domain(), level.number()) {
-            (RIG, _) if level.id().is_none() => {
+            (RIG, _) | (GROUP, _) if level.id().is_none() == (level.domain() == RIG) => {
+                let inside = if level.domain() == GROUP {
+                    let scene = &self.editor.scene;
+                    let id = level
+                        .number()
+                        .filter(|id| {
+                            operandi_core::rigging::graph_groups::group(scene, *id).is_some()
+                        })
+                        .ok_or_else(|| format!("There is no level {level}"))?;
+                    Some(id)
+                } else {
+                    None
+                };
                 self.schematics.current_mut().domain = Domain::Rig;
+                self.schematic_go_to_group(inside);
                 if let Some(page) = page {
                     let pages = operandi_core::schematic_pages::pages(&self.editor.scene);
                     let found = pages.iter().find(|(_, name)| name == page);
@@ -277,7 +291,7 @@ impl Operandi {
             _ => return Err(format!("There is no level {level}")),
         }
         if let Some(page) = page
-            && level.domain() != RIG
+            && !matches!(level.domain(), RIG | GROUP)
             && page != DEFAULT_PAGE
         {
             return Err(format!("{level} has one page, {DEFAULT_PAGE}"));

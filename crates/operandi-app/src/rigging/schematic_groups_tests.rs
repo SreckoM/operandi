@@ -238,7 +238,7 @@ fn ng218_cmd_drag_takes_a_node_into_a_frame_and_back_out() {
 }
 
 #[test]
-fn ng55_a_wire_that_skips_a_groups_ports_is_refused_and_one_through_them_works() {
+fn ng55_nodes_wire_across_groups_and_a_port_that_skips_scope_is_refused() {
     use crate::node_canvas::model::{PortRef, Side};
     let mut rig = Rig::new();
     let (a, piece, c) = (rig.item(0), rig.piece_key(), rig.item(2));
@@ -255,11 +255,22 @@ fn ng55_a_wire_that_skips_a_groups_ports_is_refused_and_one_through_them_works()
         .clone();
     let member_out = PortRef::new(piece.clone(), w.from_port.clone(), Side::Output);
     let c_in = PortRef::new(c.clone(), w.to_port.clone(), Side::Input);
-    // Straight from the member to c, outside: refused with the reason.
+    // Straight from the member to c, outside: the ordinary rig wire; the
+    // group edge it crosses shows a port for it (Sylvain, 2026-12-16).
+    assert!(
+        rig.s
+            .a
+            .schematic_group_wire(page, &view, &member_out, &c_in)
+            .is_none()
+    );
+    // From the group's output port, outside, to a member: refused.
+    let port = format!("out:{piece}|{}", w.from_port);
+    let outside = PortRef::new(format!("group:{g}"), port, Side::Output);
+    let a_in = PortRef::new(a.clone(), "pos.Y", Side::Input);
     let err = rig
         .s
         .a
-        .schematic_group_wire(page, &view, &member_out, &c_in)
+        .schematic_group_wire(page, &view, &outside, &a_in)
         .expect("groups are involved")
         .unwrap_err();
     assert!(err.contains("through the group's ports"), "{err}");
@@ -390,4 +401,279 @@ fn ng127a_the_title_mark_closes_a_group_and_the_closed_mark_opens_it() {
     let open = rig.drawn("▸").expect("a closed group's ▸");
     rig.click_at(open);
     assert!(!closed(&rig));
+}
+
+#[test]
+fn ng127c_a_frames_ports_sit_in_banks_with_in_and_out_buttons_under_it() {
+    let mut rig = Rig::new();
+    let (a, piece) = (rig.item(0), rig.piece_key());
+    rig.group(&[a.clone(), piece.clone()]);
+    let frame = rig.frame_rect(&a, &piece);
+    // The piece feeds an item outside: an output port, named inside the
+    // frame, in its right-hand bank.
+    let g = rig.s.a.editor.scene.animation.rig.graph_groups[0].id;
+    let out = rig.s.a.editor.scene.animation.rig.pieces[0].id;
+    let lines = vec![format!(
+        "operandi.graph.groupPortSet group:{g} port:{{piece:{out}|out}} name:Lift"
+    )];
+    rig.s.a.schematic_run(lines);
+    let name = "Lift".to_owned();
+    let at = rig.drawn(&name).expect("the port's name is drawn");
+    assert!(frame.contains(at), "{at:?} inside {frame:?}");
+    assert!(at.x > frame.center().x, "in the downstream bank");
+    // The bank is a darker column on the frame's right edge.
+    let (shapes, _) = rig.frame(vec![]);
+    let bank = shapes.iter().any(|s| match s {
+        Shape::Rect(r) => {
+            (r.rect.right() - frame.right()).abs() < 1.
+                && r.rect.width() < frame.width() / 2.
+                && r.rect.contains(at)
+        }
+        _ => false,
+    });
+    assert!(bank, "a bank behind the name");
+    // An open group has no IN / OUT buttons: its banks take the drops.
+    // (Expanded nodes have their own, inside the frame.)
+    let under = rig.texts().into_iter().any(|(t, r)| {
+        (t == "IN" || t == "OUT")
+            && r.center().y > frame.bottom()
+            && frame.x_range().contains(r.center().x)
+    });
+    assert!(!under, "no IN / OUT under an open frame");
+}
+
+/// The bank name `text`'s middle, checked to be inside the frame.
+fn bank_name(rig: &mut Rig, text: &str) -> Pos2 {
+    rig.drawn(text)
+        .unwrap_or_else(|| panic!("{text} is drawn: {:?}", rig.texts()))
+}
+
+#[test]
+fn ng127e_a_double_click_on_a_bank_name_types_a_new_one() {
+    let mut rig = Rig::new();
+    let (a, piece) = (rig.item(0), rig.piece_key());
+    rig.group(&[a.clone(), piece.clone()]);
+    let g = rig.s.a.editor.scene.animation.rig.graph_groups[0].id;
+    let out = rig.s.a.editor.scene.animation.rig.pieces[0].id;
+    rig.s.a.schematic_run(vec![format!(
+        "operandi.graph.groupPortSet group:{g} port:{{piece:{out}|out}} name:Lift"
+    )]);
+    let at = bank_name(&mut rig, "Lift");
+    rig.double_click(at);
+    let typing = rig.s.a.schematic.bank_typing.clone().expect("typing");
+    assert_eq!(typing.text, "Lift");
+    rig.s.a.schematic.bank_typing.as_mut().unwrap().text = "Raise".into();
+    let (_, lines) = rig.frame(vec![key(Key::Enter)]);
+    let (_, more) = rig.frame(vec![]);
+    let all: Vec<String> = lines.into_iter().chain(more).collect();
+    assert!(
+        all.iter()
+            .any(|l| l.contains("groupPortSet") && l.contains("Raise")),
+        "{all:?}"
+    );
+    assert!(rig.s.a.schematic.bank_typing.is_none());
+    assert!(rig.drawn("Raise").is_some());
+    // Typing over the name: the field takes the name's row and size, and
+    // the canvas doesn't draw the name under it.
+    let at = bank_name(&mut rig, "Raise");
+    rig.double_click(at);
+    let t = rig.s.a.schematic.bank_typing.clone().expect("typing");
+    assert!(t.row.contains(at) && (t.centre.y - at.y).abs() < 2.);
+    // Emptied, then left: back to the default name (nothing is wired
+    // from outside to this output, so the member it carries).
+    rig.s.a.schematic.bank_typing.as_mut().unwrap().text.clear();
+    let (_, lines) = rig.frame(vec![key(Key::Enter)]);
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.contains("groupPortSet") && l.ends_with("name:\"\"")),
+        "{lines:?}"
+    );
+    let ports = &rig.s.a.editor.scene.animation.rig.graph_groups[0].ports;
+    assert!(ports[0].name.is_empty());
+}
+
+#[test]
+fn ng127e_a_wire_let_go_on_a_bank_makes_a_port_wired_to_it() {
+    use crate::node_canvas::model::{PortRef, Side};
+    let mut rig = Rig::new();
+    let (a, piece, c) = (rig.item(0), rig.piece_key(), rig.item(2));
+    rig.group(&[a.clone(), piece.clone()]);
+    let g = rig.s.a.editor.scene.animation.rig.graph_groups[0].id;
+    let page = rig.s.a.schematic.page.unwrap();
+    let view = rig.s.a.schematic_page(page);
+    // A member's input on the input bank: an input port feeding it.
+    let a_in = PortRef::new(a.clone(), "pos.Y", Side::Input);
+    let lines = rig
+        .s
+        .a
+        .schematic_bank_drop(page, &view, (&a_in, g, true))
+        .expect("allowed");
+    assert_eq!(
+        lines,
+        [format!(
+            "operandi.graph.groupPortAdd group:{g} side:input feeds:{{{a}|pos.Y}}"
+        )]
+    );
+    // On the output bank it's refused with the bank to use.
+    let err = rig
+        .s
+        .a
+        .schematic_bank_drop(page, &view, (&a_in, g, false))
+        .unwrap_err();
+    assert!(err.contains("input bank"), "{err}");
+    // An outside input on the output bank: an output port that will feed
+    // it, nothing inside feeding it yet.
+    let c_in = PortRef::new(c.clone(), "pos.X", Side::Input);
+    let lines = rig
+        .s
+        .a
+        .schematic_bank_drop(page, &view, (&c_in, g, false))
+        .expect("allowed");
+    assert_eq!(
+        lines,
+        [format!(
+            "operandi.graph.groupPortAdd group:{g} side:output targets:{{{c}|pos.X}}"
+        )]
+    );
+    rig.s.a.schematic_run(lines);
+    let ports = &rig.s.a.editor.scene.animation.rig.graph_groups[0].ports;
+    assert_eq!(ports[0].targets, [format!("{c}|pos.X")]);
+    assert!(ports[0].source.is_none());
+}
+
+/// The group's worked-out output port for the piece's wire to `c`, and
+/// the rig wire's source and target.
+fn piece_port(rig: &mut Rig) -> (u64, String, String, String) {
+    let (piece, c) = (rig.piece_key(), rig.item(2));
+    let g = rig.s.a.editor.scene.animation.rig.graph_groups[0].id;
+    let page = rig.s.a.schematic.page.unwrap();
+    let view = rig.s.a.schematic_page(page);
+    let w = view
+        .schematic
+        .wires
+        .iter()
+        .find(|w| w.from == piece && w.to == c)
+        .expect("piece feeds c")
+        .clone();
+    let source = format!("{piece}|{}", w.from_port);
+    (g, source.clone(), format!("{c}|{}", w.to_port), source)
+}
+
+#[test]
+fn ng127e_a_cut_beside_a_group_port_keeps_the_port_with_its_other_side() {
+    use super::schematic_group_cuts::cut_plan;
+    use crate::node_canvas::model::{PortRef, Side};
+    use operandi_core::rigging::graph_groups;
+    for outside in [true, false] {
+        let mut rig = Rig::new();
+        let (a, piece) = (rig.item(0), rig.piece_key());
+        rig.group(&[a.clone(), piece.clone()]);
+        let (g, source, target, key) = piece_port(&mut rig);
+        let page = rig.s.a.schematic.page.unwrap();
+        let view = rig.s.a.schematic_page(page);
+        let scene = rig.s.a.editor.scene.clone();
+        let ports = |id: u64| Some(graph_groups::ports(&scene, &view.schematic, id));
+        let name = format!("out:{key}");
+        let (sp, tp) = (
+            source.split_once('|').unwrap(),
+            target.split_once('|').unwrap(),
+        );
+        let (from, to) = if outside {
+            (
+                PortRef::new(format!("group:{g}"), name, Side::Output),
+                PortRef::new(tp.0, tp.1, Side::Input),
+            )
+        } else {
+            (
+                PortRef::new(sp.0, sp.1, Side::Output),
+                PortRef::new(format!("group:{g}"), name, Side::Input),
+            )
+        };
+        let lines = cut_plan(&view.schematic, &ports, (&from, &to), (&source, &target));
+        assert!(!lines.is_empty());
+        rig.s.a.schematic_run(lines);
+        let model = rig.s.a.schematic_page(page).schematic;
+        assert!(
+            !model
+                .wires
+                .iter()
+                .any(|w| format!("{}|{}", w.from, w.from_port) == source),
+            "the rig wire is gone"
+        );
+        let kept = &rig.s.a.editor.scene.animation.rig.graph_groups[0].ports;
+        assert_eq!(kept.len(), 1, "the port stays");
+        if outside {
+            assert_eq!(kept[0].source.as_deref(), Some(source.as_str()));
+            assert!(kept[0].targets.is_empty());
+        } else {
+            assert!(kept[0].source.is_none());
+            assert_eq!(kept[0].targets, std::slice::from_ref(&target));
+        }
+    }
+}
+
+#[test]
+fn ng127e_no_line_is_drawn_under_a_bank_name() {
+    let mut rig = Rig::new();
+    let (a, piece) = (rig.item(0), rig.piece_key());
+    rig.group(&[a.clone(), piece.clone()]);
+    let g = rig.s.a.editor.scene.animation.rig.graph_groups[0].id;
+    let out = rig.s.a.editor.scene.animation.rig.pieces[0].id;
+    rig.s.a.schematic_run(vec![format!(
+        "operandi.graph.groupPortSet group:{g} port:{{piece:{out}|out}} name:Lift"
+    )]);
+    let at = bank_name(&mut rig, "Lift");
+    let (shapes, _) = rig.frame(vec![]);
+    let crosses = |pts: &[Pos2]| {
+        pts.windows(2).any(|w| {
+            let (lo, hi) = (w[0].x.min(w[1].x), w[0].x.max(w[1].x));
+            lo < at.x && at.x < hi && (w[0].y - at.y).abs() < 3. && (w[1].y - at.y).abs() < 3.
+        })
+    };
+    let under = shapes.iter().any(|s| match s {
+        Shape::Path(p) => crosses(&p.points),
+        Shape::LineSegment { points, .. } => crosses(points),
+        _ => false,
+    });
+    assert!(!under, "a wire runs under the name at {at:?}");
+}
+
+#[test]
+fn ng216_the_go_in_mark_shows_only_the_groups_nodes_and_going_out_brings_the_rest_back() {
+    let mut rig = Rig::new();
+    let (a, piece, b) = (rig.item(0), rig.piece_key(), rig.item(2));
+    rig.group(&[a.clone(), piece.clone()]);
+    let id = rig.s.a.editor.scene.animation.rig.graph_groups[0].id;
+    let name = rig.s.a.editor.scene.animation.rig.graph_groups[0]
+        .name
+        .clone();
+    let outside = rig.label_of(&b);
+    assert!(rig.drawn(&outside).is_some(), "{b} on the page");
+    rig.on_title(&a, &piece);
+    let close = rig.drawn("▾").expect("an open frame's ▾");
+    let zoom = rig.s.a.schematic.transform.expect("drawn").zoom;
+    // The go-in mark sits left of the ▾, one title band's height along.
+    rig.click_at(close - vec2(22. * zoom, 0.));
+    assert_eq!(rig.s.a.schematic.inside, Some(id), "gone in");
+    for _ in 0..3 {
+        rig.frame(vec![]);
+    }
+    assert!(rig.drawn(&outside).is_none(), "{b} is outside the group");
+    let la = rig.label_of(&a);
+    assert!(rig.drawn(&la).is_some(), "{a} is inside");
+    assert!(rig.drawn("▾").is_none(), "no title band of its own inside");
+    let path = rig.s.a.schematic_path();
+    let labels: Vec<&str> = path.0.iter().map(|c| c.label.as_str()).collect();
+    assert_eq!(labels, ["Scene", name.as_str()], "the breadcrumb");
+    // The go-out key's command comes back to the top of the level.
+    rig.s.a.schematic_level_up();
+    assert_eq!(rig.s.a.schematic.inside, None);
+    rig.frame(vec![]);
+    assert!(rig.drawn(&outside).is_some(), "{b} back");
+    // And openLevel goes straight in.
+    rig.s
+        .a
+        .schematic_open_level_command(&format!("level:group:{id}"));
+    assert_eq!(rig.s.a.schematic.inside, Some(id));
 }

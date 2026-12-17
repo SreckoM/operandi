@@ -37,21 +37,23 @@ fn end_arg(model: &rig_schematic::Schematic, end: &str) -> Result<String, String
     Ok(end.to_owned())
 }
 
-/// `feeds:{a|x,b|y}`: member inputs of group `id`.
-fn feeds_arg(
+/// `feeds:{a|x,b|y}`: member inputs of group `id`; `targets:{…}`:
+/// inputs outside it (`within` false).
+fn ends_arg(
     e: &Editor,
     model: &rig_schematic::Schematic,
     a: &Args,
-    id: u64,
+    (id, name, within): (u64, &str, bool),
 ) -> Result<Option<Vec<String>>, String> {
-    let Some(list) = text(a, "feeds")? else {
+    let Some(list) = text(a, name)? else {
         return Ok(None);
     };
     let mut out = vec![];
     for f in list.split(',').map(str::trim).filter(|s| !s.is_empty()) {
         let f = end_arg(model, f)?;
-        if !inside(&e.scene, end_node(&f), id) {
-            return Err(format!("{f} is not inside the group"));
+        if inside(&e.scene, end_node(&f), id) != within {
+            let place = if within { "not inside" } else { "inside" };
+            return Err(format!("{f} is {place} the group"));
         }
         if !out.contains(&f) {
             out.push(f);
@@ -85,16 +87,14 @@ fn source_arg(
     }
 }
 
-/// A port's default name: its channel (`pos.X`), or Input / Output.
-fn default_name(input: bool, source: Option<&str>, feeds: &[String]) -> String {
-    let end = if input {
-        feeds.first().map(String::as_str).or(source)
+/// A port's name: empty (named after what it's wired to, NG-127e) or a
+/// valid name.
+fn port_name_ok(name: &str) -> Result<(), String> {
+    if name.is_empty() {
+        Ok(())
     } else {
-        source
-    };
-    end.and_then(|e| e.split_once('|'))
-        .map(|(_, ch)| ch.to_owned())
-        .unwrap_or_else(|| if input { "Input" } else { "Output" }.to_owned())
+        name_ok(name)
+    }
 }
 
 /// `operandi.graph.groupPortAdd`, `groupPortSet`, `groupPortRemove`.
@@ -136,15 +136,18 @@ fn add(e: &mut Editor, a: &Args) -> Result<(), String> {
     let model = rig_schematic::build_with_drivers(&e.scene, &e.eval.driver_catalog());
     let source = source_arg(e, &model, a, (id, input))?.flatten();
     let feeds = if input {
-        feeds_arg(e, &model, a, id)?.unwrap_or_default()
+        ends_arg(e, &model, a, (id, "feeds", true))?.unwrap_or_default()
     } else {
         vec![]
     };
-    let label = match text(a, "name")?.filter(|s| !s.is_empty()) {
-        Some(n) => n.to_owned(),
-        None => default_name(input, source.as_deref(), &feeds),
+    let targets = if input {
+        vec![]
+    } else {
+        ends_arg(e, &model, a, (id, "targets", false))?.unwrap_or_default()
     };
-    name_ok(&label)?;
+    // No name: it shows the name of what it's wired to, `none` until then.
+    let label = text(a, "name")?.unwrap_or_default().trim().to_owned();
+    port_name_ok(&label)?;
     e.anim_step("Add Group Port", |e| {
         let g = group_mut(&mut e.scene, id);
         let pid = g.ports.iter().map(|p| p.id).max().map_or(1, |m| m + 1);
@@ -154,13 +157,14 @@ fn add(e: &mut Editor, a: &Args) -> Result<(), String> {
             input,
             source,
             feeds,
+            targets,
         });
         Ok(true)
     })
     .map(|_| ())
 }
 
-/// `groupPortSet group: port:#<id>|<source> [name:] [source:] [feeds:]
+/// `groupPortSet group: port:#<id>|<source> [name:] [source:] [feeds:] [targets:]
 /// [index:]`: a worked-out port (named by its source) becomes kept.
 fn set(e: &mut Editor, a: &Args) -> Result<(), String> {
     let id = group_arg(e, a)?;
@@ -171,10 +175,12 @@ fn set(e: &mut Editor, a: &Args) -> Result<(), String> {
         .cloned()
         .ok_or(format!("No port {key}"))?;
     let source = source_arg(e, &model, a, (id, view.input))?;
-    let feeds = feeds_arg(e, &model, a, id)?;
-    let label = text(a, "name")?.map(str::to_owned);
+    let feeds = ends_arg(e, &model, a, (id, "feeds", true))?;
+    let targets = ends_arg(e, &model, a, (id, "targets", false))?;
+    // An empty name goes back to the name of what it's wired to.
+    let label = text(a, "name")?.map(|n| n.trim().to_owned());
     if let Some(n) = &label {
-        name_ok(n)?;
+        port_name_ok(n)?;
     }
     let index = match a.get("index") {
         None | Some(Value::Null) => None,
@@ -193,10 +199,11 @@ fn set(e: &mut Editor, a: &Args) -> Result<(), String> {
                 let pid = g.ports.iter().map(|p| p.id).max().map_or(1, |m| m + 1);
                 g.ports.push(GroupPort {
                     id: pid,
-                    name: default_name(view.input, view.source.as_deref(), &view.feeds),
+                    name: String::new(),
                     input: view.input,
                     source: view.source.clone(),
                     feeds: vec![],
+                    targets: vec![],
                 });
                 g.ports.len() - 1
             }
@@ -210,6 +217,9 @@ fn set(e: &mut Editor, a: &Args) -> Result<(), String> {
         }
         if let Some(f) = feeds {
             p.feeds = f;
+        }
+        if let Some(t) = targets {
+            p.targets = t;
         }
         if let Some(to) = index {
             // Among the ports on the same side.

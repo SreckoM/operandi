@@ -10,6 +10,8 @@
 
 /// The top level's domain: the rig workspaces (NG-360).
 pub(crate) const RIG: &str = "rig";
+/// A group on the rig, gone into (NG-216).
+pub(crate) const GROUP: &str = "group";
 /// A Material Group's board (NG-360).
 pub(crate) const MATERIAL: &str = "material";
 /// An imported node graph, read only (NG-360).

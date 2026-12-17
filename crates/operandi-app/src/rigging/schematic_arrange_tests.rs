@@ -45,3 +45,31 @@ fn ng212d_one_node_selected_says_why_and_two_arrange_only_those() {
         Ok(vec![all[0].clone(), all[1].clone()])
     );
 }
+
+#[test]
+fn ng212d_items_selected_outside_the_schematic_dont_narrow_arrange() {
+    let mut rig = Rig::new();
+    clear(&mut rig);
+    let all = page_keys(&mut rig);
+    // Two items picked in the item list, nothing on the canvas.
+    let ids = rig.s.ids;
+    rig.s.a.editor.scene.selection.item = Some(ids[0]);
+    rig.s.a.editor.scene.selection.also = vec![ids[1]].into();
+    let page = rig.s.a.schematic.page.unwrap();
+    let view = rig.s.a.schematic_page(page);
+    assert_eq!(rig.s.a.schematic_arrange_keys(&view), Ok(all.clone()));
+}
+
+#[test]
+fn ng212_arrange_runs_top_to_bottom_when_the_flow_runs_down() {
+    let mut rig = Rig::new();
+    clear(&mut rig);
+    let page = rig.s.a.schematic.page.unwrap();
+    let view = rig.s.a.schematic_page(page);
+    rig.s.a.ui_preferences.rig_vertical = true;
+    let line = rig.s.a.schematic_arrange_line(&view).expect("a line");
+    assert!(line.contains(" vertical:true"), "{line}");
+    rig.s.a.ui_preferences.rig_vertical = false;
+    let line = rig.s.a.schematic_arrange_line(&view).expect("a line");
+    assert!(!line.contains("vertical"), "{line}");
+}

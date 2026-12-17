@@ -7,7 +7,7 @@
 use super::*;
 
 pub(super) const COMMANDS: &[Entry] = &[
-    script("operandi.graph.openLevel", Items, "Shows a level in the Schematic panel last used (NG-153): level:rig (the Scene), level:material:<group id> (a Material Group's board) or level:mtlx:<graph id> (a node graph, read only); optional page:<name>.")
+    script("operandi.graph.openLevel", Items, "Shows a level in the Schematic panel last used (NG-153): level:rig (the Scene), level:material:<group id> (a Material Group's board) or level:mtlx:<graph id> (a node graph, read only) or level:group:<group id> (inside a group on the rig, NG-216); optional page:<name>.")
         .operandi()
         .args(&[arg("level", TEXT, N), opt("page", TEXT, N, None)])
         .example("operandi.graph.openLevel level:rig")

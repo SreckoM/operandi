@@ -1096,9 +1096,11 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `start` (number): First frame (default the current range's).
   - `end` (number): Last frame (default the current range's).
 - **`operandi.rig.schematic`** — Read the rig as Schematic nodes and wires: nodes (key item:<id> or piece:<id>, label, kind, inputs, outputs, broken, column) and wires (from, from_port, to, to_port, piece). No arguments.
-- **`operandi.rig.schematicArrange`** — Lay out a workspace's nodes left to right by data flow, ordered to cut wire crossings, one undo step. With nodes, just those (even hand-placed ones); without, every node not moved by hand since the last Arrange, placed below the hand-placed ones.
+- **`operandi.rig.schematicArrange`** — Lay out a workspace's nodes left to right (or top to bottom with vertical:true) by data flow, ordered to cut wire crossings, one undo step. With nodes, just those (even hand-placed ones); without, every node not moved by hand since the last Arrange, placed below the hand-placed ones.
   - `workspace` (integer, required): The workspace id (operandi.rig.workspaces).
   - `nodes` (string): Node keys to arrange, comma-separated (item:<id>, piece:<id>).
+  - `vertical` (boolean): Lay the nodes out top to bottom, for a Schematic whose flow runs down (NG-212); groups go as blocks either way (NG-212c).
+  - `compact` (boolean): Space the nodes for their compact size, for a Schematic that draws them compact (NG-212a).
 - **`operandi.rig.schematicChannels`** — Map channels on their items' nodes, one undo step: each channel's item comes onto the page (at at:, else arranged below) and the channel is mapped as an output (as:input for an input), the same on every page. Channels already shown there are left as they are.
   - `workspace` (integer, required): The workspace id.
   - `channels` (string, required): item:name pairs, comma-separated: 3:pos.X,3:rot.Y.
@@ -1114,21 +1116,23 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `name` (string): The group's name (Group, Group 2... by default).
 - **`operandi.graph.ungroup`** — Ungroup, one undo step: the group's nodes and groups go back where the group was. The wires never change (NG-57).
   - `group` (string, required): The group: group:<id> or its id.
-- **`operandi.graph.groupPortAdd`** — Add a kept group port, one undo step: an input (with the member inputs it feeds, and the outside output wired to it, if any) or an output (with the member output that feeds it, if any). Graph data only: the rig's wires are added by their own commands.
+- **`operandi.graph.groupPortAdd`** — Add a kept group port, one undo step: an input (with the member inputs it feeds, and the outside output wired to it, if any) or an output (with the member output that feeds it and the outside inputs it feeds, if any). Graph data only: the rig's wires are added by their own commands.
   - `group` (string, required): The group: group:<id> or its id.
   - `side` (string): input (the default) or output.
-  - `name` (string): The port's name (its channel by default).
+  - `name` (string): The port's name; none: the name of the node it's wired to inside the group, else outside, else none.
   - `source` (string): The output it carries: node|channel (outside for an input, a member's for an output).
   - `feeds` (string): An input's member inputs, node|channel, comma-separated.
+  - `targets` (string): An output's outside inputs, node|channel, comma-separated.
 - **`operandi.graph.groupPortRemove`** — Remove the kept port, one undo step. Graph data only: the rig wires through it are removed by their own commands.
   - `group` (string, required): The group: group:<id> or its id.
   - `port` (string, required): The port: #<id>.
 - **`operandi.graph.groupPortSet`** — Change the port, one undo step: a worked-out port (named by its source) becomes a kept one the first time. Graph data only.
   - `group` (string, required): The group: group:<id> or its id.
   - `port` (string, required): The port: #<id>, or a worked-out port's source node|channel.
-  - `name` (string): A new name.
+  - `name` (string): A new name; empty goes back to the name of what it's wired to.
   - `source` (string): The output it carries, node|channel; empty clears it.
   - `feeds` (string): An input's member inputs, node|channel, comma-separated (replaces the list).
+  - `targets` (string): An output's outside inputs, node|channel, comma-separated (replaces the list).
   - `index` (integer): Its new place among the ports on its side, from 0.
 - **`operandi.graph.groupRename`** — Rename the group, one undo step. Refused when the name is empty.
   - `group` (string, required): The group: group:<id> or its id.

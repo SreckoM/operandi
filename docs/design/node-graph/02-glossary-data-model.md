@@ -493,8 +493,13 @@ around it.
   its ports. Reaching a node two groups down goes through each group's
   port in turn: nested members never read an outer group's inputs
   directly (Sylvain, 2026-12-13, Q34). A value needed at every depth goes in a
-  global nodegraph port (NG-66). A connect that breaks scope is refused with the reason
-  ("Wire into the group's ports: Bevel is inside Detail") (NG-34).
+  global nodegraph port (NG-66). A connect between two **nodes** in
+  different groups isn't refused: the ports it needs are made for it on
+  every group edge it crosses (outward from the source's groups, inward
+  to the target's), so it still runs through each group's port in turn
+  (Sylvain, 2026-12-16). A connect from or to a group port that breaks
+  scope is refused with the reason ("Wire into the group's ports: Bevel
+  is inside Detail") (NG-34).
 - **NG-56** **Own values on group inputs.** An unwired group input may
   have an own value (NG-24), which "injects" that value into the group.
   Groups stay out of the backing data where the domain has no place for

@@ -93,6 +93,13 @@ pub(crate) struct SchematicView {
     pub(super) group_drop: Option<(Option<u64>, Option<u64>)>,
     /// A group's or group port's name being typed (NG-217).
     pub(super) group_typing: Option<super::schematic_group_props::Typing>,
+    /// The group the canvas is inside (NG-216; none: the top of the
+    /// level), and the views of the levels above it, brought back on the
+    /// way out (NG-82).
+    pub(crate) inside: Option<u64>,
+    pub(super) outer_views: Vec<(Vec2, f32)>,
+    /// A group port's name being typed in its bank (NG-127e).
+    pub(super) bank_typing: Option<super::schematic_group_props::BankTyping>,
     /// A group input's own value while it's dragged or typed (NG-56).
     pub(super) group_value: Option<f64>,
     /// A selected port's name being typed in its properties (NG-189).
@@ -533,6 +540,11 @@ impl Operandi {
             self.schematic_empty(ui, &canvas, &mut lines);
         }
         self.schematic_popups(ui, &view, page, &mut lines);
+        // The lines run after the panel was drawn: draw it again with
+        // what they changed, not at the next pointer move.
+        if !lines.is_empty() {
+            ui.ctx().request_repaint();
+        }
         self.schematic_run(lines);
     }
 

@@ -367,10 +367,11 @@ impl Rig {
         let y = m.port_y(n, port, output).expect(port);
         let corner = self.node_screen(key).expect(key);
         if port == ADD {
-            // The IN / OUT "+" buttons sit in the bottom row, inset from
-            // the corners by `BUTTON_IN` plus their radius (dots.rs).
-            let inset = 8. + 7.;
-            return corner + vec2(if output { m.node_w - inset } else { inset }, y);
+            // The IN / OUT "+" buttons sit under the node (`y` is its
+            // bottom edge), `BUTTON_OUT` below it and `BUTTON_IN` in from
+            // its corners (dots.rs).
+            let (out, inset) = (13., 8.);
+            return corner + vec2(if output { m.node_w - inset } else { inset }, y + out);
         }
         corner + vec2(if output { m.node_w } else { 0. }, y)
     }

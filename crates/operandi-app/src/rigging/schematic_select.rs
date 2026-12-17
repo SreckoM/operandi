@@ -179,15 +179,32 @@ impl Operandi {
     /// as one undo step, and the tool goes back to selecting.
     fn schematic_cut(&mut self, wires: &[String], built: &RigModel, lines: &mut Vec<String>) {
         self.schematic.cut_armed = false;
-        let keys = Self::schematic_wire_keys(built, wires);
-        if keys.is_empty() {
+        let ids: Vec<usize> = wires.iter().filter_map(|id| id.parse().ok()).collect();
+        // A stretch beside a group port keeps the port with its other side
+        // (NG-127e): its own lines; the rest unwire their rig wire.
+        let mut out: Vec<String> = vec![];
+        let mut ported = 0;
+        for i in &ids {
+            if let Some(cut) = built.cut_lines(*i) {
+                ported += 1;
+                out.extend(cut.iter().cloned());
+            }
+        }
+        let keys: Vec<WireSelection> = ids
+            .iter()
+            .filter(|i| built.cut_lines(**i).is_none())
+            .filter_map(|i| built.wire_key(*i))
+            .collect();
+        if keys.is_empty() && ported == 0 {
             return;
         }
         for k in &keys {
             self.schematic.selected_wires.remove(k);
         }
-        let n = keys.len();
-        lines.extend(folded("Cut Wires", keys.iter().map(unwire_line).collect()));
+        out.extend(keys.iter().map(unwire_line));
+        let out = super::schematic_group_cuts::tidy(out);
+        let n = keys.len() + ported;
+        lines.extend(folded("Cut Wires", out));
         self.status = format!("Cut {n} wire{}", if n == 1 { "" } else { "s" });
     }
 

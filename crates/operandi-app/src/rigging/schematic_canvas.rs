@@ -48,7 +48,7 @@ const PORT_HIT: f32 = 10.;
 const WIRE_HIT: f32 = 6.;
 /// A wire leaves its port horizontally by half the distance between its
 /// ends, but at least this many page units (SC-33).
-const WIRE_SPREAD: f32 = 40.;
+pub(super) const WIRE_SPREAD: f32 = 40.;
 /// Wires are 1.5 points at zoom 1, kept between 0.6 and 2.5.
 const WIRE_WIDTH: WireWidth = WireWidth::Clamped {
     base: 1.5,
@@ -209,9 +209,25 @@ pub(super) struct RigModel {
     /// expanded on a compact page grows around its centre, NG-76a): the
     /// drawn corner minus the saved one, in page units.
     offsets: BTreeMap<String, [f32; 2]>,
+    /// Per wire, by index: the lines cutting it runs instead of unwiring
+    /// its rig wire (a stretch beside a group port keeps the port with
+    /// its other side, NG-127e).
+    cuts: BTreeMap<usize, Vec<String>>,
 }
 
 impl RigModel {
+    /// A stretch whose cut runs `cut` (NG-127e); `key` is what selecting
+    /// it selects.
+    pub(super) fn push_cut(&mut self, wire: Wire, key: Option<WireSelection>, cut: Vec<String>) {
+        self.cuts.insert(self.wires.len(), cut);
+        self.push_segment(wire, key);
+    }
+
+    /// What cutting canvas wire `i` runs, when it isn't a plain unwire.
+    pub(super) fn cut_lines(&self, i: usize) -> Option<&[String]> {
+        self.cuts.get(&i).map(Vec::as_slice)
+    }
+
     /// A wire that is only drawn: it selects nothing.
     pub(super) fn push_display_wire(&mut self, wire: Wire) {
         self.model.wires.push(wire);
@@ -315,6 +331,7 @@ pub(super) fn rig_model(ui: &Ui, look: &NodeLook, view: &PageView, lit: &Lit) ->
         },
         wires: keys,
         offsets,
+        cuts: BTreeMap::new(),
     }
 }
 
@@ -392,6 +409,7 @@ fn rig_box(
             Display::Expanded
         },
         raised: place.raised,
+        banks: None,
         id: BoxId::new(&n.key),
         rect: place.rect,
         ports,
@@ -479,6 +497,20 @@ impl Operandi {
             ),
             &mut built,
         );
+        self.schematic_inside_check();
+        // The port bars inside a group frame the canvas as it was last
+        // drawn, at this frame's pan and zoom (NG-126).
+        let bars_view = self.schematic.transform.map(|last| {
+            let (pan, zoom) = self.schematic.view(page);
+            crate::node_canvas::view::Transform { pan, zoom, ..last }
+        });
+        let inside = bars_view.and_then(|t| {
+            super::schematic_group_level::inside_frame(
+                self.schematic.inside,
+                ui.available_rect_before_wrap(),
+                t,
+            )
+        });
         super::schematic_groups::add_groups(
             ui,
             &self.editor.scene,
@@ -487,9 +519,11 @@ impl Operandi {
             (
                 &self.schematic.selected_nodes,
                 self.ui_preferences.rig_vertical,
+                inside,
             ),
             &mut built,
         );
+        self.schematic_bank_hide(&mut built);
         self.schematic_group_feedback(ui, &built);
         let fit = self
             .schematic
@@ -549,6 +583,12 @@ impl Operandi {
         self.schematic
             .set_view(page, canvas_view.pan, canvas_view.zoom);
         self.schematic.transform = Some(shown.transform);
+        // The port bars were placed with the view as it stood; when the
+        // canvas ended on another one (a fit, a zoom), draw again now
+        // rather than at the next pointer move (NG-126).
+        if self.schematic.inside.is_some() && bars_view != Some(shown.transform) {
+            ui.ctx().request_repaint();
+        }
         self.schematic_dropped_channels(ui, &shown, &built, page, view, lines);
         self.schematic_dropped_items(ui, &shown, page, view, lines);
         self.schematic_add_pressed(&shown, &view.schematic);
@@ -566,6 +606,7 @@ impl Operandi {
             .map(|(id, _)| id);
         self.schematic_port_properties(ui, shown.response.rect, view, lines);
         self.schematic_group_properties(ui, shown.response.rect, view, lines);
+        self.schematic_bank_rename(ui, lines);
         if shown.response.hovered() {
             self.schematic_group_keys(ui, lines);
         }
@@ -579,7 +620,13 @@ impl Operandi {
     fn schematic_fit_bounds(&self, view: &PageView, metrics: &Metrics, only: bool) -> Rect {
         let selected_items = self.editor.scene.selected_items();
         let mut bounds = Rect::NOTHING;
+        let scene = &self.editor.scene;
+        let inside = self.schematic.inside;
         for (k, p) in &view.positions {
+            // Inside a group, only its nodes (NG-216).
+            if inside.is_some_and(|g| !operandi_core::rigging::graph_groups::inside(scene, k, g)) {
+                continue;
+            }
             let keep = !only
                 || self.schematic.selected_nodes.contains(k)
                 || k.strip_prefix("item:")
@@ -598,6 +645,23 @@ impl Operandi {
                 pos2(p[0], p[1]),
                 vec2(metrics.node_w, h),
             ));
+        }
+        // Room for the port bars along the edges (NG-126).
+        if let Some(g) = inside {
+            let vertical = self.ui_preferences.rig_vertical;
+            let r = operandi_core::rigging::graph_group_arrange::room(
+                scene,
+                &view.schematic,
+                g,
+                vertical,
+            );
+            if vertical {
+                bounds.min.y -= r.left;
+                bounds.max.y += r.right;
+            } else {
+                bounds.min.x -= r.left;
+                bounds.max.x += r.right;
+            }
         }
         bounds
     }
@@ -745,19 +809,11 @@ impl Operandi {
                         model, from_key, &out.port, to_key, &inp.port, pointer, lines,
                     );
                 }
-                // NG-188: an output's wire let go on empty background
-                // offers a new nodegraph port; NG-189: an input's lists
-                // the ports it can use.
                 CanvasEvent::WireDropped {
                     from,
                     lifted: None,
                     drop: WireDrop::Empty,
-                } if operandi_core::rigging::graph_ports::parse_key(&from.node.0).is_none() => {
-                    if let Some(at) = shown.response.ctx.input(|i| i.pointer.latest_pos()) {
-                        self.schematic_port_draft(from, at, shown.transform);
-                        self.schematic_port_choice_open(from, at, shown.transform);
-                    }
-                }
+                } => self.schematic_empty_drop(shown, view, page, from, lines),
                 CanvasEvent::Clicked(hits) if !stub_double => {
                     let at = shown.response.hover_pos();
                     // A click while the channel menu is open only closes
@@ -767,10 +823,7 @@ impl Operandi {
                     {
                         continue;
                     }
-                    // NG-127a: a group's ▾ / ▸ mark closes or opens it.
-                    if let (Some(node), Some(at)) = (&hits.node, at)
-                        && super::schematic_groups::on_mark(built, node, shown.transform, at)
-                        && self.schematic_group_toggle(page, node, lines)
+                    if self.schematic_group_clicked(hits, built, (page, shown.transform, at), lines)
                     {
                         continue;
                     }
@@ -794,7 +847,11 @@ impl Operandi {
                     ));
                 }
                 CanvasEvent::DoubleClicked(hits) => {
-                    if let Some(line) = self.schematic_bring_beside(view, metrics, page, hits) {
+                    if self.schematic_bank_rename_start(hits, view) {
+                        // NG-127e: a port's name in its bank is typed in.
+                    } else if let Some(line) =
+                        self.schematic_bring_beside(view, metrics, page, hits)
+                    {
                         lines.push(line);
                     } else if hits.port.is_none()
                         && let Some(node) = &hits.node
@@ -827,6 +884,61 @@ impl Operandi {
                 _ => {}
             }
         }
+    }
+
+    /// A wire let go on no port: on a group's bank it makes a port there,
+    /// wired to it (NG-127e); elsewhere an output's offers a new
+    /// nodegraph port (NG-188) and an input's lists the ports it can use
+    /// (NG-189).
+    fn schematic_empty_drop(
+        &mut self,
+        shown: &CanvasOutput,
+        view: &PageView,
+        page: PageId,
+        from: &PortRef,
+        lines: &mut Vec<String>,
+    ) {
+        if let Some((frame, input)) = &shown.hover.bank
+            && let Some(g) = operandi_core::rigging::graph_groups::parse_key(&frame.0)
+        {
+            match self.schematic_bank_drop(page, view, (from, g, *input)) {
+                Ok(more) => lines.extend(more),
+                Err(e) => self.status = e,
+            }
+            return;
+        }
+        if operandi_core::rigging::graph_ports::parse_key(&from.node.0).is_some() {
+            return;
+        }
+        if let Some(at) = shown.response.ctx.input(|i| i.pointer.latest_pos()) {
+            self.schematic_port_draft(from, at, shown.transform);
+            self.schematic_port_choice_open(from, at, shown.transform);
+        }
+    }
+
+    /// A click on a group's own controls: IN or OUT makes a port with
+    /// nothing wired, `none` until it is (NG-127e); the ▾ / ▸ mark closes
+    /// or opens it (NG-127a). True when it was one.
+    fn schematic_group_clicked(
+        &mut self,
+        hits: &Hits,
+        built: &RigModel,
+        (page, transform, at): (PageId, crate::node_canvas::view::Transform, Option<Pos2>),
+        lines: &mut Vec<String>,
+    ) -> bool {
+        if let Some(line) = super::schematic_group_wire::slot_click(hits) {
+            lines.push(line);
+            return true;
+        }
+        if let (Some(node), Some(at)) = (&hits.node, at)
+            && let Some(id) = super::schematic_groups::on_go_in(built, node, transform, at)
+        {
+            self.schematic_go_to_group(Some(id));
+            return true;
+        }
+        matches!((&hits.node, at), (Some(node), Some(at))
+            if super::schematic_groups::on_mark(built, node, transform, at)
+                && self.schematic_group_toggle(page, node, lines))
     }
 
     /// SC-14: a double-clicked stub brings the other end onto the page

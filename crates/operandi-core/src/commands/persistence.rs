@@ -21,7 +21,23 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = EFFECTOR_SETTINGS_VERSION;
+const CURRENT_VERSION: u32 = GROUP_PORT_SIDES_VERSION;
+
+/// Version 142: group ports wired on one side and named after their
+/// wires (`GroupPort::targets`, an empty `GroupPort::name`;
+/// graph_group_ports.rs, NG-127e). Older builds refuse the unknown field
+/// and the missing name; a scene without any keeps its older number.
+const GROUP_PORT_SIDES_VERSION: u32 = 142;
+
+fn has_group_port_sides(scene: &Scene) -> bool {
+    scene
+        .animation
+        .rig
+        .graph_groups
+        .iter()
+        .flat_map(|g| &g.ports)
+        .any(|p| p.name.is_empty() || !p.targets.is_empty())
+}
 
 /// Version 141: an effector item's own Enable and settings
 /// (`Effector::kind`, `enabled`, `settings`; meshop_effector_settings.rs,
@@ -1562,7 +1578,8 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 43] = [
+    let checks: [(VersionCheck, u32); 44] = [
+        (has_group_port_sides, GROUP_PORT_SIDES_VERSION),
         (has_effector_settings, EFFECTOR_SETTINGS_VERSION),
         (has_group_ports, GROUP_PORTS_VERSION),
         (has_graph_groups, GRAPH_GROUPS_VERSION),
@@ -2404,6 +2421,11 @@ fn check_newer_render_rows(doc: &Document) -> Result<()> {
 
 /// [`check_newer_features`] for versions 120 and later.
 fn check_features_from_120(doc: &Document) -> Result<()> {
+    if doc.version < GROUP_PORT_SIDES_VERSION && has_group_port_sides(&doc.scene) {
+        return Err(format!(
+            "Group ports wired on one side require native version {GROUP_PORT_SIDES_VERSION}"
+        ));
+    }
     if doc.version < GROUP_PORTS_VERSION && has_group_ports(&doc.scene) {
         return Err(format!(
             "Group ports require native version {GROUP_PORTS_VERSION}"

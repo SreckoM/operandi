@@ -573,10 +573,12 @@ pub(super) const COMMANDS: &[Entry] = &[
         .example("operandi.rig.schematic"),
     script("operandi.rig.schematicArrange", Items, "Arranges a Schematic workspace's nodes by data flow (SC-60): nodes moved by hand stay put unless named.")
         .on_editor(
-            "Lay out a workspace's nodes left to right by data flow, ordered to cut wire crossings, one undo step. With nodes, just those (even hand-placed ones); without, every node not moved by hand since the last Arrange, placed below the hand-placed ones.",
+            "Lay out a workspace's nodes left to right (or top to bottom with vertical:true) by data flow, ordered to cut wire crossings, one undo step. With nodes, just those (even hand-placed ones); without, every node not moved by hand since the last Arrange, placed below the hand-placed ones.",
             &[
             jreq("workspace", "integer", "The workspace id (operandi.rig.workspaces)."),
             jopt("nodes", "string", "Node keys to arrange, comma-separated (item:<id>, piece:<id>)."),
+            jopt("vertical", "boolean", "Lay the nodes out top to bottom, for a Schematic whose flow runs down (NG-212); groups go as blocks either way (NG-212c)."),
+            jopt("compact", "boolean", "Space the nodes for their compact size, for a Schematic that draws them compact (NG-212a)."),
         ],
             crate::schematic_pages::run,
         )
@@ -634,13 +636,14 @@ pub(super) const COMMANDS: &[Entry] = &[
         .example("operandi.graph.ungroup group:12"),
     script("operandi.graph.groupPortAdd", Items, "Adds a port to a group (node graph, NG-217).")
         .on_editor(
-            "Add a kept group port, one undo step: an input (with the member inputs it feeds, and the outside output wired to it, if any) or an output (with the member output that feeds it, if any). Graph data only: the rig's wires are added by their own commands.",
+            "Add a kept group port, one undo step: an input (with the member inputs it feeds, and the outside output wired to it, if any) or an output (with the member output that feeds it and the outside inputs it feeds, if any). Graph data only: the rig's wires are added by their own commands.",
             &[
             jreq("group", "string", "The group: group:<id> or its id."),
             jopt("side", "string", "input (the default) or output."),
-            jopt("name", "string", "The port's name (its channel by default)."),
+            jopt("name", "string", "The port's name; none: the name of the node it's wired to inside the group, else outside, else none."),
             jopt("source", "string", "The output it carries: node|channel (outside for an input, a member's for an output)."),
             jopt("feeds", "string", "An input's member inputs, node|channel, comma-separated."),
+            jopt("targets", "string", "An output's outside inputs, node|channel, comma-separated."),
         ],
             crate::rigging::graph_groups::run,
         )
@@ -665,9 +668,10 @@ pub(super) const COMMANDS: &[Entry] = &[
             &[
             jreq("group", "string", "The group: group:<id> or its id."),
             jreq("port", "string", "The port: #<id>, or a worked-out port's source node|channel."),
-            jopt("name", "string", "A new name."),
+            jopt("name", "string", "A new name; empty goes back to the name of what it's wired to."),
             jopt("source", "string", "The output it carries, node|channel; empty clears it."),
             jopt("feeds", "string", "An input's member inputs, node|channel, comma-separated (replaces the list)."),
+            jopt("targets", "string", "An output's outside inputs, node|channel, comma-separated (replaces the list)."),
             jopt("index", "integer", "Its new place among the ports on its side, from 0."),
         ],
             crate::rigging::graph_groups::run,
