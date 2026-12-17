@@ -1,4 +1,4 @@
-<!-- help-ids: Schematic, operandi.rig.schematicView, operandi.rig.workspaceAdd, operandi.rig.workspaceRename, operandi.rig.workspaceClear, operandi.rig.workspaceRemove, operandi.rig.workspaces, operandi.rig.schematicPlace, operandi.rig.schematicRemove, operandi.rig.schematicArrange, operandi.rig.schematicFit, operandi.rig.schematic, operandi.graph.openLevel, operandi.graph.levelUp, operandi.graph.followSelection, operandi.graph.newWindow, operandi.graph.panels, operandi.graph.tool ; template: panel ; since: 0.1.0 -->
+<!-- help-ids: Schematic, operandi.rig.schematicView, operandi.rig.workspaceAdd, operandi.rig.workspaceRename, operandi.rig.workspaceClear, operandi.rig.workspaceRemove, operandi.rig.workspaces, operandi.rig.schematicPlace, operandi.rig.schematicRemove, operandi.rig.schematicArrange, operandi.rig.schematicFit, operandi.rig.schematic, operandi.graph.openLevel, operandi.graph.levelUp, operandi.graph.followSelection, operandi.graph.newWindow, operandi.graph.panels, operandi.graph.tool ; template: panel ; since: 0.1.0, operandi.graph.pin, operandi.graph.pinSelection, operandi.graph.arrangeSafeZone -->
 # Schematic
 
 The Schematic shows your rig as boxes and wires: items and rig pieces (constraints, relationship links, modifiers) as nodes, and the channels they pass between them as wires. A plain link, where one channel simply copies another, is just a wire from one item to the other; delete the wire to remove the link. Open it with Animate > Schematic, or show it in a viewport zone (see [Viewport zones](../interface/windows-pie.md)).
@@ -53,19 +53,25 @@ A port with a ring around it has a wire to a node that isn't on this page. Hover
 
 ## Compact and expanded nodes
 
-Nodes start **compact**: just a coloured strip for their kind (items, constraints, links, maths) and their name. Each port on the node has a dot on its edge, wired or not: inputs on the left (top when the flow runs downward), outputs on the right (bottom), and a node with many ports grows taller to fit them. A wired port's dot sits on the edge facing the node at the other end. Wires take the colour of what they carry and have an arrow in the middle that points the way the value flows. A port with no wire has a hollow dot.
+Nodes start **compact**: just a coloured strip for their kind (items, constraints, links, maths) and their name. Each port on the node has a dot on its edge, wired or not: inputs on the left (top when the flow runs downward), outputs on the right (bottom), and a node with many ports grows to fit them: taller when the flow runs left to right, wider when it runs downward. That size depends only on how many ports the busier edge has, and never goes below the standard size. Along the flow every compact node keeps the same size; when the flow runs downward, a name too long for its node ends in "…". A wired port's dot sits on the edge facing the node at the other end. Wires take the colour of what they carry and have an arrow in the middle that points the way the value flows. A port with no wire has a hollow dot. An input takes only one wire: once it has one, its dot is filled light inside its coloured outline, to show it's taken. That holds on every page the node is on, even when the wire comes from a node on another page.
 
 The port under the pointer lights up with a ring, so you can see what a press will grab.
 
 - Hover a compact node to see each port's name beside its dot (outputs on the right, inputs on the left), and two buttons under the node: **(+) IN** and **OUT (+)** (on the node's right when the flow runs downward). An expanded node shows the same two buttons under it when you point at it, IN on the left and OUT on the right, whichever way the flow runs. Drag from a port to wire it. While you drag a wire, every node labels the ports that can take it and shows its **+** buttons.
 - Double-click a node to **expand** it and see every port with its value; double-click it again to shrink it back. One node is expanded at a time: expanding another shrinks the first. An expanded node grows from its middle and sits on top of the others, with a shadow.
-- **Nodes: Compact / Expanded** in the toolbar switches every page between the two looks. **Flow: → / ↓** turns the layout so it reads left to right or top to bottom. Both choices are kept for next time.
+- **Nodes: Compact / Expanded** in the toolbar switches every page between the two looks. **Flow: → / ↓** turns the layout of every page so it reads left to right or top to bottom; turning it is one undo step, and switching back gives the layout you had. Both choices are kept for next time.
 
 ## Arrange
 
 **Arrange** lays nodes out by data flow. Sources sit on the left in horizontal flow and at the top in vertical flow. Each modifier sits between its inputs and the item it drives, ordered to cross as few wires as it can. Nodes are spaced for the size they're drawn at, so compact nodes sit close together with short wires. With two or more nodes picked on the Schematic it lays out only those, centred where they were; with nothing picked it lays out the whole page. Items selected in the item list or the viewport don't count. With one node selected it does nothing and the status bar says why. Arrange is one undo step.
 
 Groups are laid out as blocks: each group's inside is arranged first, with the nodes fed from outside upstream and the ones feeding out downstream, then the group is placed as one block the size of its frame, so frames never overlap other nodes and members never leave their group. A closed group takes the room its open frame would, so opening it later doesn't run into its neighbours. Selecting a group (or every node in it) arranges it as a block; selecting some members of a group arranges only those, inside it, where they were. Inside a group, Arrange with nothing selected lays out that group's nodes.
+
+After Arrange, the status bar says how many wires crossed before and after.
+
+**Pin** (or **P** with the pointer over the Schematic) pins the selected nodes; press it again to unpin them. A pinned node has a second, dashed border just outside its own. You can still drag it, but Arrange never moves it: the rest of the layout lines up with the pins, and nodes that would land on a pin slide past it. A group with a pinned member is laid out around that member. The status bar says how many pinned nodes stayed. Pin and Unpin are one undo step each.
+
+**Gap**, next to Pin, is the safe zone: the smallest space Arrange leaves between two nodes (24 by default). Columns sit two gaps apart, plus a little room for the wires, and lining nodes up with their neighbours never leaves more than two gaps between them. It's your preference, kept for next time and never saved in the scene; the next Arrange uses it.
 
 ## Move around
 
@@ -76,6 +82,22 @@ The Schematic moves like an orthographic 3D view, with the same keys from your n
 - Right-dragging also pans. Dragging empty space selects instead (see below), and middle-dragging cuts wires, unless your preset uses those drags.
 - With the pointer over the Schematic, **A** runs **Frame All** and **Shift+A** runs **Frame Selection**. These are the same editable Input Map actions as in the 3D views.
 - **Fit** frames every node on the page. Shift-click it to frame the selected nodes.
+
+### The minimap
+
+A small map in the bottom right corner of the canvas shows the whole page: each node is a small block (selected ones in orange), an open group is a dashed outline and a closed group a filled block. The orange rectangle is the part of the page you can see. The map always fits both the page and that rectangle, so it zooms out when you move away from the nodes.
+
+- Click in the map to centre the view on that spot, or drag in it to slide the view (`operandi.graph.centerView`). Like panning, this is never an undo step.
+- Drag the map's title strip to move it, or its bottom-right corner to resize it. It stays inside the canvas.
+- The **✕** in its corner hides it; **Show ▾ > Minimap** in the toolbar shows or hides it (`operandi.graph.minimap`).
+
+Whether the map shows, where it sits and its size are your preferences, kept for next time and never saved in the scene.
+
+## Live values
+
+Hover a port's dot or a wire to see the value it carries at the current frame. A rig piece's port shows the item channel at the other end of its wire: what feeds an input, or what an output drives.
+
+**Show ▾ > Values** in the toolbar writes that value beside every connected port of the page's compact nodes, as a small label next to the dot. It's kept with the page, so each page can show values or not, and it's saved with the scene; turning it on or off is one undo step (`operandi.graph.showValues`).
 
 ## Work with nodes and wires
 
@@ -88,7 +110,7 @@ A nodegraph port carries the value of one output across the page, so other nodes
 
 - Drag a wire from an output (or from a channel's dot in a node's **OUT** menu) and let go on empty background. A small window asks for the port's **name** (it starts as the node and channel, such as "Camera 1 pos.X") and whether it is **Local** (used on this level only) or **Global** (also inside the groups on this level). **Create** (or Enter) makes it where you let go, in one undo step; **Cancel** or Esc changes nothing.
 - The port is drawn as its dot ringed with a dashed circle (wider for a global port) and its name. When the flow runs left to right, the name sits beside the ring, level with the dot. When it runs top to bottom, the name sits under the ring of the instance wired from the output, and over the ring of an instance that feeds inputs.
-- A thick dashed link, a little lighter than the background and curved like a wire, joins the first instance to each other instance on the page, under the wires, so you can see which belong together. It isn't a wire and can't be selected. **Port links** in the toolbar shows or hides these links (`operandi.graph.portLinks`); they are shown by default.
+- A thick dashed link, a little lighter than the background and curved like a wire, joins the first instance to each other instance on the page, under the wires, so you can see which belong together. It isn't a wire and can't be selected. **Show ▾ > Port links** in the toolbar shows or hides these links (`operandi.graph.portLinks`); they are shown by default.
 - To use a port, open a node's **IN** menu, drag a channel's dot and let go on empty background: a list of the level's ports opens (type to search). Pick one and a second instance of the port appears there, wired to that input, in one undo step. Ports that come from the same node are greyed (it would read itself back).
 - Drag from that instance's dot to other inputs to feed them too.
 - The rig keeps an ordinary wire from the port's source to each input; the page draws it through the instance instead.
@@ -127,11 +149,16 @@ A group gathers several nodes in a frame so a big rig reads in parts. Grouping o
 - An expression node shows its formula under its name; hover it to see the whole formula and what it drives.
 - To write an expression's formula, right-click the node and choose **Edit Expression…** (it also opens by itself when you add an Expression from **Add ▾**). Type the formula, for example `speed * 2 + sin(time)`, and press Enter or **OK**. Each name in it becomes an input port on the node, ready to wire; `time` (seconds), `frame`, `pi` and `e` are built in and need no wire. A formula with a mistake isn't taken: the prompt says where the mistake is. Each change is one undo step.
 - A **Math** node shows its operation under its name (A + B, A − B, A × B, A ÷ B, min(A, B), max(A, B) or A ^ B). To change it, right-click the node and pick **Add**, **Subtract**, **Multiply**, **Divide**, **Minimum**, **Maximum** or **Power** at the top of the menu; the ticked one is the current operation. Each change is one undo step.
-- Drag from an output port (right side) to an input port (left side), or from an input to an output, to wire them. Let an output's wire go on empty background to make a nodegraph port from it; let an input's wire go there to pick a port to feed it.
+- Drag from an output port (right side) to an input port (left side), or from an input to an output, to wire them. An output can feed many inputs, but an input takes only one wire: let a wire go on an input that already has one and a **Replace Wire** question asks first. **OK** replaces the old wire with the new one (one undo step); **Cancel** keeps the old one. Let an output's wire go on empty background to make a nodegraph port from it; let an input's wire go there to pick a port to feed it.
 - Every item node has a **+** button for each side (on a compact node, hover it to see them). Drop a wire on **+** and a menu asks which channel to use: type to search, and pick one to wire it, in one undo step. Channels already on that side are greyed, and so are channels whose type doesn't fit the wire; hovering one says why. Esc or a click outside closes the menu without changing anything.
 - Press **+** without a wire and the same menu opens beside it (to the right of **OUT**, to the left of **IN**), to add a channel to that side of the node, ready to wire later. Each channel in it has its own port dot (on the right in the OUT menu, on the left in the IN menu): drag from that dot to a port on another node to link the channel straight away, in one undo step. Let go on another node's **+** and that node's menu opens to pick the other end. Keep the button down, move onto a channel (it lights up) and let go to pick it; or let go where you pressed and the menu stays open, to type a search or click a channel. Enter takes the first channel in the list. When there are more channels than fit, a small arrow above or below the list shows it; rest the pointer on the arrow, or use the scroll wheel, to scroll.
 - A channel you added that has no wire shows a small round **✕** beside its name while the node's ports fan out, or while the node is expanded. Click it to take the channel off the node (one undo step). Channels with a wire have no ✕: delete the wire first.
-- Press Delete (or **Delete** in the toolbar) to delete the selected wires and take the selected nodes off the page, as one undo step. The scene keeps the nodes. To delete a rig piece from the scene, right-click it and choose **Delete Piece**.
+- Press Delete (or **Delete** in the toolbar) to delete the selected wires and nodes, as one undo step:
+  - a rig piece node (a constraint, modifier or relationship link) is deleted from the rig, with its wires;
+  - an item's node leaves the current page only, and the wires to and from it are deleted. The item itself stays in the scene, and its node stays on other pages;
+  - a group is deleted with everything inside it: its pieces are deleted, its items' nodes leave the page, and groups inside it go too.
+
+  To take a node off the page but keep its wires, right-click it and choose **Remove from Page**.
 
 ## Scenes from other apps
 

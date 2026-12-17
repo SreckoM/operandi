@@ -1128,11 +1128,12 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `start` (number): First frame (default the current range's).
   - `end` (number): Last frame (default the current range's).
 - **`operandi.rig.schematic`** — Read the rig as Schematic nodes and wires: nodes (key item:<id> or piece:<id>, label, kind, inputs, outputs, broken, column) and wires (from, from_port, to, to_port, piece). No arguments.
-- **`operandi.rig.schematicArrange`** — Lay out a workspace's nodes left to right (or top to bottom with vertical:true) by data flow, ordered to cut wire crossings, one undo step. With nodes, just those (even hand-placed ones); without, every node not moved by hand since the last Arrange, placed below the hand-placed ones.
+- **`operandi.rig.schematicArrange`** — Lay out a workspace's nodes left to right (or top to bottom with vertical:true) by data flow, ordered to cut wire crossings, one undo step. Pinned nodes (operandi.graph.pin) never move: the rest lines up with them and slides past them (NG-212e). With nodes, just those (even hand-placed ones); without, every node not moved by hand since the last Arrange, placed below the hand-placed ones.
   - `workspace` (integer, required): The workspace id (operandi.rig.workspaces).
   - `nodes` (string): Node keys to arrange, comma-separated (item:<id>, piece:<id>).
   - `vertical` (boolean): Lay the nodes out top to bottom, for a Schematic whose flow runs down (NG-212); groups go as blocks either way (NG-212c).
   - `compact` (boolean): Space the nodes for their compact size, for a Schematic that draws them compact (NG-212a).
+  - `safeZone` (number): The smallest gap between two nodes, in page units (NG-212f; default 24).
 - **`operandi.rig.schematicChannels`** — Map channels on their items' nodes, one undo step: each channel's item comes onto the page (at at:, else arranged below) and the channel is mapped as an output (as:input for an input), the same on every page. Channels already shown there are left as they are.
   - `workspace` (integer, required): The workspace id.
   - `channels` (string, required): item:name pairs, comma-separated: 3:pos.X,3:rot.Y.
@@ -1177,6 +1178,13 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `workspace` (integer, required): The workspace id.
   - `open` (string): true, false or toggle (the default).
 - **`operandi.graph.groups`** — Read the groups: key, name, parent, members, the workspaces where each is closed, and the sources of its input and output ports (node|channel). No arguments.
+- **`operandi.graph.pin`** — Pin or unpin the nodes, one undo step: a layout flag on the page, never a change to the rig. Toggle pins them all unless every one is pinned.
+  - `workspace` (integer, required): The workspace id (operandi.rig.workspaces).
+  - `nodes` (string, required): Node keys, comma-separated (item:<id>, piece:<id>).
+  - `on` (string): true, false or toggle (the default).
+- **`operandi.graph.showValues`** — Show or hide the values, one undo step: a layout flag on the page, never a change to the rig.
+  - `workspace` (integer, required): The workspace id (operandi.rig.workspaces).
+  - `on` (string): true, false or toggle (the default).
 - **`operandi.graph.ngPortAdd`** — Make a nodegraph port, one undo step: it carries the value of node's output channel and is drawn at at on the workspace. The name defaults to the source's node and channel; scope is local (the default) or global. Refused when the output already feeds a port, the name is taken, or the output doesn't exist.
   - `workspace` (integer, required): The workspace id.
   - `node` (string, required): The source node: item:<id> or piece:<id>.

@@ -266,13 +266,7 @@ pub(super) struct Lit<'a> {
 
 /// The model for one page: nodes at their saved or shown places (SC-91),
 /// wires between shown nodes, rings for wires leaving the page (SC-14).
-pub(super) fn rig_model(
-    ui: &Ui,
-    look: &NodeLook,
-    view: &PageView,
-    lit: &Lit,
-    orientation: Orientation,
-) -> RigModel {
+pub(super) fn rig_model(ui: &Ui, look: &NodeLook, view: &PageView, lit: &Lit) -> RigModel {
     let text = ui.visuals().text_color();
     let mut offsets = BTreeMap::new();
     let mut boxes: Vec<CanvasBox> = view
@@ -280,9 +274,8 @@ pub(super) fn rig_model(
         .nodes
         .iter()
         .map(|n| {
+            let b = rig_box(ui, look, view, n, lit);
             let at = view.positions.get(&n.key).copied().unwrap_or([0., 0.]);
-            let at = orientation.orient_position(at);
-            let b = rig_box(ui, look, at, n, lit);
             if b.rect[0] != at[0] || b.rect[1] != at[1] {
                 offsets.insert(n.key.clone(), [b.rect[0] - at[0], b.rect[1] - at[1]]);
             }
@@ -295,14 +288,9 @@ pub(super) fn rig_model(
     let mut wires = Vec::new();
     let mut keys = Vec::new();
     for (i, w) in view.schematic.wires.iter().enumerate() {
-        let port = if w.from.starts_with("piece:") {
-            "out".to_owned()
-        } else {
-            w.to_port.clone()
-        };
         let kit = driver_projection::parse(&w.from).is_some()
             || driver_projection::parse(&w.to).is_some();
-        let key = (!kit).then_some((w.piece, port));
+        let key = super::schematic_delete::wire_selection(w);
         // NG-131: a wire takes its source port type's colour.
         let colour = match node(&w.from) {
             Some(n) if !kit => {
@@ -349,11 +337,12 @@ fn side(output: bool) -> Side {
 fn rig_box(
     ui: &Ui,
     look: &NodeLook,
-    at: [f32; 2],
+    view: &PageView,
     n: &operandi_core::rig_schematic::Node,
     lit: &Lit,
 ) -> CanvasBox {
     let metrics = look.metrics;
+    let at = view.positions.get(&n.key).copied().unwrap_or([0., 0.]);
     let place = look.place(n, at);
     let visuals = ui.visuals();
     let fill = if n.broken {
@@ -405,6 +394,7 @@ fn rig_box(
                 removable: mapped(port, output),
                 declared: port != ADD,
                 button: port == ADD,
+                value: None,
             });
         }
     }
@@ -429,6 +419,7 @@ fn rig_box(
             outline: visuals.widgets.noninteractive.bg_stroke.color,
             text: visuals.text_color(),
             locked: false,
+            pinned: false,
         },
         // Its item selected (SC-70) or the node picked: accent outline
         // (UIC-01).
@@ -488,14 +479,10 @@ impl Operandi {
             compact: self.ui_preferences.graph_compact,
             expanded: self.schematic.expanded.as_deref(),
             metrics: &metrics,
+            vertical: self.ui_preferences.rig_vertical,
         };
-        let orientation = self.schematic_orientation();
-        if self.schematic.canvas_orientation != orientation {
-            // A drag started in the old axes can't commit in the new ones.
-            self.schematic.canvas = Default::default();
-            self.schematic.canvas_orientation = orientation;
-        }
-        let mut built = rig_model(ui, &look, view, &lit, orientation);
+        let mut built = rig_model(ui, &look, view, &lit);
+        self.schematic_box_marks(page, view, &mut built.model);
         super::schematic_ng_ports::add_instances(
             ui,
             &look,
@@ -503,7 +490,7 @@ impl Operandi {
             page,
             &self.schematic.selected_nodes,
             (
-                orientation,
+                self.ui_preferences.rig_vertical,
                 self.ui_preferences.graph_port_links,
                 self.schematic.port_hover,
             ),
@@ -531,7 +518,7 @@ impl Operandi {
             .take()
             .map(|only| self.schematic_fit_bounds(view, &metrics, only));
         let mut style = rig_style(ui);
-        style.orientation = orientation;
+        style.orientation = self.schematic_orientation();
         let accepts = |_: &PortRef, _: &PortRef| true;
         let input = CanvasInput {
             model: &built.model,
@@ -542,9 +529,8 @@ impl Operandi {
             outside_wire: self.schematic.menu_wire.as_ref().map(|w| w.from.clone()),
         };
         let (pan, zoom) = self.schematic.view(page);
-        let [x, y] = orientation.orient_position([pan.x, pan.y]);
         let mut canvas_view = CanvasView {
-            pan: vec2(x, y),
+            pan,
             zoom,
             fitted: true,
         };
@@ -581,9 +567,9 @@ impl Operandi {
         };
         let state = &mut self.schematic.canvas;
         let shown = show_with_box_extras(ui, state, &mut canvas_view, &input, fit, &mut extras);
-        let [x, y] = orientation.orient_position([canvas_view.pan.x, canvas_view.pan.y]);
-        self.schematic.set_view(page, vec2(x, y), canvas_view.zoom);
-        self.schematic.transform = Some(shown.transform);
+        self.schematic
+            .set_view(page, canvas_view.pan, canvas_view.zoom);
+        self.schematic_after_view(ui, &shown, &built.model, page, lines);
         // The port bars were placed with the view as it stood; when the
         // canvas ended on another one (a fit, a zoom), draw again now
         // rather than at the next pointer move (NG-126).
@@ -598,7 +584,7 @@ impl Operandi {
                 super::schematic_menu_wire::wire_target(w, shown.hover.port.as_ref())
             });
         self.schematic_events(&shown, &built, page, view, &metrics, lines);
-        self.schematic_hover(&shown, view);
+        self.schematic_hover(&shown, view, &built.model);
         self.schematic.port_hover = shown
             .hover
             .node
@@ -613,7 +599,7 @@ impl Operandi {
         }
         self.schematic_note(ui, &shown);
         let mid = shown.transform.to_page(shown.response.rect.center());
-        self.schematic.centre = orientation.orient_position([mid.x, mid.y]);
+        self.schematic.centre = [mid.x, mid.y];
     }
 
     /// The port bars inside a group frame the canvas as it was last
@@ -645,7 +631,6 @@ impl Operandi {
     /// picked node and the selected items' nodes.
     fn schematic_fit_bounds(&self, view: &PageView, metrics: &Metrics, only: bool) -> Rect {
         let selected_items = self.editor.scene.selected_items();
-        let orientation = self.schematic_orientation();
         let mut bounds = Rect::NOTHING;
         let scene = &self.editor.scene;
         let inside = self.schematic.inside;
@@ -668,7 +653,7 @@ impl Operandi {
                 .iter()
                 .find(|n| &n.key == k)
                 .map_or(40., |n| metrics.height(n));
-            let [x, y] = orientation.orient_position(*p);
+            let [x, y] = *p;
             bounds = bounds.union(Rect::from_min_size(pos2(x, y), vec2(metrics.node_w, h)));
         }
         // Room for the port bars along the edges (NG-126).
@@ -712,8 +697,7 @@ impl Operandi {
         {
             let at = shown.transform.to_page(p);
             let input = self.schematic_drop_side(built, &drag, at);
-            let [x, y] = self.schematic_orientation().orient_position([at.x, at.y]);
-            if let Some(line) = self.schematic_channels_line_as(&drag, pos2(x, y), input) {
+            if let Some(line) = self.schematic_channels_line_as(&drag, at, input) {
                 self.schematic_on_page(page, view, line, lines);
             }
         }
@@ -985,11 +969,16 @@ impl Operandi {
 
     /// Hovering a piece says what it is and what it drives; hovering a
     /// stub says where its wire goes. Not while a node or wire is dragged.
-    fn schematic_hover(&self, shown: &CanvasOutput, view: &PageView) {
+    fn schematic_hover(&self, shown: &CanvasOutput, view: &PageView, model: &CanvasModel) {
         if matches!(
             self.schematic.canvas.preview(),
             Preview::Move { .. } | Preview::Wire { .. }
         ) {
+            return;
+        }
+        // A port's or a wire's live value (NG-137).
+        if let Some(tip) = self.schematic_value_tip(&shown.hover, view, model) {
+            shown.response.clone().on_hover_text_at_pointer(tip);
             return;
         }
         let model = &view.schematic;
@@ -1092,10 +1081,6 @@ impl Operandi {
             .flatten();
         // A group's members move with it (NG-127).
         self.schematic_group_moves(built, view, &mut places);
-        let orientation = self.schematic_orientation();
-        for (_, at) in &mut places {
-            *at = orientation.orient_position(*at);
-        }
         // Nodegraph port instances move by their own command.
         Self::schematic_port_moves(page, &mut places, lines);
         let mut step = vec![];

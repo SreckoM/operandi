@@ -127,20 +127,23 @@ pub struct Shape {
     pub vertical: bool,
     /// Nodes are drawn compact (NG-75).
     pub compact: bool,
+    /// The smallest gap between two nodes (NG-212f), in page units;
+    /// `None` is [`SAFE_ZONE`].
+    pub safe: Option<f32>,
 }
 
-/// The room between two columns along the flow when arranging, in page
-/// units: a little more than twice a wire's least reach out of a port
-/// (the Schematic's wire spread, 40... halved by the curve), so wires stay
-/// short without folding (Sylvain, 2026-12-17: fewer, shorter links).
-pub const ARRANGE_GAP: f32 = 56.;
+/// The safe zone's default, in page units (NG-212f, Sylvain 2026-12-13).
+pub const SAFE_ZONE: f32 = 24.;
+/// The extra room between columns, past twice the safe zone, for the
+/// wires' curves, in page units (NG-212f).
+const CURVE_ROOM: f32 = 8.;
 
 impl Ctx<'_> {
     /// Node `key`'s size along the flow and across it.
     fn node_size(&self, key: &str) -> [f32; 2] {
         let node = self.model.nodes.iter().find(|n| n.key == key);
         let size = match node {
-            Some(n) if self.shape.compact => schematic_layout::compact_size(n),
+            Some(n) if self.shape.compact => schematic_layout::compact_size(n, self.shape.vertical),
             Some(n) => [self.m.node_w, self.m.height(n)],
             None => [self.m.node_w, self.m.head_h + self.m.row_h + 6.],
         };
@@ -361,8 +364,14 @@ pub fn lots(
     m: &Metrics,
     shape: Shape,
 ) -> Vec<Lot> {
+    // Packed as close as the safe zone allows (NG-212f): columns two
+    // safe zones and a little curve room apart, nodes one safe zone apart,
+    // no gap wider than two.
+    let safe = shape.safe.unwrap_or(SAFE_ZONE);
     let m = &Metrics {
-        gap_x: ARRANGE_GAP,
+        gap_x: 2. * safe + CURVE_ROOM,
+        gap_y: safe,
+        max_gap: Some(2. * safe),
         ..*m
     };
     let c = Ctx {

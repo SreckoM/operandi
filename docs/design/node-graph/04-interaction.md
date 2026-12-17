@@ -210,9 +210,12 @@ Default keys are *provisional*: every one lives in the editable Input Map.
 - **NG-181** **Drop on a node's body** connects to its **first free
   compatible input**, top to bottom; if none is free, to the first
   compatible one, replacing its wire (NG-31).
-- **NG-182** **Replace.** Connecting into an input that already has a
-  wire replaces it (NG-31), in one undo step. The status bar names the
-  wire that was replaced.
+- **NG-182** **Replace.** An input takes one wire (NG-31). Connecting
+  into an input that already has a wire **asks first** (Sylvain,
+  2026-12-17): a Replace Wire confirmation names the input, the wire it
+  has and the new one; OK replaces it in one undo step, Cancel keeps the
+  wire that was there. Letting the same wire go on the same input again
+  does nothing.
 - **NG-183** **Lift a wire.** Dragging from a **connected input** picks
   up its wire: drop it on another input to move it, or on empty space to
   disconnect it. Dragging from an output always starts a **new** wire
@@ -313,9 +316,9 @@ the material board; this section makes them one.
   - selected **wires** are disconnected (NG-184);
   - selected **stored nodes** (rig pieces, free material nodes) are
     deleted, with their wires;
-  - selected **reference nodes** (items, material layers) are deleted
-    as nodes: the reference, its mapped channels and its wires go, on
-    every page. The **target is never deleted**: the item or layer stays
+  - selected **reference nodes** (items, material layers) leave the
+    **current page only**, and their wires are deleted (Sylvain,
+    2026-12-17). The **target is never deleted**: the item or layer stays
     in the scene, and channels the node drove go back to their own
     values (NG-12). The status bar says so ("Camera 3: node deleted; the
     item stays in the scene"). Sylvain, 2026-12-13 (Q15);
@@ -417,8 +420,9 @@ the material board; this section makes them one.
   - **NG-212e Pinned nodes stay put** (Sylvain, 2026-12-13). **Pin**
     (P, the node menu, or the Pin button in its panel) marks the
     selected nodes as pinned on the current page (a layout flag, NG-40);
-    pressing it again unpins them. A pinned node shows a small pin in
-    its header and can still be dragged by hand. Arrange never moves a
+    pressing it again unpins them. A pinned node has a second, dashed
+    border just outside its own (Sylvain, 2026-12-17) and can still be
+    dragged by hand. Arrange never moves a
     pinned node: it lays everything out as usual, shifts the result so
     it lines up with the pins on average, then slides the other nodes in
     each column across the flow past any pin in their way. A group with

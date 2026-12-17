@@ -233,4 +233,5 @@ These keys work only where the second column says, and there they win over the s
 | operandi.layout.zone zone:left | Anywhere · any mode | **Ctrl+Numpad 4** |
 | operandi.layout.zone zone:lower | Anywhere · any mode | **Ctrl+Numpad 2** |
 | operandi.layout.zone zone:right | Anywhere · any mode | **Ctrl+Numpad 6** |
+| operandi.graph.pinSelection | Over a Schematic · any mode | **P** |
 | operandi.graph.tool value:cut | Over a Schematic · any mode | **X** |

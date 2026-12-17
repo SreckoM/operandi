@@ -26,9 +26,13 @@ pub(crate) mod schematic_canvas_tests;
 pub(crate) mod schematic_channel_pick;
 #[cfg(test)]
 pub(crate) mod schematic_channel_pick_tests;
+pub(crate) mod schematic_delete;
+#[cfg(test)]
+pub(crate) mod schematic_delete_tests;
 pub(crate) mod schematic_display;
 #[cfg(test)]
 pub(crate) mod schematic_display_tests;
+pub(crate) mod schematic_flow_turn;
 pub(crate) mod schematic_group_cuts;
 pub(crate) mod schematic_group_drag;
 pub(crate) mod schematic_group_level;
@@ -48,15 +52,27 @@ pub(crate) mod schematic_kit_wire_tests;
 pub(crate) mod schematic_lost_drag_tests;
 pub(crate) mod schematic_menu_list;
 pub(crate) mod schematic_menu_wire;
+pub(crate) mod schematic_minimap;
+#[cfg(test)]
+pub(crate) mod schematic_minimap_tests;
 pub(crate) mod schematic_ng_ports;
+pub(crate) mod schematic_pin_ui;
+#[cfg(test)]
+pub(crate) mod schematic_pin_ui_tests;
 #[cfg(test)]
 pub(crate) mod schematic_port_hover_tests;
+pub(crate) mod schematic_replace_wire;
+#[cfg(test)]
+pub(crate) mod schematic_replace_wire_tests;
 pub(crate) mod schematic_select;
 #[cfg(test)]
 pub(crate) mod schematic_select_tests;
 pub(crate) mod schematic_ui;
 #[cfg(test)]
 pub(crate) mod schematic_unmap_tests;
+#[cfg(test)]
+pub(crate) mod schematic_values_tests;
+pub(crate) mod schematic_values_ui;
 #[cfg(test)]
 pub(crate) mod skeleton_tool_tests;
 pub(crate) mod skeleton_tool_ui;

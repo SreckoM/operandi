@@ -34,10 +34,13 @@ rect (250.0,20.0)-(410.0,42.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 }
 rect (250.0,20.0)-(410.0,128.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #00_00_00_00 stroke 2.0 #7F_B6_E6_FF Inside
 text (256.0,24.5) "Shader" size 11.00 #E9_ED_F2_FF
 circle (250.0,56.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+circle (250.0,56.0) r 3.00 fill #00_00_00_00 stroke 1.5 #E9_ED_F2_FF
 text (256.0,50.5) "Roughness" size 10.00 #BA_BE_C2_CC
 circle (250.0,72.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+circle (250.0,72.0) r 3.00 fill #00_00_00_00 stroke 1.5 #E9_ED_F2_FF
 text (256.0,66.5) "Base Color" size 10.00 #BA_BE_C2_CC
 circle (250.0,88.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+circle (250.0,88.0) r 3.00 fill #00_00_00_00 stroke 1.5 #E9_ED_F2_FF
 text (256.0,82.5) "Emission Color" size 10.00 #BA_BE_C2_CC
 circle (250.0,104.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 text (256.0,98.5) "Normal" size 10.00 #BA_BE_C2_CC
@@ -50,6 +53,7 @@ rect (550.0,20.0)-(710.0,42.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 }
 rect (550.0,20.0)-(710.0,64.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 text (556.0,24.5) "Material Output" size 11.00 #E9_ED_F2_FF
 circle (550.0,56.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+circle (550.0,56.0) r 3.00 fill #00_00_00_00 stroke 1.5 #E9_ED_F2_FF
 text (556.0,50.5) "Surface" size 10.00 #BA_BE_C2_CC
 # zoom 0.4
 rect (0.0,0.0)-(800.0,600.0) round CornerRadius { nw: 0, ne: 0, sw: 0, se: 0 } fill #00_00_00_00 stroke 0.0 #00_00_00_00 Inside
@@ -87,10 +91,13 @@ rect (370.0,80.0)-(434.0,88.8) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 }
 rect (370.0,80.0)-(434.0,123.2) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #00_00_00_00 stroke 2.0 #7F_B6_E6_FF Inside
 text (372.4,80.9) "Shader" size 6.00 #E9_ED_F2_FF
 circle (370.0,94.4) r 1.20 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+circle (370.0,94.4) r 1.20 fill #00_00_00_00 stroke 1.5 #E9_ED_F2_FF
 text (372.4,91.4) "Roughness" size 5.00 #BA_BE_C2_CC
 circle (370.0,100.8) r 1.20 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+circle (370.0,100.8) r 1.20 fill #00_00_00_00 stroke 1.5 #E9_ED_F2_FF
 text (372.4,97.8) "Base Color" size 5.00 #BA_BE_C2_CC
 circle (370.0,107.2) r 1.20 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+circle (370.0,107.2) r 1.20 fill #00_00_00_00 stroke 1.5 #E9_ED_F2_FF
 text (372.4,104.2) "Emission Color" size 5.00 #BA_BE_C2_CC
 circle (370.0,113.6) r 1.20 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 text (372.4,110.6) "Normal" size 5.00 #BA_BE_C2_CC
@@ -103,6 +110,7 @@ rect (490.0,80.0)-(554.0,88.8) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 }
 rect (490.0,80.0)-(554.0,97.6) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 text (492.4,80.9) "Material Output" size 6.00 #E9_ED_F2_FF
 circle (490.0,94.4) r 1.20 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+circle (490.0,94.4) r 1.20 fill #00_00_00_00 stroke 1.5 #E9_ED_F2_FF
 text (492.4,91.4) "Surface" size 5.00 #BA_BE_C2_CC
 # zoom 2.5
 rect (0.0,0.0)-(800.0,600.0) round CornerRadius { nw: 0, ne: 0, sw: 0, se: 0 } fill #00_00_00_00 stroke 0.0 #00_00_00_00 Inside
@@ -140,10 +148,13 @@ rect (-50.0,-130.0)-(350.0,-75.0) round CornerRadius { nw: 10, ne: 10, sw: 10, s
 rect (-50.0,-130.0)-(350.0,140.0) round CornerRadius { nw: 10, ne: 10, sw: 10, se: 10 } fill #00_00_00_00 stroke 2.0 #7F_B6_E6_FF Inside
 text (-35.0,-111.5) "Shader" size 16.00 #E9_ED_F2_FF
 circle (-50.0,-40.0) r 7.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+circle (-50.0,-40.0) r 7.50 fill #00_00_00_00 stroke 1.5 #E9_ED_F2_FF
 text (-35.0,-48.0) "Roughness" size 14.00 #BA_BE_C2_CC
 circle (-50.0,0.0) r 7.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+circle (-50.0,0.0) r 7.50 fill #00_00_00_00 stroke 1.5 #E9_ED_F2_FF
 text (-35.0,-8.0) "Base Color" size 14.00 #BA_BE_C2_CC
 circle (-50.0,40.0) r 7.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+circle (-50.0,40.0) r 7.50 fill #00_00_00_00 stroke 1.5 #E9_ED_F2_FF
 text (-35.0,32.0) "Emission Color" size 14.00 #BA_BE_C2_CC
 circle (-50.0,80.0) r 7.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 text (-35.0,72.0) "Normal" size 14.00 #BA_BE_C2_CC
@@ -156,4 +167,5 @@ rect (700.0,-130.0)-(1100.0,-75.0) round CornerRadius { nw: 10, ne: 10, sw: 10, 
 rect (700.0,-130.0)-(1100.0,-20.0) round CornerRadius { nw: 10, ne: 10, sw: 10, se: 10 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 text (715.0,-111.5) "Material Output" size 16.00 #E9_ED_F2_FF
 circle (700.0,-40.0) r 7.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+circle (700.0,-40.0) r 7.50 fill #00_00_00_00 stroke 1.5 #E9_ED_F2_FF
 text (715.0,-48.0) "Surface" size 14.00 #BA_BE_C2_CC

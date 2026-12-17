@@ -429,6 +429,7 @@ fn labelled_box() -> CanvasModel {
                 outline: Color32::from_gray(90),
                 text,
                 locked: false,
+                pinned: false,
             },
             ..CanvasBox::default()
         }],

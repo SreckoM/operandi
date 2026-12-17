@@ -180,6 +180,7 @@ pub fn apply(
                 x,
                 y,
                 pinned: true,
+                pin: false,
                 channels: Vec::new(),
             });
         }
@@ -194,6 +195,7 @@ pub fn apply(
             id,
             name: items[&ws].label(),
             nodes,
+            ..Default::default()
         });
     }
     report.notes.push(format!(

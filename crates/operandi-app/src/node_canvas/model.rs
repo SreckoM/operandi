@@ -155,6 +155,9 @@ pub(crate) struct Port {
     /// fan is up, and always at the bottom of an expanded box, in its own
     /// row, whatever the flow.
     pub button: bool,
+    /// Its live value, written beside a compact box's wired dot (Show
+    /// values, NG-137); `None` writes nothing.
+    pub value: Option<String>,
 }
 
 /// How a box is painted.
@@ -167,6 +170,8 @@ pub(crate) struct BoxLook {
     pub text: Color32,
     /// A padlock on the header (NE-05).
     pub locked: bool,
+    /// A pin on the header: Arrange leaves the node where it is (NG-212e).
+    pub pinned: bool,
     /// A thin strip along the header's top in the node family's colour
     /// (NG-92); `None` draws none.
     pub strip: Option<Color32>,

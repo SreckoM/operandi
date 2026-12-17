@@ -198,6 +198,7 @@ fn group_port(name: String, side: Side, y: f32, label: Option<String>, colour: C
         removable: false,
         declared: true,
         button: false,
+        value: None,
     }
 }
 
@@ -280,6 +281,7 @@ fn group_box(
             outline: visuals.widgets.noninteractive.bg_stroke.color,
             text: colour,
             locked: false,
+            pinned: false,
         },
         selected,
         movable: true,
@@ -587,7 +589,6 @@ impl Operandi {
         places: &mut Vec<(String, [f32; 2])>,
     ) {
         let scene = &self.editor.scene;
-        let orientation = self.schematic_orientation();
         let mut extra = vec![];
         for (key, at) in places.iter() {
             let Some(id) = graph_groups::parse_key(key) else {
@@ -602,7 +603,6 @@ impl Operandi {
                 let listed =
                     places.iter().any(|(m, _)| m == k) || extra.iter().any(|(m, _)| m == k);
                 if inside && !listed {
-                    let p = orientation.orient_position(*p);
                     extra.push((k.clone(), [p[0] + d[0], p[1] + d[1]]));
                 }
             }

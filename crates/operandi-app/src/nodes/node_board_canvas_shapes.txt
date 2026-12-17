@@ -10,63 +10,66 @@ zoom 1: rect (300.0,40.0)-(490.0,180.0) round CornerRadius { nw: 4, ne: 4, sw: 4
 zoom 1: rect (300.0,40.0)-(490.0,62.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #41_42_44_47 stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (300.0,40.0)-(490.0,180.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 zoom 1: text (306.0,44.5) "Base Material ((all))" size 11.00 #E9_ED_F2_FF
-zoom 1: circle (300.0,75.0) r 3.00 fill #7F_B6_E6_FF stroke 0.0 #00_00_00_00
+zoom 1: circle (300.0,75.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 1: circle (300.0,75.0) r 3.00 fill #00_00_00_00 stroke 1.5 #7F_B6_E6_FF
 zoom 1: text (307.0,69.5) "Diffuse Color" size 10.00 #C6_C9_CE_D9
-zoom 1: text (378.9,69.5) "0.60, 0.60, 0.60 (driven)" size 10.00 #5D_5F_61_66
 zoom 1: circle (300.0,93.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 1: text (307.0,87.5) "Diffuse Amount" size 10.00 #C6_C9_CE_D9
+zoom 1: circle (300.0,111.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 1: text (307.0,105.5) "Specular Amount" size 10.00 #C6_C9_CE_D9
+zoom 1: circle (300.0,129.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 1: text (307.0,123.5) "Roughness" size 10.00 #C6_C9_CE_D9
+zoom 1: circle (300.0,147.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 1: text (307.0,141.5) "Metallic" size 10.00 #C6_C9_CE_D9
+zoom 1: circle (300.0,165.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 1: text (307.0,159.5) "Luminous Color" size 10.00 #C6_C9_CE_D9
+zoom 1: circle (490.0,75.0) r 3.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 1: text (378.9,69.5) "0.60, 0.60, 0.60 (driven)" size 10.00 #5D_5F_61_66
 zoom 1: rect (410.0,84.9)-(449.2,101.9) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #3D_44_4F_FF stroke 1.0 #1B_1F_24_FF Inside
 zoom 1: text (416.0,86.9) "0.800" size 11.00 #E9_ED_F2_FF
 zoom 1: path 3 points from (452.7,93.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
 zoom 1: path 3 points from (461.7,93.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
-zoom 1: circle (300.0,111.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
-zoom 1: text (307.0,105.5) "Specular Amount" size 10.00 #C6_C9_CE_D9
 zoom 1: rect (410.0,102.9)-(449.2,119.9) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #3D_44_4F_FF stroke 1.0 #1B_1F_24_FF Inside
 zoom 1: text (416.0,104.9) "0.500" size 11.00 #E9_ED_F2_FF
 zoom 1: path 3 points from (452.7,111.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
 zoom 1: path 3 points from (461.7,111.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
-zoom 1: circle (300.0,129.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
-zoom 1: text (307.0,123.5) "Roughness" size 10.00 #C6_C9_CE_D9
 zoom 1: rect (410.0,120.9)-(449.2,137.9) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #3D_44_4F_FF stroke 1.0 #1B_1F_24_FF Inside
 zoom 1: text (416.0,122.9) "0.400" size 11.00 #E9_ED_F2_FF
 zoom 1: path 3 points from (452.7,129.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
 zoom 1: path 3 points from (461.7,129.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
-zoom 1: circle (300.0,147.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
-zoom 1: text (307.0,141.5) "Metallic" size 10.00 #C6_C9_CE_D9
 zoom 1: rect (410.0,138.9)-(449.2,155.9) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #3D_44_4F_FF stroke 1.0 #1B_1F_24_FF Inside
 zoom 1: text (416.0,140.9) "0.000" size 11.00 #E9_ED_F2_FF
 zoom 1: path 3 points from (452.7,147.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
 zoom 1: path 3 points from (461.7,147.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
-zoom 1: circle (300.0,165.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
-zoom 1: text (307.0,159.5) "Luminous Color" size 10.00 #C6_C9_CE_D9
 zoom 1: rect (392.2,157.9)-(410.2,172.1) round CornerRadius { nw: 0, ne: 0, sw: 0, se: 0 } fill #FF_FF_FF_FF stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (391.2,156.9)-(411.2,173.1) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #00_00_00_00 stroke 1.0 #3D_44_4F_FF Inside
-zoom 1: circle (490.0,75.0) r 3.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 1: rect (560.0,40.0)-(750.0,126.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #2E_33_3B_FF stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (560.0,40.0)-(750.0,62.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #2A_2B_2C_2E stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (560.0,40.0)-(750.0,126.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 zoom 1: text (566.0,44.5) "Base Material Mix" size 11.00 #E9_ED_F2_FF
-zoom 1: circle (740.0,50.0) r 2.50 fill #00_00_00_00 stroke 1.2 #A3_A6_A9_B3
-zoom 1: rect (736.0,51.0)-(744.0,57.0) round CornerRadius { nw: 1, ne: 1, sw: 1, se: 1 } fill #A3_A6_A9_B3 stroke 0.0 #00_00_00_00 Outside
-zoom 1: circle (560.0,75.0) r 3.00 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
+zoom 1: circle (560.0,75.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 1: circle (560.0,75.0) r 3.00 fill #00_00_00_00 stroke 1.5 #5D_5F_61_66
 zoom 1: text (567.0,69.5) "Layer" size 10.00 #C6_C9_CE_D9
 zoom 1: circle (560.0,93.0) r 3.00 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
 zoom 1: text (567.0,87.5) "Opacity" size 10.00 #C6_C9_CE_D9
+zoom 1: circle (560.0,111.0) r 3.00 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
+zoom 1: text (567.0,105.5) "Blend" size 10.00 #C6_C9_CE_D9
+zoom 1: circle (750.0,75.0) r 3.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 1: circle (740.0,50.0) r 2.50 fill #00_00_00_00 stroke 1.2 #A3_A6_A9_B3
+zoom 1: rect (736.0,51.0)-(744.0,57.0) round CornerRadius { nw: 1, ne: 1, sw: 1, se: 1 } fill #A3_A6_A9_B3 stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (670.0,84.9)-(709.2,101.9) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #3D_44_4F_FF stroke 1.0 #1B_1F_24_FF Inside
 zoom 1: text (676.0,86.9) "1.000" size 11.00 #E9_ED_F2_FF
 zoom 1: path 3 points from (712.7,93.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
 zoom 1: path 3 points from (721.7,93.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
-zoom 1: circle (560.0,111.0) r 3.00 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
-zoom 1: text (567.0,105.5) "Blend" size 10.00 #C6_C9_CE_D9
 zoom 1: rect (651.2,102.9)-(744.0,120.9) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #3D_44_4F_FF stroke 1.0 #1B_1F_24_FF Inside
 zoom 1: path 3 points from (726.1,108.8) closed true fill #E9_ED_F2_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
 zoom 1: text (657.2,105.4) "Normal" size 11.00 #E9_ED_F2_FF
-zoom 1: circle (750.0,75.0) r 3.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 1: rect (560.0,160.0)-(750.0,228.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #2E_33_3B_FF stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (560.0,160.0)-(750.0,182.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #41_42_44_47 stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (560.0,160.0)-(750.0,228.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 zoom 1: text (566.0,164.5) "Material Output" size 11.00 #E9_ED_F2_FF
-zoom 1: circle (560.0,195.0) r 3.00 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
+zoom 1: circle (560.0,195.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 1: circle (560.0,195.0) r 3.00 fill #00_00_00_00 stroke 1.5 #5D_5F_61_66
 zoom 1: text (567.0,189.5) "Surface" size 10.00 #C6_C9_CE_D9
 zoom 1: circle (560.0,213.0) r 3.00 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
 zoom 1: text (567.0,207.5) "Shader" size 10.00 #C6_C9_CE_D9
@@ -76,6 +79,11 @@ zoom 1: rect (40.0,40.0)-(230.0,126.0) round CornerRadius { nw: 4, ne: 4, sw: 4,
 zoom 1: text (46.0,44.5) "Noise" size 11.00 #E9_ED_F2_FF
 zoom 1: circle (40.0,75.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 1: text (47.0,69.5) "amplitude" size 10.00 #C6_C9_CE_D9
+zoom 1: circle (40.0,93.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 1: text (47.0,87.5) "pivot" size 10.00 #C6_C9_CE_D9
+zoom 1: circle (40.0,111.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 1: text (47.0,105.5) "position" size 10.00 #C6_C9_CE_D9
+zoom 1: circle (230.0,75.0) r 3.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 1: rect (119.1,66.9)-(158.3,83.9) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #3D_44_4F_FF stroke 1.0 #1B_1F_24_FF Inside
 zoom 1: text (125.1,68.9) "1.000" size 11.00 #E9_ED_F2_FF
 zoom 1: path 3 points from (161.8,75.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
@@ -88,38 +96,34 @@ zoom 1: rect (94.8,108.9)-(134.0,125.9) round CornerRadius { nw: 2, ne: 2, sw: 2
 zoom 1: text (100.8,110.9) "1.000" size 11.00 #E9_ED_F2_FF
 zoom 1: path 3 points from (137.5,117.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
 zoom 1: path 3 points from (146.5,117.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
-zoom 1: circle (40.0,93.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
-zoom 1: text (47.0,87.5) "pivot" size 10.00 #C6_C9_CE_D9
 zoom 1: rect (150.0,84.9)-(189.2,101.9) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #3D_44_4F_FF stroke 1.0 #1B_1F_24_FF Inside
 zoom 1: text (156.0,86.9) "0.000" size 11.00 #E9_ED_F2_FF
 zoom 1: path 3 points from (192.7,93.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
 zoom 1: path 3 points from (201.7,93.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
-zoom 1: circle (40.0,111.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
-zoom 1: text (47.0,105.5) "position" size 10.00 #C6_C9_CE_D9
-zoom 1: circle (230.0,75.0) r 3.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 1: rect (300.0,240.0)-(490.0,308.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #25_29_2F_CC stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (300.0,240.0)-(490.0,262.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #1A_25_2F_34 stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (300.0,240.0)-(490.0,308.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #00_00_00_00 stroke 2.0 #7F_B6_E6_FF Inside
 zoom 1: text (306.0,244.5) "Multiply" size 11.00 #69_6B_6D_73
-zoom 1: circle (300.0,275.0) r 3.00 fill #7F_B6_E6_FF stroke 0.0 #00_00_00_00
+zoom 1: circle (300.0,275.0) r 3.00 fill #69_6B_6D_73 stroke 0.0 #00_00_00_00
+zoom 1: circle (300.0,275.0) r 3.00 fill #00_00_00_00 stroke 1.5 #7F_B6_E6_FF
 zoom 1: text (307.0,269.5) "in1" size 10.00 #59_5B_5D_62
-zoom 1: text (378.9,269.5) "0.00, 0.00, 0.00 (driven)" size 10.00 #2A_2B_2C_2E
 zoom 1: circle (300.0,293.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 1: text (307.0,287.5) "in2" size 10.00 #59_5B_5D_62
+zoom 1: circle (490.0,275.0) r 3.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 1: text (378.9,269.5) "0.00, 0.00, 0.00 (driven)" size 10.00 #2A_2B_2C_2E
 zoom 1: rect (392.2,285.9)-(410.2,300.1) round CornerRadius { nw: 0, ne: 0, sw: 0, se: 0 } fill #FF_FF_FF_FF stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (391.2,284.9)-(411.2,301.1) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #00_00_00_00 stroke 1.0 #3D_44_4F_FF Inside
-zoom 1: circle (490.0,275.0) r 3.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 1: rect (40.0,160.0)-(230.0,210.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #25_29_2F_CC stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (40.0,160.0)-(230.0,182.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #1A_25_2F_34 stroke 0.0 #00_00_00_00 Outside
 zoom 1: rect (40.0,160.0)-(230.0,210.0) round CornerRadius { nw: 4, ne: 4, sw: 4, se: 4 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 zoom 1: text (46.0,164.5) "Texture Coordinates" size 11.00 #69_6B_6D_73
 zoom 1: circle (40.0,195.0) r 3.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 1: text (47.0,189.5) "index" size 10.00 #59_5B_5D_62
+zoom 1: circle (230.0,195.0) r 3.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 1: rect (150.0,186.9)-(189.2,203.9) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #3D_44_4F_FF stroke 1.0 #1B_1F_24_FF Inside
 zoom 1: text (156.0,188.9) "0.000" size 11.00 #E9_ED_F2_FF
 zoom 1: path 3 points from (192.7,195.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
 zoom 1: path 3 points from (201.7,195.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
-zoom 1: circle (230.0,195.0) r 3.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 0.5: rect (0.0,0.0)-(800.0,600.0) round CornerRadius { nw: 0, ne: 0, sw: 0, se: 0 } fill #00_00_00_00 stroke 0.0 #00_00_00_00 Inside
 zoom 0.5: rect (0.0,0.0)-(800.0,600.0) round CornerRadius { nw: 0, ne: 0, sw: 0, se: 0 } fill #33_39_43_FF stroke 0.0 #00_00_00_00 Outside
 zoom 0.5: bezier (265.0,57.5) (282.5,57.5) (282.5,57.5) (300.0,57.5) stroke 1.50 Solid(#52_53_55_59)
@@ -132,45 +136,48 @@ zoom 0.5: rect (170.0,40.0)-(265.0,110.0) round CornerRadius { nw: 2, ne: 2, sw:
 zoom 0.5: rect (170.0,40.0)-(265.0,51.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #41_42_44_47 stroke 0.0 #00_00_00_00 Outside
 zoom 0.5: rect (170.0,40.0)-(265.0,110.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 zoom 0.5: text (173.0,42.0) "Base Material ((all))" size 6.00 #E9_ED_F2_FF
-zoom 0.5: circle (170.0,57.5) r 1.50 fill #7F_B6_E6_FF stroke 0.0 #00_00_00_00
+zoom 0.5: circle (170.0,57.5) r 1.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 0.5: circle (170.0,57.5) r 1.50 fill #00_00_00_00 stroke 1.5 #7F_B6_E6_FF
 zoom 0.5: text (173.5,54.5) "Diffuse Color" size 5.00 #C6_C9_CE_D9
-zoom 0.5: text (209.9,54.5) "0.60, 0.60, 0.60 (driven)" size 5.00 #5D_5F_61_66
 zoom 0.5: circle (170.0,66.5) r 1.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (173.5,63.5) "Diffuse Amount" size 5.00 #C6_C9_CE_D9
-zoom 0.5: text (252.7,63.5) "0.80" size 5.00 #8C_8E_91_99
 zoom 0.5: circle (170.0,75.5) r 1.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (173.5,72.5) "Specular Amount" size 5.00 #C6_C9_CE_D9
-zoom 0.5: text (252.7,72.5) "0.50" size 5.00 #8C_8E_91_99
 zoom 0.5: circle (170.0,84.5) r 1.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (173.5,81.5) "Roughness" size 5.00 #C6_C9_CE_D9
-zoom 0.5: text (252.7,81.5) "0.40" size 5.00 #8C_8E_91_99
 zoom 0.5: circle (170.0,93.5) r 1.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (173.5,90.5) "Metallic" size 5.00 #C6_C9_CE_D9
-zoom 0.5: text (252.7,90.5) "0.00" size 5.00 #8C_8E_91_99
 zoom 0.5: circle (170.0,102.5) r 1.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (173.5,99.5) "Luminous Color" size 5.00 #C6_C9_CE_D9
-zoom 0.5: text (227.7,99.5) "1.00, 1.00, 1.00" size 5.00 #8C_8E_91_99
 zoom 0.5: circle (265.0,57.5) r 1.75 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 0.5: text (209.9,54.5) "0.60, 0.60, 0.60 (driven)" size 5.00 #5D_5F_61_66
+zoom 0.5: text (252.7,63.5) "0.80" size 5.00 #8C_8E_91_99
+zoom 0.5: text (252.7,72.5) "0.50" size 5.00 #8C_8E_91_99
+zoom 0.5: text (252.7,81.5) "0.40" size 5.00 #8C_8E_91_99
+zoom 0.5: text (252.7,90.5) "0.00" size 5.00 #8C_8E_91_99
+zoom 0.5: text (227.7,99.5) "1.00, 1.00, 1.00" size 5.00 #8C_8E_91_99
 zoom 0.5: rect (300.0,40.0)-(395.0,83.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #2E_33_3B_FF stroke 0.0 #00_00_00_00 Outside
 zoom 0.5: rect (300.0,40.0)-(395.0,51.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #2A_2B_2C_2E stroke 0.0 #00_00_00_00 Outside
 zoom 0.5: rect (300.0,40.0)-(395.0,83.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 zoom 0.5: text (303.0,42.0) "Base Material Mix" size 6.00 #E9_ED_F2_FF
-zoom 0.5: circle (390.0,45.0) r 1.25 fill #00_00_00_00 stroke 1.2 #A3_A6_A9_B3
-zoom 0.5: rect (388.0,45.5)-(392.0,48.5) round CornerRadius { nw: 1, ne: 1, sw: 1, se: 1 } fill #A3_A6_A9_B3 stroke 0.0 #00_00_00_00 Outside
-zoom 0.5: circle (300.0,57.5) r 1.50 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
+zoom 0.5: circle (300.0,57.5) r 1.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 0.5: circle (300.0,57.5) r 1.50 fill #00_00_00_00 stroke 1.5 #5D_5F_61_66
 zoom 0.5: text (303.5,54.5) "Layer" size 5.00 #C6_C9_CE_D9
 zoom 0.5: circle (300.0,66.5) r 1.50 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
 zoom 0.5: text (303.5,63.5) "Opacity" size 5.00 #C6_C9_CE_D9
-zoom 0.5: text (382.7,63.5) "1.00" size 5.00 #8C_8E_91_99
 zoom 0.5: circle (300.0,75.5) r 1.50 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
 zoom 0.5: text (303.5,72.5) "Blend" size 5.00 #C6_C9_CE_D9
-zoom 0.5: text (375.2,72.5) "Normal" size 5.00 #8C_8E_91_99
 zoom 0.5: circle (395.0,57.5) r 1.75 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 0.5: circle (390.0,45.0) r 1.25 fill #00_00_00_00 stroke 1.2 #A3_A6_A9_B3
+zoom 0.5: rect (388.0,45.5)-(392.0,48.5) round CornerRadius { nw: 1, ne: 1, sw: 1, se: 1 } fill #A3_A6_A9_B3 stroke 0.0 #00_00_00_00 Outside
+zoom 0.5: text (382.7,63.5) "1.00" size 5.00 #8C_8E_91_99
+zoom 0.5: text (375.2,72.5) "Normal" size 5.00 #8C_8E_91_99
 zoom 0.5: rect (300.0,100.0)-(395.0,134.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #2E_33_3B_FF stroke 0.0 #00_00_00_00 Outside
 zoom 0.5: rect (300.0,100.0)-(395.0,111.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #41_42_44_47 stroke 0.0 #00_00_00_00 Outside
 zoom 0.5: rect (300.0,100.0)-(395.0,134.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 zoom 0.5: text (303.0,102.0) "Material Output" size 6.00 #E9_ED_F2_FF
-zoom 0.5: circle (300.0,117.5) r 1.50 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
+zoom 0.5: circle (300.0,117.5) r 1.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 0.5: circle (300.0,117.5) r 1.50 fill #00_00_00_00 stroke 1.5 #5D_5F_61_66
 zoom 0.5: text (303.5,114.5) "Surface" size 5.00 #C6_C9_CE_D9
 zoom 0.5: circle (300.0,126.5) r 1.50 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
 zoom 0.5: text (303.5,123.5) "Shader" size 5.00 #C6_C9_CE_D9
@@ -180,32 +187,33 @@ zoom 0.5: rect (40.0,40.0)-(135.0,83.0) round CornerRadius { nw: 2, ne: 2, sw: 2
 zoom 0.5: text (43.0,42.0) "Noise" size 6.00 #E9_ED_F2_FF
 zoom 0.5: circle (40.0,57.5) r 1.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (43.5,54.5) "amplitude" size 5.00 #C6_C9_CE_D9
-zoom 0.5: text (97.7,54.5) "1.00, 1.00, 1.00" size 5.00 #8C_8E_91_99
 zoom 0.5: circle (40.0,66.5) r 1.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (43.5,63.5) "pivot" size 5.00 #C6_C9_CE_D9
-zoom 0.5: text (122.7,63.5) "0.00" size 5.00 #8C_8E_91_99
 zoom 0.5: circle (40.0,75.5) r 1.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (43.5,72.5) "position" size 5.00 #C6_C9_CE_D9
 zoom 0.5: circle (135.0,57.5) r 1.75 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 0.5: text (97.7,54.5) "1.00, 1.00, 1.00" size 5.00 #8C_8E_91_99
+zoom 0.5: text (122.7,63.5) "0.00" size 5.00 #8C_8E_91_99
 zoom 0.5: rect (170.0,140.0)-(265.0,174.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #25_29_2F_CC stroke 0.0 #00_00_00_00 Outside
 zoom 0.5: rect (170.0,140.0)-(265.0,151.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #1A_25_2F_34 stroke 0.0 #00_00_00_00 Outside
 zoom 0.5: rect (170.0,140.0)-(265.0,174.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #00_00_00_00 stroke 2.0 #7F_B6_E6_FF Inside
 zoom 0.5: text (173.0,142.0) "Multiply" size 6.00 #69_6B_6D_73
-zoom 0.5: circle (170.0,157.5) r 1.50 fill #7F_B6_E6_FF stroke 0.0 #00_00_00_00
+zoom 0.5: circle (170.0,157.5) r 1.50 fill #69_6B_6D_73 stroke 0.0 #00_00_00_00
+zoom 0.5: circle (170.0,157.5) r 1.50 fill #00_00_00_00 stroke 1.5 #7F_B6_E6_FF
 zoom 0.5: text (173.5,154.5) "in1" size 5.00 #59_5B_5D_62
-zoom 0.5: text (209.9,154.5) "0.00, 0.00, 0.00 (driven)" size 5.00 #2A_2B_2C_2E
 zoom 0.5: circle (170.0,166.5) r 1.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (173.5,163.5) "in2" size 5.00 #59_5B_5D_62
-zoom 0.5: text (227.7,163.5) "1.00, 1.00, 1.00" size 5.00 #3F_40_41_45
 zoom 0.5: circle (265.0,157.5) r 1.75 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 0.5: text (209.9,154.5) "0.00, 0.00, 0.00 (driven)" size 5.00 #2A_2B_2C_2E
+zoom 0.5: text (227.7,163.5) "1.00, 1.00, 1.00" size 5.00 #3F_40_41_45
 zoom 0.5: rect (40.0,100.0)-(135.0,125.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #25_29_2F_CC stroke 0.0 #00_00_00_00 Outside
 zoom 0.5: rect (40.0,100.0)-(135.0,111.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #1A_25_2F_34 stroke 0.0 #00_00_00_00 Outside
 zoom 0.5: rect (40.0,100.0)-(135.0,125.0) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 zoom 0.5: text (43.0,102.0) "Texture Coordinates" size 6.00 #69_6B_6D_73
 zoom 0.5: circle (40.0,117.5) r 1.50 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 0.5: text (43.5,114.5) "index" size 5.00 #59_5B_5D_62
-zoom 0.5: text (122.7,114.5) "0.00" size 5.00 #3F_40_41_45
 zoom 0.5: circle (135.0,117.5) r 1.75 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 0.5: text (122.7,114.5) "0.00" size 5.00 #3F_40_41_45
 zoom 2: rect (0.0,0.0)-(800.0,600.0) round CornerRadius { nw: 0, ne: 0, sw: 0, se: 0 } fill #00_00_00_00 stroke 0.0 #00_00_00_00 Inside
 zoom 2: rect (0.0,0.0)-(800.0,600.0) round CornerRadius { nw: 0, ne: 0, sw: 0, se: 0 } fill #33_39_43_FF stroke 0.0 #00_00_00_00 Outside
 zoom 2: bezier (940.0,110.0) (1010.0,110.0) (1010.0,110.0) (1080.0,110.0) stroke 1.50 Solid(#52_53_55_59)
@@ -218,45 +226,48 @@ zoom 2: rect (560.0,40.0)-(940.0,320.0) round CornerRadius { nw: 8, ne: 8, sw: 8
 zoom 2: rect (560.0,40.0)-(940.0,84.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #41_42_44_47 stroke 0.0 #00_00_00_00 Outside
 zoom 2: rect (560.0,40.0)-(940.0,320.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 zoom 2: text (572.0,53.0) "Base Material ((all))" size 16.00 #E9_ED_F2_FF
-zoom 2: circle (560.0,110.0) r 6.00 fill #7F_B6_E6_FF stroke 0.0 #00_00_00_00
+zoom 2: circle (560.0,110.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 2: circle (560.0,110.0) r 6.00 fill #00_00_00_00 stroke 1.5 #7F_B6_E6_FF
 zoom 2: text (574.0,102.0) "Diffuse Color" size 14.00 #C6_C9_CE_D9
-zoom 2: text (780.7,102.0) "0.60, 0.60, 0.60 (driven)" size 14.00 #5D_5F_61_66
 zoom 2: circle (560.0,146.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 2: text (574.0,138.0) "Diffuse Amount" size 14.00 #C6_C9_CE_D9
-zoom 2: text (899.1,138.0) "0.80" size 14.00 #8C_8E_91_99
 zoom 2: circle (560.0,182.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 2: text (574.0,174.0) "Specular Amount" size 14.00 #C6_C9_CE_D9
-zoom 2: text (899.1,174.0) "0.50" size 14.00 #8C_8E_91_99
 zoom 2: circle (560.0,218.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 2: text (574.0,210.0) "Roughness" size 14.00 #C6_C9_CE_D9
-zoom 2: text (899.1,210.0) "0.40" size 14.00 #8C_8E_91_99
 zoom 2: circle (560.0,254.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 2: text (574.0,246.0) "Metallic" size 14.00 #C6_C9_CE_D9
-zoom 2: text (899.1,246.0) "0.00" size 14.00 #8C_8E_91_99
 zoom 2: circle (560.0,290.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 2: text (574.0,282.0) "Luminous Color" size 14.00 #C6_C9_CE_D9
-zoom 2: text (832.1,282.0) "1.00, 1.00, 1.00" size 14.00 #8C_8E_91_99
 zoom 2: circle (940.0,110.0) r 7.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 2: text (780.7,102.0) "0.60, 0.60, 0.60 (driven)" size 14.00 #5D_5F_61_66
+zoom 2: text (899.1,138.0) "0.80" size 14.00 #8C_8E_91_99
+zoom 2: text (899.1,174.0) "0.50" size 14.00 #8C_8E_91_99
+zoom 2: text (899.1,210.0) "0.40" size 14.00 #8C_8E_91_99
+zoom 2: text (899.1,246.0) "0.00" size 14.00 #8C_8E_91_99
+zoom 2: text (832.1,282.0) "1.00, 1.00, 1.00" size 14.00 #8C_8E_91_99
 zoom 2: rect (1080.0,40.0)-(1460.0,212.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #2E_33_3B_FF stroke 0.0 #00_00_00_00 Outside
 zoom 2: rect (1080.0,40.0)-(1460.0,84.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #2A_2B_2C_2E stroke 0.0 #00_00_00_00 Outside
 zoom 2: rect (1080.0,40.0)-(1460.0,212.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 zoom 2: text (1092.0,53.0) "Base Material Mix" size 16.00 #E9_ED_F2_FF
-zoom 2: circle (1440.0,60.0) r 5.00 fill #00_00_00_00 stroke 1.2 #A3_A6_A9_B3
-zoom 2: rect (1432.0,62.0)-(1448.0,74.0) round CornerRadius { nw: 1, ne: 1, sw: 1, se: 1 } fill #A3_A6_A9_B3 stroke 0.0 #00_00_00_00 Outside
-zoom 2: circle (1080.0,110.0) r 6.00 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
+zoom 2: circle (1080.0,110.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 2: circle (1080.0,110.0) r 6.00 fill #00_00_00_00 stroke 1.5 #5D_5F_61_66
 zoom 2: text (1094.0,102.0) "Layer" size 14.00 #C6_C9_CE_D9
 zoom 2: circle (1080.0,146.0) r 6.00 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
 zoom 2: text (1094.0,138.0) "Opacity" size 14.00 #C6_C9_CE_D9
-zoom 2: text (1419.1,138.0) "1.00" size 14.00 #8C_8E_91_99
 zoom 2: circle (1080.0,182.0) r 6.00 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
 zoom 2: text (1094.0,174.0) "Blend" size 14.00 #C6_C9_CE_D9
-zoom 2: text (1400.4,174.0) "Normal" size 14.00 #8C_8E_91_99
 zoom 2: circle (1460.0,110.0) r 7.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 2: circle (1440.0,60.0) r 5.00 fill #00_00_00_00 stroke 1.2 #A3_A6_A9_B3
+zoom 2: rect (1432.0,62.0)-(1448.0,74.0) round CornerRadius { nw: 1, ne: 1, sw: 1, se: 1 } fill #A3_A6_A9_B3 stroke 0.0 #00_00_00_00 Outside
+zoom 2: text (1419.1,138.0) "1.00" size 14.00 #8C_8E_91_99
+zoom 2: text (1400.4,174.0) "Normal" size 14.00 #8C_8E_91_99
 zoom 2: rect (1080.0,280.0)-(1460.0,416.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #2E_33_3B_FF stroke 0.0 #00_00_00_00 Outside
 zoom 2: rect (1080.0,280.0)-(1460.0,324.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #41_42_44_47 stroke 0.0 #00_00_00_00 Outside
 zoom 2: rect (1080.0,280.0)-(1460.0,416.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 zoom 2: text (1092.0,293.0) "Material Output" size 16.00 #E9_ED_F2_FF
-zoom 2: circle (1080.0,350.0) r 6.00 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
+zoom 2: circle (1080.0,350.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 2: circle (1080.0,350.0) r 6.00 fill #00_00_00_00 stroke 1.5 #5D_5F_61_66
 zoom 2: text (1094.0,342.0) "Surface" size 14.00 #C6_C9_CE_D9
 zoom 2: circle (1080.0,386.0) r 6.00 fill #5D_5F_61_66 stroke 0.0 #00_00_00_00
 zoom 2: text (1094.0,378.0) "Shader" size 14.00 #C6_C9_CE_D9
@@ -266,6 +277,11 @@ zoom 2: rect (40.0,40.0)-(420.0,212.0) round CornerRadius { nw: 8, ne: 8, sw: 8,
 zoom 2: text (52.0,53.0) "Noise" size 16.00 #E9_ED_F2_FF
 zoom 2: circle (40.0,110.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 2: text (54.0,102.0) "amplitude" size 14.00 #C6_C9_CE_D9
+zoom 2: circle (40.0,146.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 2: text (54.0,138.0) "pivot" size 14.00 #C6_C9_CE_D9
+zoom 2: circle (40.0,182.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 2: text (54.0,174.0) "position" size 14.00 #C6_C9_CE_D9
+zoom 2: circle (420.0,110.0) r 7.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 2: rect (225.8,93.8)-(265.0,126.2) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #3D_44_4F_FF stroke 1.0 #1B_1F_24_FF Inside
 zoom 2: text (231.8,103.5) "1.000" size 11.00 #E9_ED_F2_FF
 zoom 2: path 3 points from (268.5,110.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
@@ -278,34 +294,30 @@ zoom 2: rect (225.8,166.6)-(265.0,199.0) round CornerRadius { nw: 2, ne: 2, sw: 
 zoom 2: text (231.8,176.3) "1.000" size 11.00 #E9_ED_F2_FF
 zoom 2: path 3 points from (268.5,182.8) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
 zoom 2: path 3 points from (277.5,182.8) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
-zoom 2: circle (40.0,146.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
-zoom 2: text (54.0,138.0) "pivot" size 14.00 #C6_C9_CE_D9
 zoom 2: rect (287.6,129.8)-(326.8,162.2) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #3D_44_4F_FF stroke 1.0 #1B_1F_24_FF Inside
 zoom 2: text (293.6,139.5) "0.000" size 11.00 #E9_ED_F2_FF
 zoom 2: path 3 points from (330.3,146.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
 zoom 2: path 3 points from (339.3,146.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
-zoom 2: circle (40.0,182.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
-zoom 2: text (54.0,174.0) "position" size 14.00 #C6_C9_CE_D9
-zoom 2: circle (420.0,110.0) r 7.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 2: rect (560.0,440.0)-(940.0,576.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #25_29_2F_CC stroke 0.0 #00_00_00_00 Outside
 zoom 2: rect (560.0,440.0)-(940.0,484.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #1A_25_2F_34 stroke 0.0 #00_00_00_00 Outside
 zoom 2: rect (560.0,440.0)-(940.0,576.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #00_00_00_00 stroke 2.0 #7F_B6_E6_FF Inside
 zoom 2: text (572.0,453.0) "Multiply" size 16.00 #69_6B_6D_73
-zoom 2: circle (560.0,510.0) r 6.00 fill #7F_B6_E6_FF stroke 0.0 #00_00_00_00
+zoom 2: circle (560.0,510.0) r 6.00 fill #69_6B_6D_73 stroke 0.0 #00_00_00_00
+zoom 2: circle (560.0,510.0) r 6.00 fill #00_00_00_00 stroke 1.5 #7F_B6_E6_FF
 zoom 2: text (574.0,502.0) "in1" size 14.00 #59_5B_5D_62
-zoom 2: text (780.7,502.0) "0.00, 0.00, 0.00 (driven)" size 14.00 #2A_2B_2C_2E
 zoom 2: circle (560.0,546.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 2: text (574.0,538.0) "in2" size 14.00 #59_5B_5D_62
-zoom 2: text (832.1,538.0) "1.00, 1.00, 1.00" size 14.00 #3F_40_41_45
 zoom 2: circle (940.0,510.0) r 7.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
+zoom 2: text (780.7,502.0) "0.00, 0.00, 0.00 (driven)" size 14.00 #2A_2B_2C_2E
+zoom 2: text (832.1,538.0) "1.00, 1.00, 1.00" size 14.00 #3F_40_41_45
 zoom 2: rect (40.0,280.0)-(420.0,380.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #25_29_2F_CC stroke 0.0 #00_00_00_00 Outside
 zoom 2: rect (40.0,280.0)-(420.0,324.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #1A_25_2F_34 stroke 0.0 #00_00_00_00 Outside
 zoom 2: rect (40.0,280.0)-(420.0,380.0) round CornerRadius { nw: 8, ne: 8, sw: 8, se: 8 } fill #00_00_00_00 stroke 1.0 #46_47_49_4D Inside
 zoom 2: text (52.0,293.0) "Texture Coordinates" size 16.00 #69_6B_6D_73
 zoom 2: circle (40.0,350.0) r 6.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 2: text (54.0,342.0) "index" size 14.00 #59_5B_5D_62
+zoom 2: circle (420.0,350.0) r 7.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00
 zoom 2: rect (287.6,333.8)-(326.8,366.2) round CornerRadius { nw: 2, ne: 2, sw: 2, se: 2 } fill #3D_44_4F_FF stroke 1.0 #1B_1F_24_FF Inside
 zoom 2: text (293.6,343.5) "0.000" size 11.00 #E9_ED_F2_FF
 zoom 2: path 3 points from (330.3,350.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
 zoom 2: path 3 points from (339.3,350.0) closed true fill #AA_B3_BF_FF stroke PathStroke { width: 0.0, color: Solid(#00_00_00_00), kind: Middle }
-zoom 2: circle (420.0,350.0) r 7.00 fill #E9_ED_F2_FF stroke 0.0 #00_00_00_00

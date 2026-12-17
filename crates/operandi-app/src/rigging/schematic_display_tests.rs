@@ -294,21 +294,26 @@ fn schematic_flow_buttons_turn_the_connected_layout() {
                 delta.y > delta.x.abs(),
                 "Expected downward flow, got {delta:?}"
             );
+            // The switch turned the stored layout, in one undo step.
+            assert_eq!(rig.s.a.editor.history.undo.len(), undo_steps + 1);
         } else {
+            // Turning twice gives the layout back (NG-44).
             assert_eq!(delta, horizontal);
+            assert_eq!(rig.s.a.editor.scene.animation.rig, before);
+            assert_eq!(rig.s.a.editor.history.undo.len(), undo_steps + 2);
         }
-        assert_eq!(rig.s.a.editor.scene.animation.rig, before);
-        assert_eq!(rig.s.a.editor.history.undo.len(), undo_steps);
     }
 }
 
 #[test]
-fn schematic_flow_buttons_keep_vertical_drags_in_layout_coordinates() {
+fn schematic_flow_switch_turns_positions_and_drags_stay_as_drawn() {
     let mut rig = Rig::compact();
     let piece = rig.piece_key();
     let page = rig.s.a.schematic.page.expect("a page");
     let before = rig.s.a.schematic_page(page).positions[&piece];
     rig.s.a.execute("operandi.graph.orientation value:vertical");
+    let turned = rig.s.a.schematic_page(page).positions[&piece];
+    assert_eq!(turned, [before[1], before[0]]);
     let from = rig.middle_of(&piece);
     let to = from + vec2(40., 0.);
     for events in [
@@ -324,6 +329,6 @@ fn schematic_flow_buttons_keep_vertical_drags_in_layout_coordinates() {
     assert_eq!(rig.middle_of(&piece), to);
     assert_eq!(
         rig.s.a.schematic_page(page).positions[&piece],
-        [before[0], before[1] + 40.]
+        [turned[0] + 40., turned[1]]
     );
 }

@@ -57,6 +57,9 @@ fn scene() -> Scene {
     // These pin the expanded look (every port on its row); compact
     // nodes have their own tests (`schematic_display_tests.rs`).
     a.ui_preferences.graph_compact = false;
+    // And no minimap over the canvas: it has its own tests
+    // (`schematic_minimap_tests.rs`).
+    a.ui_preferences.graph_minimap = false;
     a.editor.scene.new_mesh().unwrap();
     a.editor.scene.new_mesh().unwrap();
     let all: Vec<u64> = a.editor.scene.items.iter().map(|i| i.id).collect();

@@ -1,13 +1,14 @@
 //! Draws a frame: background, wires, stubs, boxes with their ports, then
 //! whatever the gesture in progress shows. Colours come from the model
 //! (each box, port and wire) and from `PaintStyle` (the canvas's own).
-use super::dots::Edge;
+use super::dots::{Dot, Edge};
 use super::geometry::ScreenGeometry;
 use super::model::{CanvasBox, Display, DotShape, PortRef, Side};
 use super::style::{
     CanvasStyle, HeaderCorners, PaintStyle, StubColour, StubRing, StubStyle, TitleAt,
 };
 use eframe::egui::epaint::{CornerRadius, CubicBezierShape};
+use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, pos2, vec2};
 
 /// Space between a box's edge and its title, in page units.
@@ -316,6 +317,9 @@ fn paint_box(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canvas
             b.look.text,
         );
     }
+    if b.look.pinned {
+        paint_pin_outline(painter, r, zoom, b.look.text);
+    }
     if b.look.locked {
         paint_lock(
             painter,
@@ -367,14 +371,19 @@ fn paint_compact(
         Stroke::new(OUTLINE, fade(b.look.outline))
     };
     painter.rect_stroke(r, corner, outline, StrokeKind::Inside);
+    if b.look.pinned {
+        paint_pin_outline(painter, r, zoom, b.look.text);
+    }
     if let Some(size) = p.title.at(zoom) {
-        let font = FontId::proportional(size);
-        let galley = painter.layout(
+        // One line, cut with "…" when the box is narrower than the name
+        // (its size follows the ports, NG-91).
+        let mut job = LayoutJob::simple_singleline(
             b.title.clone(),
-            font,
+            FontId::proportional(size),
             fade(b.look.text),
-            (r.width() - 2. * TEXT_PAD * zoom).max(1.),
         );
+        job.wrap = TextWrapping::truncate_at_width((r.width() - 2. * TEXT_PAD * zoom).max(1.));
+        let galley = painter.layout_job(job);
         let at = r.center() - galley.size() / 2.;
         painter.galley(at, galley, b.look.text);
     }
@@ -383,15 +392,50 @@ fn paint_compact(
         let Some(port) = b.port(&dot.port.port, dot.port.side) else {
             continue;
         };
-        paint_dot(
-            painter,
-            dot.pos,
-            radius,
-            port.shape,
-            fade(port.colour),
-            dot.wired,
-        );
+        // An input takes one wire (Sylvain, 2026-12-17): once it has one
+        // it shows as taken, filled in the text colour inside its type's
+        // outline.
+        let taken = dot.wired && dot.port.side == Side::Input;
+        let fill = if taken { b.look.text } else { port.colour };
+        paint_dot(painter, dot.pos, radius, port.shape, fade(fill), dot.wired);
+        if taken {
+            paint_dot(
+                painter,
+                dot.pos,
+                radius,
+                port.shape,
+                fade(port.colour),
+                false,
+            );
+        }
+        if let Some(value) = port.value.as_deref().filter(|_| dot.wired && !dot.fan) {
+            paint_value(painter, dot, radius, zoom, value, fade(b.look.text));
+        }
     }
+}
+
+/// Room between a dot and its value label, in page units (NG-137).
+const VALUE_GAP: f32 = 3.;
+/// A value label's text size, in page units.
+const VALUE_SIZE: f32 = 9.;
+/// Below this text size on screen, value labels aren't drawn.
+const VALUE_MIN: f32 = 6.;
+
+/// A port's live value beside its dot, outside the box and clear of the
+/// wire: above it on a side edge, beside it on the top or bottom.
+fn paint_value(painter: &Painter, dot: &Dot, radius: f32, zoom: f32, value: &str, colour: Color32) {
+    let size = VALUE_SIZE * zoom;
+    if size < VALUE_MIN {
+        return;
+    }
+    let gap = radius + VALUE_GAP * zoom;
+    let (at, align) = match dot.edge {
+        Edge::Left => (dot.pos + vec2(-gap, -gap), Align2::RIGHT_BOTTOM),
+        Edge::Right => (dot.pos + vec2(gap, -gap), Align2::LEFT_BOTTOM),
+        Edge::Top => (dot.pos + vec2(gap, -gap), Align2::LEFT_BOTTOM),
+        Edge::Bottom => (dot.pos + vec2(gap, gap), Align2::LEFT_TOP),
+    };
+    painter.text(at, align, value, FontId::proportional(size), colour);
 }
 
 /// Outline width of a hollow (unconnected) dot, in points (NG-111).
@@ -460,6 +504,32 @@ pub(crate) fn paint_dot(
 
 /// A small padlock ending at `at`: a body and its shackle, drawn in
 /// proportion to `LOCK_SIZE`.
+/// A pinned box's second, dashed border: how far outside the box it
+/// runs, and its dash and gap, in page units (NG-212e; Sylvain,
+/// 2026-12-17: a dashed outline rather than a pin icon).
+const PIN_OUTSET: f32 = 4.;
+const PIN_DASH: f32 = 4.;
+const PIN_GAP: f32 = 3.;
+const PIN_STROKE: f32 = 1.;
+
+/// A pinned box's dashed border, just outside its own (NG-212e).
+fn paint_pin_outline(painter: &Painter, r: Rect, zoom: f32, colour: Color32) {
+    let o = r.expand(PIN_OUTSET * zoom);
+    let corners = [
+        o.left_top(),
+        o.right_top(),
+        o.right_bottom(),
+        o.left_bottom(),
+        o.left_top(),
+    ];
+    painter.extend(eframe::egui::Shape::dashed_line(
+        &corners,
+        Stroke::new(PIN_STROKE, colour),
+        (PIN_DASH * zoom).max(1.),
+        (PIN_GAP * zoom).max(1.),
+    ));
+}
+
 fn paint_lock(painter: &Painter, at: Pos2, colour: Color32) {
     let body = Rect::from_center_size(
         at - vec2(LOCK_SIZE / 2., -LOCK_SIZE / 4.),
@@ -501,8 +571,15 @@ fn paint_ports(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canv
         if let (Some(colour), StubRing::AroundPort { extra }) = (ring_at(geo, p, &r), p.stub_ring) {
             painter.circle_stroke(at, radius + extra, Stroke::new(STUB_WIDTH, colour));
         }
-        let filled = !p.hollow_unwired || geo.port_dot(&r).is_some_and(|d| d.wired);
-        paint_dot(painter, at, radius, port.shape, port.colour, filled);
+        let wired = geo.port_dot(&r).is_some_and(|d| d.wired);
+        let filled = !p.hollow_unwired || wired;
+        // A wired input is drawn taken, as on compact boxes.
+        let taken = wired && port.side == Side::Input;
+        let fill = if taken { b.look.text } else { port.colour };
+        paint_dot(painter, at, radius, port.shape, fill, filled);
+        if taken {
+            paint_dot(painter, at, radius, port.shape, port.colour, false);
+        }
         // A frame's names sit in its banks (paint_banks).
         let (Some(label), Some(size), false) =
             (port.label.as_ref(), label_size, b.display == Display::Frame)

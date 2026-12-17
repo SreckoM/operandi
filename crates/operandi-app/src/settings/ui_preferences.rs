@@ -135,6 +135,16 @@ pub struct UiPreferences {
     /// Schematic pages draw nodegraph port links (NG-127d,
     /// `operandi.graph.portLinks`). On by default.
     pub graph_port_links: bool,
+    /// The smallest gap Arrange leaves between nodes, in page units
+    /// (NG-212f, `operandi.graph.arrangeSafeZone`).
+    pub arrange_safe_zone: u16,
+    /// Schematic pages show the minimap (NG-135a, `operandi.graph.minimap`).
+    /// On by default.
+    pub graph_minimap: bool,
+    /// Where the minimap was left and its size, in points from the
+    /// canvas's top-left corner: x, y, width, height. `None`: the bottom
+    /// right corner at its default size.
+    pub graph_minimap_rect: Option<[i32; 4]>,
 }
 
 /// A Never delay saved by test builds before Auto-Hide Tool Tabs: read as
@@ -164,6 +174,9 @@ impl Default for UiPreferences {
             graph_compact: true,
             rig_vertical: false,
             graph_port_links: true,
+            arrange_safe_zone: operandi_core::rigging::graph_group_arrange::SAFE_ZONE as u16,
+            graph_minimap: true,
+            graph_minimap_rect: None,
         }
     }
 }

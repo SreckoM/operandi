@@ -235,6 +235,21 @@ impl crate::Editor {
         let item = scene.item(item)?;
         self.mesh_stack.result(&scene, item)
     }
+    /// The scene with the rig applied at the current frame (drivers and
+    /// rig pieces), without Mesh Stacks: what the Schematic's live values
+    /// read (NG-137). Borrowed when nothing is rigged.
+    pub fn posed(&self) -> Cow<'_, Scene> {
+        match pose_step(
+            &self.scene,
+            &self.eval,
+            self.scene.time.current,
+            Purpose::Pick,
+        ) {
+            Some(s) => Cow::Owned(s),
+            None => Cow::Borrowed(&self.scene),
+        }
+    }
+
     /// What the viewport draws: `None` when it is the document scene.
     pub fn evaluated_display(&self) -> Option<Scene> {
         if let Some(base) = self.unchanged_frame_edit_display() {

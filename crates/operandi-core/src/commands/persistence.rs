@@ -21,7 +21,31 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = GROUP_PORT_SIDES_VERSION;
+const CURRENT_VERSION: u32 = SHOW_VALUES_VERSION;
+
+/// Version 147: Schematic pages that show live values
+/// (`Workspace::show_values`, schematic_values.rs, NG-137). Older builds
+/// refuse the unknown field; a scene without any keeps its older number.
+const SHOW_VALUES_VERSION: u32 = 147;
+
+fn has_show_values(scene: &Scene) -> bool {
+    scene.animation.rig.workspaces.iter().any(|w| w.show_values)
+}
+
+/// Version 146: nodes pinned on a Schematic page (`Placement::pin`,
+/// schematic_pin.rs, NG-212e). Older builds refuse the unknown field; a
+/// scene without any keeps its older number.
+const PINNED_NODES_VERSION: u32 = 146;
+
+fn has_pinned_nodes(scene: &Scene) -> bool {
+    scene
+        .animation
+        .rig
+        .workspaces
+        .iter()
+        .flat_map(|w| &w.nodes)
+        .any(|n| n.pin)
+}
 
 /// Version 145: group ports wired on one side and named after their
 /// wires (`GroupPort::targets`, an empty `GroupPort::name`;
@@ -1626,7 +1650,9 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 47] = [
+    let checks: [(VersionCheck, u32); 49] = [
+        (has_show_values, SHOW_VALUES_VERSION),
+        (has_pinned_nodes, PINNED_NODES_VERSION),
         (has_group_port_sides, GROUP_PORT_SIDES_VERSION),
         (has_map_order, MAP_ORDER_VERSION),
         (has_layout_boundary, LAYOUT_BOUNDARY_VERSION),
@@ -2476,6 +2502,16 @@ fn check_newer_render_rows(doc: &Document) -> Result<()> {
 
 /// [`check_newer_features`] for versions 120 and later.
 fn check_features_from_120(doc: &Document) -> Result<()> {
+    if doc.version < SHOW_VALUES_VERSION && has_show_values(&doc.scene) {
+        return Err(format!(
+            "Schematic pages showing values require native version {SHOW_VALUES_VERSION}"
+        ));
+    }
+    if doc.version < PINNED_NODES_VERSION && has_pinned_nodes(&doc.scene) {
+        return Err(format!(
+            "Pinned Schematic nodes require native version {PINNED_NODES_VERSION}"
+        ));
+    }
     if doc.version < GROUP_PORT_SIDES_VERSION && has_group_port_sides(&doc.scene) {
         return Err(format!(
             "Group ports wired on one side require native version {GROUP_PORT_SIDES_VERSION}"

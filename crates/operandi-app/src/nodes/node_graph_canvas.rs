@@ -155,6 +155,7 @@ fn graph_box(g: &StoredGraph, i: usize, n: &GraphNode, at: Pos2, selected: bool)
             outline: theme::text().gamma_multiply(OUTLINE_TINT),
             text: theme::text(),
             locked: false,
+            pinned: false,
         },
         selected,
         movable: false,

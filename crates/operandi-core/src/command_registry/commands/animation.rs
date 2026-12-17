@@ -573,12 +573,13 @@ pub(super) const COMMANDS: &[Entry] = &[
         .example("operandi.rig.schematic"),
     script("operandi.rig.schematicArrange", Items, "Arranges a Schematic workspace's nodes by data flow (SC-60): nodes moved by hand stay put unless named.")
         .on_editor(
-            "Lay out a workspace's nodes left to right (or top to bottom with vertical:true) by data flow, ordered to cut wire crossings, one undo step. With nodes, just those (even hand-placed ones); without, every node not moved by hand since the last Arrange, placed below the hand-placed ones.",
+            "Lay out a workspace's nodes left to right (or top to bottom with vertical:true) by data flow, ordered to cut wire crossings, one undo step. Pinned nodes (operandi.graph.pin) never move: the rest lines up with them and slides past them (NG-212e). With nodes, just those (even hand-placed ones); without, every node not moved by hand since the last Arrange, placed below the hand-placed ones.",
             &[
             jreq("workspace", "integer", "The workspace id (operandi.rig.workspaces)."),
             jopt("nodes", "string", "Node keys to arrange, comma-separated (item:<id>, piece:<id>)."),
             jopt("vertical", "boolean", "Lay the nodes out top to bottom, for a Schematic whose flow runs down (NG-212); groups go as blocks either way (NG-212c)."),
             jopt("compact", "boolean", "Space the nodes for their compact size, for a Schematic that draws them compact (NG-212a)."),
+            jopt("safeZone", "number", "The smallest gap between two nodes, in page units (NG-212f; default 24)."),
         ],
             crate::schematic_pages::run,
         )
@@ -726,6 +727,31 @@ pub(super) const COMMANDS: &[Entry] = &[
         .quiet()
         .operandi()
         .example("operandi.graph.groups"),
+    script("operandi.graph.pin", Items, "Pins or unpins nodes on a Schematic workspace, so Arrange leaves them where they are (node graph, NG-212e).")
+        .on_editor(
+            "Pin or unpin the nodes, one undo step: a layout flag on the page, never a change to the rig. Toggle pins them all unless every one is pinned.",
+            &[
+            jreq("workspace", "integer", "The workspace id (operandi.rig.workspaces)."),
+            jreq("nodes", "string", "Node keys, comma-separated (item:<id>, piece:<id>)."),
+            jopt("on", "string", "true, false or toggle (the default)."),
+        ],
+            crate::rigging::schematic_pin::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.graph.pin workspace:40 nodes:item:3 on:true"),
+    script("operandi.graph.showValues", Items, "Shows or hides live values on a Schematic workspace: compact nodes label every connected port with its value at the current frame (node graph, NG-137).")
+        .on_editor(
+            "Show or hide the values, one undo step: a layout flag on the page, never a change to the rig.",
+            &[
+            jreq("workspace", "integer", "The workspace id (operandi.rig.workspaces)."),
+            jopt("on", "string", "true, false or toggle (the default)."),
+        ],
+            crate::rigging::schematic_values::run,
+        )
+        .undo()
+        .operandi()
+        .example("operandi.graph.showValues workspace:40 on:true"),
     script("operandi.graph.ngPortAdd", Items, "Makes a nodegraph port from an output and places its receiving instance on a Schematic workspace (node graph, NG-64, NG-188; rig level for now).")
         .on_editor(
             "Make a nodegraph port, one undo step: it carries the value of node's output channel and is drawn at at on the workspace. The name defaults to the source's node and channel; scope is local (the default) or global. Refused when the output already feeds a port, the name is taken, or the output doesn't exist.",

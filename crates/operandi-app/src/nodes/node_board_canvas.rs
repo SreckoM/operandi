@@ -357,6 +357,7 @@ fn board_box(board: &Board, b: &NodeBox, at: Pos2, selected: bool) -> CanvasBox 
             text: theme::text().gamma_multiply(fade),
             // The board draws its own padlock (`paint_extras`).
             locked: false,
+            pinned: false,
         },
         selected,
         movable: true,
@@ -406,6 +407,7 @@ fn input_port(board: &Board, b: &NodeBox, k: usize, s: &Socket) -> Port {
         removable: false,
         declared: false,
         button: false,
+        value: None,
     }
 }
 
@@ -431,6 +433,7 @@ fn output_port(b: &NodeBox, k: usize, name: &str) -> Port {
         removable: false,
         declared: false,
         button: false,
+        value: None,
     }
 }
 

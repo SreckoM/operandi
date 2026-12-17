@@ -886,11 +886,20 @@ fn mdd_commands(r: &mut Commands) {
 /// The unified Schematic's panels (`nodes/schematic_editor.rs`, One
 /// Schematic step 5A).
 fn schematic_panels(r: &mut Commands) {
+    on_words(r, &["operandi.graph.arrangeSafeZone"], |a, c| {
+        a.graph_arrange_safe_zone_command(c.rest)
+    });
+    on_words(r, &["operandi.graph.centerView"], |a, c| {
+        a.graph_center_view_command(c.rest)
+    });
     on_words(r, &["operandi.graph.followSelection"], |a, c| {
         a.schematic_follow_command(c.rest)
     });
     on(r, &["operandi.graph.levelUp"], |a, _| {
         a.schematic_level_up()
+    });
+    on_words(r, &["operandi.graph.minimap"], |a, c| {
+        a.graph_minimap_command(c.rest)
     });
     on(r, &["operandi.graph.newWindow"], |a, _| {
         a.schematic_new_window()
@@ -906,6 +915,9 @@ fn schematic_panels(r: &mut Commands) {
     });
     on(r, &["operandi.graph.panels"], |a, _| {
         a.status = a.schematic_panels_text()
+    });
+    on(r, &["operandi.graph.pinSelection"], |a, _| {
+        a.graph_pin_selection_command()
     });
     on_words(r, &["operandi.graph.portLinks"], |a, c| {
         a.graph_port_links_command(c.rest)

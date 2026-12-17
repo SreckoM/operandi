@@ -115,6 +115,17 @@ fn piece_output(p: &Piece) -> Option<(u64, String)> {
 /// relationship link keeps its node (it holds a curve), and so does a
 /// link missing an end or broken by a loop, so it can be found and fixed.
 fn plain_link(p: &Piece) -> Option<(u64, String, String)> {
+    plain_link_ends(p)
+}
+
+/// Whether the Schematic draws piece `p` as a wire, with no node of its
+/// own (a plain link not broken by a loop). `broken` is
+/// [`crate::rig_eval::broken_pieces`].
+pub fn drawn_as_wire(p: &Piece, broken: &std::collections::BTreeSet<u64>) -> bool {
+    plain_link_ends(p).is_some() && !broken.contains(&p.id)
+}
+
+fn plain_link_ends(p: &Piece) -> Option<(u64, String, String)> {
     if p.kind != "link" || p.names.get("mode").is_some_and(|m| m != "direct") || p.is_missing() {
         return None;
     }

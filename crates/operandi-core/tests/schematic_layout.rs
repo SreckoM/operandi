@@ -229,3 +229,39 @@ fn write_schematic_qa_scene() {
     out.push(".layouts.json");
     std::fs::write(out, json.to_string()).unwrap();
 }
+
+/// A compact node named `label` with `ports` inputs.
+fn compact_node(label: &str, ports: usize) -> Node {
+    Node {
+        key: "item:1".into(),
+        label: label.into(),
+        id: 1,
+        piece: false,
+        kind: None,
+        detail: None,
+        inputs: (0..ports).map(|i| format!("ch{i}")).collect(),
+        outputs: vec![],
+        broken: false,
+        column: 0,
+    }
+}
+
+#[test]
+fn compact_nodes_grow_across_the_flow_only() {
+    use operandi_core::schematic_layout::{COMPACT_H, compact_size};
+    let few = compact_node("Sphere", 1);
+    let many = compact_node("Sphere", 12);
+    // Left to right: same width (the name's), taller with more ports.
+    let (a, b) = (compact_size(&few, false), compact_size(&many, false));
+    assert_eq!(a[0], b[0]);
+    assert!(b[1] > a[1], "{a:?} {b:?}");
+    // Downward: every node the same height, wider with more ports.
+    let (a, b) = (compact_size(&few, true), compact_size(&many, true));
+    assert_eq!((a[1], b[1]), (COMPACT_H, COMPACT_H));
+    assert!(b[0] > a[0], "{a:?} {b:?}");
+    // That side depends only on the ports, never below the minimum: a
+    // long name doesn't widen a downward node.
+    let long = compact_node("A very long item name indeed", 1);
+    assert_eq!(compact_size(&long, true)[0], a[0]);
+    assert_eq!(compact_size(&compact_node("S", 0), false)[1], COMPACT_H);
+}

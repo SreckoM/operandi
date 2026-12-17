@@ -167,8 +167,13 @@ sizes are *provisional* and belong to the theme, not to this page.
     dot.
 - **NG-91** All **expanded** nodes share one **width**, wide enough for a
   label and a value cell; a node grows taller, never wider, as it gains
-  rows (in vertical orientation, it's their height that's shared). Compact
-  nodes are as wide as their name, within a minimum and maximum.
+  rows (in vertical orientation, it's their height that's shared). A
+  compact node's side across the flow depends only on how many ports its
+  busier edge shows, never below the design minimum (Sylvain,
+  2026-12-17): flowing right, every compact node is as wide as its name
+  (within a minimum and maximum) and as tall as its ports need; flowing
+  down, every compact node has the same height and is as wide as its
+  ports need, a longer name being cut with "…".
   *Provisional:* 180 canvas units (today 170 on the rig, 190 on the board),
   header 22 (+14 with a detail line), rows 18.
 - **NG-92** **Header tint by family.** The header carries a thin strip in
@@ -288,7 +293,10 @@ sizes are *provisional* and belong to the theme, not to this page.
   - Hovering a slot shows its place and source ("[2] ← Camera 1 ·
     pos.x"). An empty array shows a pill of one empty slot.
 - **NG-111** A **connected** port has a filled dot; an **unconnected**
-  port a hollow ring of the same colour and shape. An input that's driven
+  port a hollow ring of the same colour and shape. A connected **input**
+  is drawn **taken** (Sylvain, 2026-12-17): filled in the text colour
+  inside an outline of its type's colour, since it can take no other
+  wire (NG-182). An input that's driven
   part by part (NG-29a) shown composed has a **half-filled** dot.
 - **NG-112** A port that **leads to a stub** (NG-52) gets an extra outer
   ring. *(SC-14 does this on the rig today.)*
@@ -544,8 +552,11 @@ sizes are *provisional* and belong to the theme, not to this page.
   for rig levels) in the tooltip. A per-page **Show values** toggle in
   the toolbar writes the value as a small label beside **every
   connected port** of compact nodes (expanded nodes always show values
-  in their rows). The toggle is saved with the page layout and isn't an
-  undo step (`graph.showValues`). Not on material levels, whose outputs
+  in their rows). The toggle is saved with the page layout
+  (`graph.showValues`). *Provisional (2026-12-17, node graph 1.8):* it
+  is one undo step, like pins and opening a group, so undo, save and
+  reopen agree. A piece's port shows the item channel at the far end of
+  its wire. Not on material levels, whose outputs
   are shaders and textures.
 
 ## 7. Theme and accessibility

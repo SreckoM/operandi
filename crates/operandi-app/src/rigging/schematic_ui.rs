@@ -58,15 +58,14 @@ pub(crate) struct SchematicView {
     pub(crate) open: bool,
     /// The page shown; `None` until one is picked (then the first, SC-75).
     pub(crate) page: Option<PageId>,
-    /// Pan (points, along and across the flow) and zoom per page (SC-68).
+    /// Pan (points) and zoom per page, for the session (SC-68).
     views: BTreeMap<PageId, (Vec2, f32)>,
     /// The shown page and the scene state it was worked out for (a hash).
     cache: Option<(u64, PageId, PageView)>,
     /// The canvas's gesture in progress (a node or wire drag, a pan).
     pub(super) canvas: crate::node_canvas::gesture::CanvasState,
-    pub(super) canvas_orientation: crate::node_canvas::dots::Orientation,
     /// The nodes and wires selected on the canvas, for the session
-    /// (NG-160..165; Delete takes the nodes off the page, SC-41).
+    /// (NG-160..165; Delete deletes the nodes, NG-200).
     pub(super) selected_nodes: BTreeSet<String>,
     pub(super) selected_wires: BTreeSet<WireSelection>,
     /// X was pressed: the next left-drag draws the cut line (NG-184a).
@@ -74,9 +73,28 @@ pub(crate) struct SchematicView {
     /// The toolbar's Delete was pressed: the canvas deletes the selection
     /// on its next frame, where it knows the page.
     pub(super) delete_requested: bool,
+    /// P was pressed over a Schematic: the toolbar pins or unpins the
+    /// selected nodes on its next frame, where it knows the page (NG-212e).
+    pub(super) pin_requested: bool,
+    /// `operandi.graph.view` or a minimap click (NG-152a): the page
+    /// point the canvas centres on its next frame, where it knows its size.
+    pub(crate) view_center: Option<[f32; 2]>,
+    /// Where the minimap was drawn last frame, in points (NG-135a).
+    pub(crate) minimap_rect: Option<eframe::egui::Rect>,
+    /// The minimap's saved place when a move or resize started, to tell
+    /// a real move from a click.
+    pub(super) minimap_start: Option<Option<[i32; 4]>>,
+    /// While a press in the minimap is held: the map's fit when it
+    /// started (kept, so the map doesn't rescale under the pointer as the
+    /// view moves) and where the pointer grabbed the visible area,
+    /// relative to its centre, in page units.
+    pub(super) minimap_hold: Option<(super::schematic_minimap::MapFit, eframe::egui::Vec2)>,
     /// The channel menu of an item's "+" (NG-178), open until a pick or
     /// a cancel.
     pub(super) pick: Option<super::schematic_channel_pick::ChannelPick>,
+    /// A wire let go on an input that already has one, waiting for the
+    /// Replace Wire answer (Sylvain, 2026-12-17).
+    pub(super) replace: Option<super::schematic_replace_wire::ReplaceWire>,
     /// A wire dragged out of the channel menu, and the port under it on
     /// the canvas last frame.
     pub(super) menu_wire: Option<super::schematic_menu_wire::MenuWire>,
@@ -118,7 +136,7 @@ pub(crate) struct SchematicView {
     /// Fit on the next frame: all nodes, or only the selected (SC-66).
     pub(crate) fit: Option<bool>,
     pub(crate) frame_target: bool,
-    /// The middle of the view last frame, in layout units: where added
+    /// The middle of the view last frame, in page units: where added
     /// nodes land (SC-13).
     pub(super) centre: [f32; 2],
     /// What the last Add did, shown on the page (Jason, 2026-11-25: the
@@ -201,6 +219,17 @@ impl SchematicView {
 
     pub(super) fn set_view(&mut self, page: PageId, pan: Vec2, zoom: f32) {
         self.views.insert(page, (pan, zoom));
+    }
+
+    /// Turns each page's pan with its layout when the flow switches, so
+    /// the view keeps looking at the same nodes (NG-44).
+    pub(super) fn turn_views(&mut self) {
+        let turn = |pan: &mut Vec2| *pan = Vec2::new(pan.y, pan.x);
+        self.views.values_mut().for_each(|(pan, _)| turn(pan));
+        self.outer_views.iter_mut().for_each(|(pan, _)| turn(pan));
+        self.centre = [self.centre[1], self.centre[0]];
+        // A drag started in the old axes can't commit in the new ones.
+        self.canvas = Default::default();
     }
 }
 
@@ -541,6 +570,7 @@ impl Operandi {
             self.schematic_empty(ui, &canvas, &mut lines);
         }
         self.schematic_popups(ui, &view, page, &mut lines);
+        self.schematic_replace_dialog(&ui.ctx().clone(), &mut lines);
         // The lines run after the panel was drawn: draw it again with
         // what they changed, not at the next pointer move.
         if !lines.is_empty() {
@@ -715,6 +745,9 @@ impl Operandi {
             {
                 self.schematic_on_page(p, view, line, lines);
             }
+            if let Some(p) = page {
+                self.schematic_pin_buttons(ui, p, view, lines);
+            }
             if ui
                 .button("Fit")
                 .on_hover_text(format!(
@@ -729,6 +762,7 @@ impl Operandi {
             }
             self.schematic_select_buttons(ui, lines);
             self.schematic_display_buttons(ui, lines);
+            self.schematic_show_menu(ui, page, view, lines);
         });
     }
 
@@ -825,7 +859,7 @@ impl Operandi {
         }
         let before = self.editor.scene.animation.rig.workspaces.len();
         let pieces = self.editor.scene.animation.rig.pieces.len();
-        self.execute(l);
+        self.schematic_execute_counted(l);
         // A modifier from Add ▾: onto this page, mid-view.
         if l.starts_with("operandi.rig.modifierAdd")
             && std::mem::take(&mut self.schematic.place_new_piece)
@@ -917,7 +951,7 @@ impl Operandi {
                             && let Some(p) = page
                             && ui
                                 .button("Remove from Page")
-                                .on_hover_text("Take the node off this page; the scene keeps it (Delete, SC-41)\noperandi.rig.schematicRemove")
+                                .on_hover_text("Take the node off this page only; the scene keeps it (NG-201)\noperandi.rig.schematicRemove")
                                 .clicked()
                         {
                             self.schematic_on_page(
@@ -1204,7 +1238,9 @@ impl Operandi {
             return;
         }
         match connect_line(model, from, from_port, to, to_port) {
-            Ok(line) => lines.push(line),
+            Ok(line) => {
+                self.schematic_connect_checked((from, from_port), (to, to_port), line, lines)
+            }
             Err(e) => self.status = e,
         }
     }

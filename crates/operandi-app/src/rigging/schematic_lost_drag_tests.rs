@@ -34,6 +34,8 @@ impl Rig {
     fn new() -> Self {
         crate::anim_switch::set_for_test(true);
         let mut a = box_app();
+        // Its empty drag lands where the minimap sits (it has its own tests).
+        a.ui_preferences.graph_minimap = false;
         a.editor.scene.new_mesh().unwrap();
         let ids: Vec<u64> = a.editor.scene.items.iter().map(|i| i.id).collect();
         let (item, owner) = (ids[0], ids[1]);

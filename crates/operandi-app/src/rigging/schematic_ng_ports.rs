@@ -14,7 +14,6 @@
 
 use crate::controls::unavailable::Gate;
 use crate::node_canvas::canvas::BoxFrame;
-use crate::node_canvas::dots::Orientation;
 use crate::node_canvas::model::{
     BoxId, BoxLook, CanvasBox, Display, Port, PortDrag, PortRef, Side, Wire,
 };
@@ -81,11 +80,10 @@ fn instance_box(
     n: usize,
     colour: Color32,
     selected: bool,
-    (orientation, bound): (Orientation, bool),
+    (vertical, bound): (bool, bool),
 ) -> CanvasBox {
     let i = &p.instances[n];
-    let [x, y] = orientation.orient_position([i.x, i.y]);
-    let [w, h] = pin_size(&p.name, orientation == Orientation::Vertical);
+    let [w, h] = pin_size(&p.name, vertical);
     let visuals = ui.visuals();
     let (name, side, drag) = if i.receiving {
         (IN_PORT, Side::Input, PortDrag::None)
@@ -97,7 +95,7 @@ fn instance_box(
         raised: false,
         banks: None,
         id: BoxId::new(graph_ports::instance_key(p.id, n)),
-        rect: [x, y, w, h],
+        rect: [i.x, i.y, w, h],
         ports: vec![Port {
             shape: Default::default(),
             name: name.to_owned(),
@@ -111,6 +109,7 @@ fn instance_box(
             removable: false,
             declared: true,
             button: false,
+            value: None,
         }],
         hidden: false,
         title: p.name.clone(),
@@ -127,6 +126,7 @@ fn instance_box(
                 visuals.weak_text_color()
             },
             locked: false,
+            pinned: false,
         },
         selected,
         movable: true,
@@ -167,7 +167,7 @@ pub(super) fn add_instances(
     view: &PageView,
     page: PageId,
     selected: &std::collections::BTreeSet<String>,
-    (orientation, links, hovered): (Orientation, bool, Option<u64>),
+    (vertical, links, hovered): (bool, bool, Option<u64>),
     built: &mut super::schematic_canvas::RigModel,
 ) {
     let PageId::Saved(ws) = page else {
@@ -217,7 +217,7 @@ pub(super) fn add_instances(
             built
                 .model
                 .boxes
-                .push(instance_box(ui, p, n, colour, picked, (orientation, bound)));
+                .push(instance_box(ui, p, n, colour, picked, (vertical, bound)));
             let mut drawn: Vec<(String, PortRef, PortRef)> = vec![];
             let mut wire = |id: String, from: PortRef, to: PortRef| drawn.push((id, from, to));
             if i.receiving && source.is_some() && shown(&p.node) {
@@ -455,9 +455,7 @@ impl Operandi {
         let name = graph_ports::default_name(&self.editor.scene, &from.node.0, &from.port);
         self.schematic.port_draft = Some(PortDraft {
             from: from.clone(),
-            at: self
-                .schematic_orientation()
-                .orient_position([at.x.round(), (at.y - BOX_H / 2.).round()]),
+            at: [at.x.round(), (at.y - BOX_H / 2.).round()],
             screen,
             name,
             global: false,
@@ -618,9 +616,7 @@ impl Operandi {
         let at = t.to_page(screen);
         self.schematic.port_choice = Some(PortChoice {
             to: to.clone(),
-            at: self
-                .schematic_orientation()
-                .orient_position([at.x.round(), (at.y - BOX_H / 2.).round()]),
+            at: [at.x.round(), (at.y - BOX_H / 2.).round()],
             screen,
             search: String::new(),
         });
@@ -714,6 +710,7 @@ impl Operandi {
                             compact: false,
                             expanded: None,
                             metrics: &Default::default(),
+                            vertical: false,
                         };
                         crate::node_canvas::port_looks::wire_colour(
                             &look.port_type(n, &p.channel, true),
@@ -963,6 +960,7 @@ fn port_facts(scene: &operandi_core::Scene, view: &PageView, p: &GraphPort) -> V
                 compact: false,
                 expanded: None,
                 metrics: &Default::default(),
+                vertical: false,
             };
             (
                 look.port_type(n, &p.channel, true).name().to_owned(),

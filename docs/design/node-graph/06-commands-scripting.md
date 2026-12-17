@@ -134,6 +134,7 @@ has an entry (AGENTS.md, COMMAND_NAMES.md).
 |---|---|---|
 | `graph.place` | `level`, `page`, `nodes`, `along`, `across` (one pair per node) | NG-210, NG-174, NG-40a |
 | `graph.pin` | `level`, `page`, `nodes`, `on` (true, false, toggle) | NG-212e: pinned nodes stay where they are when you Arrange. |
+| `graph.pinSelection` | none | NG-212e: P over a Schematic; runs `graph.pin on:toggle` for the selected nodes on the panel last used (built, 2026-12-17). |
 | `graph.arrange` | `level`, `page`, optional `nodes` | NG-212..212d: columns by depth, fewer crossings, groups as blocks; `nodes` (the selection) arranges only those, centred where they were. Returns the crossings before and after. |
 | `graph.removeFromPage` | `level`, `page`, `nodes` | NG-201 |
 | `graph.hide` | `level`, `page`, `nodes`, `hidden` | NG-202 |
@@ -175,11 +176,11 @@ input sets its own value (NG-56).
 | `graph.minimap` | `on` (true, false, toggle), optional `at` (x, y in the canvas), `size` (w×h) | NG-135a, NG-152a. User preference: shown or not, where, and how big. |
 | `graph.portLinks on:true\|false\|toggle` | NG-127d: shows or hides the background links between a nodegraph port's instances; view setting, not an undo step |
 | `graph.arrangeSafeZone` | `value` (canvas units) | NG-212f: the smallest gap Arrange leaves between nodes; a user preference, not saved in the scene, not an undo step |
-| `graph.showValues` | `level`, `page`, `on` (true, false, toggle) | NG-137: labels the live value beside every connected port; saved with the page, not an undo step |
+| `graph.showValues` | `workspace` (the page), `on` (true, false, toggle) | NG-137: labels the live value beside every connected port; saved with the page, one undo step (provisional) |
 | `graph.noteAdd` / `graph.noteEdit` / `graph.noteRemove` | `level`, `page`, `at`, `text`, `size` | NG-135b, NG-184c: layout only, one undo step each |
 | `graph.elbowAdd` / `graph.elbowMove` / `graph.elbowRemove` | `level`, `page`, `wire`, `index`, `at` | NG-135c, NG-184b: layout only, one undo step each |
 | `graph.zoom` | `value` (10%..300%), optional `at` (a canvas point) | NG-151: what the wheel, Alt+Shift+drag and the zoom readout record. View, never an undo step. |
-| `graph.view` | `center` (along, across) | NG-150, NG-152a: what panning and a minimap click record. |
+| `graph.centerView` | `center` (x, y on the page) | NG-150, NG-152a: what panning and a minimap click record. (`graph.view` already belongs to the Graph Editor.) |
 | `graph.select` | `level`, `nodes`, `groups`, `wires`, `mode` (set, add, remove) | NG-160..163: a group in `groups` brings all its members; nodegraph port instances are given in `nodes` |
 | `graph.copy` | `level`, `nodes` | NG-213: returns the text `graph.paste` takes |
 | `graph.find` | `level`, `text` | NG-155 |
@@ -213,7 +214,7 @@ mockup, with the command each runs.
 | Safe zone menu (next to Arrange) | `graph.arrangeSafeZone value:…` |
 | Orientation: Use domain default | `graph.orientation value:default` |
 | Drag the minimap's title strip / corner | `graph.minimap at:…` / `size:…` |
-| Click or drag in the minimap | `graph.view center:…` |
+| Click or drag in the minimap | `graph.centerView center:…` |
 | Mouse wheel, Alt+Shift+drag | `graph.zoom value:… at:…` |
 | Zoom readout (click for 100%) | `graph.zoom value:100%` |
 | Undo / Redo | the app's Undo / Redo (NG-359) |

@@ -404,6 +404,16 @@ pub fn default_extra_keys() -> Vec<Binding> {
         zone_key("Cmd+Numpad4", crate::window_pie::Zone::Left),
         zone_key("Cmd+Numpad2", crate::window_pie::Zone::Lower),
         zone_key("Cmd+Numpad6", crate::window_pie::Zone::Right),
+        // Over a Schematic, P pins or unpins the selected nodes (NG-212e,
+        // NG-240).
+        Binding {
+            chord: "P".into(),
+            command: "operandi.graph.pinSelection".into(),
+            scope: Scope {
+                panel: Panel::Schematic,
+                ..Scope::default()
+            },
+        },
         // Over a Schematic, X arms the cut line (NG-184a, NG-240): the
         // next left-drag cuts the wires it crosses.
         Binding {

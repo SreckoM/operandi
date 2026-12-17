@@ -208,16 +208,18 @@ impl Operandi {
         self.status = format!("Cut {n} wire{}", if n == 1 { "" } else { "s" });
     }
 
-    /// Delete or Backspace (NG-200, today's SC-41 meaning kept): the
-    /// selected wires are disconnected and the selected nodes leave this
-    /// page (the scene keeps them), all as one undo step.
+    /// Delete or Backspace (NG-200): the selected wires are disconnected;
+    /// selected item nodes leave this page with their wires (the items
+    /// stay) and every
+    /// other selected node is deleted for good with all it holds
+    /// (`schematic_delete.rs`), all as one undo step.
     pub(super) fn schematic_delete(
         &mut self,
         page: PageId,
         view: &PageView,
         lines: &mut Vec<String>,
     ) {
-        let wires = std::mem::take(&mut self.schematic.selected_wires);
+        let mut wires = std::mem::take(&mut self.schematic.selected_wires);
         let picked = std::mem::take(&mut self.schematic.selected_nodes);
         // Selected nodegraph port instances (NG-69, NG-189).
         let port_keys: Vec<String> = picked
@@ -230,6 +232,11 @@ impl Operandi {
             .into_iter()
             .filter(|k| view.positions.contains_key(k))
             .collect();
+        let plan = super::schematic_delete::plan(&self.editor.scene, page, &nodes);
+        wires.extend(super::schematic_delete::item_wires(
+            &plan,
+            &view.schematic.wires,
+        ));
         let mut out: Vec<String> = wires.iter().map(unwire_line).collect();
         let mut status = vec![];
         if !ports.is_empty() {
@@ -242,16 +249,25 @@ impl Operandi {
         if !wires.is_empty() {
             status.push(format!("deleted {} wire(s)", wires.len()));
         }
-        if !nodes.is_empty() {
+        if !plan.off_page.is_empty() {
             let remove = format!(
                 "operandi.rig.schematicRemove workspace:{{ws}} nodes:{{{}}}",
-                nodes.join(",")
+                plan.off_page.join(",")
             );
             self.schematic_on_page(page, view, remove, &mut out);
+        }
+        if !plan.off_page.is_empty() {
             status.push(format!(
-                "took {} node(s) off this page (the scene keeps them)",
-                nodes.len()
+                "took {} item node(s) off this page; the items stay in the scene",
+                plan.off_page.len()
             ));
+        }
+        out.extend(plan.lines());
+        if !plan.pieces.is_empty() {
+            status.push(format!("deleted {} rig piece(s)", plan.pieces.len()));
+        }
+        if !plan.groups.is_empty() {
+            status.push(format!("deleted {} group(s)", plan.groups.len()));
         }
         if status.is_empty() {
             return;
@@ -289,7 +305,7 @@ impl Operandi {
     }
 }
 
-fn unwire_line((piece, port): &WireSelection) -> String {
+pub(super) fn unwire_line((piece, port): &WireSelection) -> String {
     format!("operandi.rig.unwire piece:{piece} port:{{{port}}}")
 }
 
