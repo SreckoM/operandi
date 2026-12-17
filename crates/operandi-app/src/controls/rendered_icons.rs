@@ -1,11 +1,12 @@
 //! Which set of rendered icons the interface uses (icon studio,
 //! `tools/icon-studio`). Every rendered icon comes in two sets with the
 //! same file names: a dark outline for light interface colours and a
-//! light outline for dark ones. Automatic picks by the colour scheme's
-//! Panel brightness; Preferences > Display > Colors can force either
-//! (Jason, 2026-11-20).
+//! light outline for dark ones. The dark outline is the default on every
+//! colour scheme; Preferences > Display > Colors can switch to the light
+//! one (Jason, 2026-12-17: the light outline "is not doing us any favors";
+//! it replaced the 2026-11-20 Automatic choice that picked by Panel).
 use crate::icons::Icon;
-use eframe::egui::{Color32, ColorImage};
+use eframe::egui::ColorImage;
 use serde::{Deserialize, Serialize};
 
 /// The pixel sizes installed per icon and set: the studio's 16, 20, 24 and
@@ -50,57 +51,33 @@ impl IconSet {
 /// The Rendered Icon Outline preference.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OutlineChoice {
-    /// By the colour scheme's Panel colour.
+    /// The default everywhere (Jason, 2026-12-17). A preference saved as the
+    /// old "Automatic" reads as Dark, so everyone moves to the new default.
     #[default]
-    Automatic,
+    #[serde(alias = "Automatic")]
     Dark,
     Light,
 }
 
 impl OutlineChoice {
-    pub const ALL: [Self; 3] = [Self::Automatic, Self::Dark, Self::Light];
+    pub const ALL: [Self; 2] = [Self::Dark, Self::Light];
 
-    /// The set this choice gives with Panel colour `panel`.
-    pub fn set(self, panel: Color32) -> IconSet {
+    /// The set this choice draws from.
+    pub fn set(self) -> IconSet {
         match self {
-            Self::Automatic if is_light(panel) => IconSet::DarkOutline,
-            Self::Automatic => IconSet::LightOutline,
             Self::Dark => IconSet::DarkOutline,
             Self::Light => IconSet::LightOutline,
         }
     }
 
-    /// Dropdown labels; Automatic names the set it gives now.
-    pub fn label(self, panel: Color32) -> String {
-        match self {
-            Self::Automatic => format!("Automatic ({})", self.set(panel).label()),
-            Self::Dark => IconSet::DarkOutline.label().into(),
-            Self::Light => IconSet::LightOutline.label().into(),
-        }
+    /// Dropdown label.
+    pub fn label(self) -> &'static str {
+        self.set().label()
     }
 }
 
-/// WCAG relative luminance of an sRGB colour, 0 (black) to 1 (white).
-fn luminance(c: Color32) -> f64 {
-    let lin = |v: u8| {
-        let v = f64::from(v) / 255.;
-        if v <= 0.04045 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
-}
-
-/// Whether a background is light: brighter than mid grey (#777), where a
-/// dark outline starts to contrast better than a light one. Provisional.
-pub fn is_light(background: Color32) -> bool {
-    luminance(background) > luminance(Color32::from_gray(0x77))
-}
-
 thread_local! {
-    static CHOICE: std::cell::Cell<OutlineChoice> = const { std::cell::Cell::new(OutlineChoice::Automatic) };
+    static CHOICE: std::cell::Cell<OutlineChoice> = const { std::cell::Cell::new(OutlineChoice::Dark) };
 }
 
 /// Follow the Rendered Icon Outline preference (at launch and on change).
@@ -108,10 +85,9 @@ pub fn set_choice(choice: OutlineChoice) {
     CHOICE.with(|c| c.set(choice));
 }
 
-/// The set rendered icons are drawn from now: the preference, with
-/// Automatic judged by the current Panel colour.
+/// The set rendered icons are drawn from now: the preference.
 pub fn current_set() -> IconSet {
-    CHOICE.with(std::cell::Cell::get).set(crate::theme::panel())
+    CHOICE.with(std::cell::Cell::get).set()
 }
 
 /// `icon`'s render slug, if it is drawn from renders.
@@ -163,68 +139,30 @@ pub fn rasterize(icon: Icon, set: IconSet, pixels: u32) -> Option<Result<ColorIm
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::ColorId;
-    use crate::theme::presets::Preset;
+    use eframe::egui::Color32;
 
     #[test]
-    fn automatic_follows_the_panel_and_the_others_force_a_set() {
-        let dark = Color32::from_rgb(0x30, 0x32, 0x36);
-        let light = Color32::from_rgb(0xE6, 0xE8, 0xEA);
-        let auto = OutlineChoice::Automatic;
-        assert_eq!(auto.set(dark), IconSet::LightOutline);
-        assert_eq!(auto.set(light), IconSet::DarkOutline);
-        for panel in [dark, light] {
-            assert_eq!(OutlineChoice::Dark.set(panel), IconSet::DarkOutline);
-            assert_eq!(OutlineChoice::Light.set(panel), IconSet::LightOutline);
-        }
-        assert_eq!(auto.label(dark), "Automatic (Light Outline)");
-        assert_eq!(OutlineChoice::Dark.label(dark), "Dark Outline");
+    fn each_choice_forces_its_set() {
+        assert_eq!(OutlineChoice::Dark.set(), IconSet::DarkOutline);
+        assert_eq!(OutlineChoice::Light.set(), IconSet::LightOutline);
+        assert_eq!(OutlineChoice::Dark.label(), "Dark Outline");
+        assert_eq!(OutlineChoice::Light.label(), "Light Outline");
     }
 
     #[test]
-    fn built_in_schemes_get_the_set_their_panel_calls_for() {
-        // Every built-in scheme has a dark Panel (Fog too: #3A4048).
-        for preset in Preset::ALL {
-            let panel = preset
-                .colors()
-                .find(|(id, _)| *id == ColorId::Panel)
-                .map_or(ColorId::Panel.entry().default, |(_, c)| c);
-            let want = if is_light(panel) {
-                IconSet::DarkOutline
-            } else {
-                IconSet::LightOutline
-            };
-            assert_eq!(
-                OutlineChoice::Automatic.set(panel),
-                want,
-                "{}",
-                preset.name()
-            );
-        }
-        assert_eq!(
-            OutlineChoice::Automatic.set(ColorId::Panel.entry().default),
-            IconSet::LightOutline,
-            "the default (Steel) is dark"
-        );
-    }
-
-    #[test]
-    fn the_choice_saves_by_name() {
+    fn the_choice_saves_by_name_and_defaults_to_dark() {
         let json = serde_json::to_string(&OutlineChoice::Light).unwrap();
         assert_eq!(json, "\"Light\"");
         assert_eq!(
             serde_json::from_str::<OutlineChoice>(&json).unwrap(),
             OutlineChoice::Light
         );
-        assert_eq!(OutlineChoice::default(), OutlineChoice::Automatic);
-    }
-
-    #[test]
-    fn mid_grey_is_the_turning_point() {
-        assert!(!is_light(Color32::from_gray(0x77)));
-        assert!(is_light(Color32::from_gray(0x78)));
-        assert!(is_light(Color32::WHITE));
-        assert!(!is_light(Color32::BLACK));
+        assert_eq!(OutlineChoice::default(), OutlineChoice::Dark);
+        // Jason, 2026-12-17: a saved old "Automatic" moves to the dark default.
+        assert_eq!(
+            serde_json::from_str::<OutlineChoice>("\"Automatic\"").unwrap(),
+            OutlineChoice::Dark
+        );
     }
 
     #[test]
@@ -357,10 +295,6 @@ mod tests {
         assert_eq!(current_set(), IconSet::DarkOutline);
         set_choice(OutlineChoice::Light);
         assert_eq!(current_set(), IconSet::LightOutline);
-        set_choice(OutlineChoice::Automatic);
-        assert_eq!(
-            current_set(),
-            OutlineChoice::Automatic.set(crate::theme::panel())
-        );
+        set_choice(OutlineChoice::Dark);
     }
 }

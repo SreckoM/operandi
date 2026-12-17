@@ -576,16 +576,13 @@ impl crate::Operandi {
     }
 
     /// UIC-113: a dropdown row. Every rendered icon has a dark-outline
-    /// and a light-outline set (icon studio); Automatic follows Panel.
+    /// and a light-outline set (icon studio); dark is the default.
     /// Returns the error to show when saving the choice failed.
     fn rendered_icon_outline_row(&mut self, ui: &mut egui::Ui) -> Option<String> {
-        let panel = theme::panel();
-        let choices: Vec<(crate::rendered_icons::OutlineChoice, String)> =
-            crate::rendered_icons::OutlineChoice::ALL
-                .iter()
-                .map(|&c| (c, c.label(panel)))
-                .collect();
-        let choices: Vec<_> = choices.iter().map(|(c, l)| (*c, l.as_str())).collect();
+        let choices: Vec<_> = crate::rendered_icons::OutlineChoice::ALL
+            .iter()
+            .map(|&c| (c, c.label()))
+            .collect();
         let outline_before = self.ui_preferences.rendered_icon_outline;
         crate::form::rows::choice_d(
             ui,
@@ -593,7 +590,7 @@ impl crate::Operandi {
             &mut self.ui_preferences.rendered_icon_outline,
             &Default::default(),
             &choices,
-            "Rendered icons come with a dark outline for light colours and a light outline for dark ones. Automatic picks by the Panel colour",
+            "Rendered icons come with a dark or a light outline. Dark is the default; pick Light if you prefer it",
         );
         if self.ui_preferences.rendered_icon_outline == outline_before {
             return None;
