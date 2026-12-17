@@ -288,14 +288,9 @@ pub(super) fn rig_model(ui: &Ui, look: &NodeLook, view: &PageView, lit: &Lit) ->
     let mut wires = Vec::new();
     let mut keys = Vec::new();
     for (i, w) in view.schematic.wires.iter().enumerate() {
-        let port = if w.from.starts_with("piece:") {
-            "out".to_owned()
-        } else {
-            w.to_port.clone()
-        };
         let kit = driver_projection::parse(&w.from).is_some()
             || driver_projection::parse(&w.to).is_some();
-        let key = (!kit).then_some((w.piece, port));
+        let key = super::schematic_delete::wire_selection(w);
         // NG-131: a wire takes its source port type's colour.
         let colour = match node(&w.from) {
             Some(n) if !kit => {
@@ -484,6 +479,7 @@ impl Operandi {
             compact: self.ui_preferences.graph_compact,
             expanded: self.schematic.expanded.as_deref(),
             metrics: &metrics,
+            vertical: self.ui_preferences.rig_vertical,
         };
         let mut built = rig_model(ui, &look, view, &lit);
         self.schematic_box_marks(page, view, &mut built.model);

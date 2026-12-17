@@ -129,8 +129,9 @@ impl Operandi {
         let m = Metrics::default();
         let view = schematic_pages::page(&self.editor.scene, PageId::Saved(ws), &m);
         let compact = self.ui_preferences.graph_compact;
+        let vertical = self.ui_preferences.rig_vertical;
         let size = |k: &str| match view.schematic.nodes.iter().find(|n| n.key == k) {
-            Some(n) if compact => schematic_layout::compact_size(n),
+            Some(n) if compact => schematic_layout::compact_size(n, vertical),
             Some(n) => [m.node_w, m.height(n)],
             None => [m.node_w, m.head_h],
         };

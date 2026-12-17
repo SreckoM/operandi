@@ -40,13 +40,23 @@ const COMPACT_PAD: f32 = 14.;
 /// grabbed (Sylvain, 2026-12-15).
 const COMPACT_PORT_STEP: f32 = 14.;
 
-/// A compact node's `[width, height]` (NG-75, NG-91): as wide as its
-/// name, tall enough for its busier side's ports, one step apart.
-pub fn compact_size(n: &Node) -> [f32; 2] {
-    let w = n.label.chars().count() as f32 * TITLE_CHAR_W + 2. * COMPACT_PAD;
+/// A compact node's `[width, height]` (NG-75, NG-91). Its ports sit one
+/// step apart on the edges across the flow, and that side's length
+/// depends only on how many ports its busier edge shows, never below the
+/// design minimum (Sylvain, 2026-12-17): left to right, as wide as its
+/// name and as tall as its ports need; when the flow runs down
+/// (`vertical`), every node is the same height and as wide as its ports
+/// need (a longer name is cut with "…").
+pub fn compact_size(n: &Node, vertical: bool) -> [f32; 2] {
+    let name = (n.label.chars().count() as f32 * TITLE_CHAR_W + 2. * COMPACT_PAD)
+        .clamp(COMPACT_MIN_W, COMPACT_MAX_W);
     let ports = n.inputs.len().max(n.outputs.len()) as f32;
-    let h = ((ports + 1.) * COMPACT_PORT_STEP).max(COMPACT_H);
-    [w.clamp(COMPACT_MIN_W, COMPACT_MAX_W), h]
+    let span = (ports + 1.) * COMPACT_PORT_STEP;
+    if vertical {
+        [span.max(COMPACT_MIN_W), COMPACT_H]
+    } else {
+        [name, span.max(COMPACT_H)]
+    }
 }
 
 /// Node sizes and spacing, in points.

@@ -253,7 +253,7 @@ fn ng210a_shift_drag_moves_the_nodes_a_node_drives() {
 }
 
 #[test]
-fn ng200_delete_takes_a_whole_selection_off_the_page_in_one_undo_step() {
+fn ng200_delete_takes_items_off_the_page_and_deletes_pieces_in_one_undo_step() {
     let mut rig = Rig::new();
     let (item, piece) = (rig.item(0), rig.piece_key());
     let from = rig.below_right(&piece);
@@ -263,9 +263,40 @@ fn ng200_delete_takes_a_whole_selection_off_the_page_in_one_undo_step() {
     let p = rig.on_node(&piece);
     rig.frame(vec![Event::PointerMoved(p)]);
     let (_, lines) = rig.frame(vec![key(Key::Delete)]);
-    assert_eq!(lines.len(), 2, "one unwire and one remove: {lines:?}");
+    // The item node leaves the page (the item stays); the piece is
+    // deleted for good, so it never shows up on an Unplaced page.
+    let piece_id = piece.trim_start_matches("piece:");
+    assert_eq!(
+        lines,
+        [
+            "operandi.rig.unwire piece:4 port:A".to_owned(),
+            format!("operandi.rig.schematicRemove workspace:6 nodes:{item}"),
+            format!("operandi.rig.remove piece:{piece_id}"),
+        ]
+    );
     assert_eq!(rig.undo_steps(), before + 1, "{lines:?}");
     assert!(rig.selected().is_empty());
+    let scene = &rig.s.a.editor.scene;
+    assert!(
+        !scene
+            .animation
+            .rig
+            .pieces
+            .iter()
+            .any(|p| p.id.to_string() == piece_id),
+        "the piece is gone"
+    );
+    assert!(
+        scene.items.iter().any(|i| format!("item:{}", i.id) == item),
+        "the item stays"
+    );
+    let pages = operandi_core::schematic_pages::pages(scene);
+    assert!(
+        !pages
+            .iter()
+            .any(|(p, _)| *p == operandi_core::schematic_pages::PageId::Unplaced),
+        "no Unplaced page: {pages:?}"
+    );
     rig.s.a.execute("Undo");
     rig.frame(vec![]);
     assert_eq!(rig.wires(), wires, "Undo brings the wire back");

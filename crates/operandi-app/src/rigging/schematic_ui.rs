@@ -65,7 +65,7 @@ pub(crate) struct SchematicView {
     /// The canvas's gesture in progress (a node or wire drag, a pan).
     pub(super) canvas: crate::node_canvas::gesture::CanvasState,
     /// The nodes and wires selected on the canvas, for the session
-    /// (NG-160..165; Delete takes the nodes off the page, SC-41).
+    /// (NG-160..165; Delete deletes the nodes, NG-200).
     pub(super) selected_nodes: BTreeSet<String>,
     pub(super) selected_wires: BTreeSet<WireSelection>,
     /// X was pressed: the next left-drag draws the cut line (NG-184a).
@@ -92,6 +92,9 @@ pub(crate) struct SchematicView {
     /// The channel menu of an item's "+" (NG-178), open until a pick or
     /// a cancel.
     pub(super) pick: Option<super::schematic_channel_pick::ChannelPick>,
+    /// A wire let go on an input that already has one, waiting for the
+    /// Replace Wire answer (Sylvain, 2026-12-17).
+    pub(super) replace: Option<super::schematic_replace_wire::ReplaceWire>,
     /// A wire dragged out of the channel menu, and the port under it on
     /// the canvas last frame.
     pub(super) menu_wire: Option<super::schematic_menu_wire::MenuWire>,
@@ -567,6 +570,7 @@ impl Operandi {
             self.schematic_empty(ui, &canvas, &mut lines);
         }
         self.schematic_popups(ui, &view, page, &mut lines);
+        self.schematic_replace_dialog(&ui.ctx().clone(), &mut lines);
         // The lines run after the panel was drawn: draw it again with
         // what they changed, not at the next pointer move.
         if !lines.is_empty() {
@@ -947,7 +951,7 @@ impl Operandi {
                             && let Some(p) = page
                             && ui
                                 .button("Remove from Page")
-                                .on_hover_text("Take the node off this page; the scene keeps it (Delete, SC-41)\noperandi.rig.schematicRemove")
+                                .on_hover_text("Take the node off this page only; the scene keeps it (NG-201)\noperandi.rig.schematicRemove")
                                 .clicked()
                         {
                             self.schematic_on_page(
@@ -1234,7 +1238,9 @@ impl Operandi {
             return;
         }
         match connect_line(model, from, from_port, to, to_port) {
-            Ok(line) => lines.push(line),
+            Ok(line) => {
+                self.schematic_connect_checked((from, from_port), (to, to_port), line, lines)
+            }
             Err(e) => self.status = e,
         }
     }

@@ -26,6 +26,9 @@ pub(crate) mod schematic_canvas_tests;
 pub(crate) mod schematic_channel_pick;
 #[cfg(test)]
 pub(crate) mod schematic_channel_pick_tests;
+pub(crate) mod schematic_delete;
+#[cfg(test)]
+pub(crate) mod schematic_delete_tests;
 pub(crate) mod schematic_display;
 #[cfg(test)]
 pub(crate) mod schematic_display_tests;
@@ -58,6 +61,9 @@ pub(crate) mod schematic_pin_ui;
 pub(crate) mod schematic_pin_ui_tests;
 #[cfg(test)]
 pub(crate) mod schematic_port_hover_tests;
+pub(crate) mod schematic_replace_wire;
+#[cfg(test)]
+pub(crate) mod schematic_replace_wire_tests;
 pub(crate) mod schematic_select;
 #[cfg(test)]
 pub(crate) mod schematic_select_tests;

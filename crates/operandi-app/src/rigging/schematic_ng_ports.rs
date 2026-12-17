@@ -710,6 +710,7 @@ impl Operandi {
                             compact: false,
                             expanded: None,
                             metrics: &Default::default(),
+                            vertical: false,
                         };
                         crate::node_canvas::port_looks::wire_colour(
                             &look.port_type(n, &p.channel, true),
@@ -959,6 +960,7 @@ fn port_facts(scene: &operandi_core::Scene, view: &PageView, p: &GraphPort) -> V
                 compact: false,
                 expanded: None,
                 metrics: &Default::default(),
+                vertical: false,
             };
             (
                 look.port_type(n, &p.channel, true).name().to_owned(),

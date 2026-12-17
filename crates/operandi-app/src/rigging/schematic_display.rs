@@ -33,6 +33,9 @@ pub(super) struct NodeLook<'a> {
     /// The node expanded on a compact page (NG-76a).
     pub expanded: Option<&'a str>,
     pub metrics: &'a Metrics,
+    /// The flow runs down the page: compact nodes grow sideways with
+    /// their ports, not down.
+    pub vertical: bool,
 }
 
 /// Where and how one node is drawn.
@@ -45,9 +48,9 @@ pub(super) struct NodePlace {
 }
 
 impl NodeLook<'_> {
-    /// A compact node's size: as wide as its name.
+    /// A compact node's size: its ports set the side across the flow.
     fn compact_size(&self, n: &Node) -> [f32; 2] {
-        operandi_core::schematic_layout::compact_size(n)
+        operandi_core::schematic_layout::compact_size(n, self.vertical)
     }
 
     /// The node `n` saved (or shown) with its top-left at `at`: compact on

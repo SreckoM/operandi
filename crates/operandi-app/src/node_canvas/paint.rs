@@ -8,6 +8,7 @@ use super::style::{
     CanvasStyle, HeaderCorners, PaintStyle, StubColour, StubRing, StubStyle, TitleAt,
 };
 use eframe::egui::epaint::{CornerRadius, CubicBezierShape};
+use eframe::egui::text::{LayoutJob, TextWrapping};
 use eframe::egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, StrokeKind, pos2, vec2};
 
 /// Space between a box's edge and its title, in page units.
@@ -374,13 +375,15 @@ fn paint_compact(
         paint_pin_outline(painter, r, zoom, b.look.text);
     }
     if let Some(size) = p.title.at(zoom) {
-        let font = FontId::proportional(size);
-        let galley = painter.layout(
+        // One line, cut with "…" when the box is narrower than the name
+        // (its size follows the ports, NG-91).
+        let mut job = LayoutJob::simple_singleline(
             b.title.clone(),
-            font,
+            FontId::proportional(size),
             fade(b.look.text),
-            (r.width() - 2. * TEXT_PAD * zoom).max(1.),
         );
+        job.wrap = TextWrapping::truncate_at_width((r.width() - 2. * TEXT_PAD * zoom).max(1.));
+        let galley = painter.layout_job(job);
         let at = r.center() - galley.size() / 2.;
         painter.galley(at, galley, b.look.text);
     }
@@ -389,14 +392,22 @@ fn paint_compact(
         let Some(port) = b.port(&dot.port.port, dot.port.side) else {
             continue;
         };
-        paint_dot(
-            painter,
-            dot.pos,
-            radius,
-            port.shape,
-            fade(port.colour),
-            dot.wired,
-        );
+        // An input takes one wire (Sylvain, 2026-12-17): once it has one
+        // it shows as taken, filled in the text colour inside its type's
+        // outline.
+        let taken = dot.wired && dot.port.side == Side::Input;
+        let fill = if taken { b.look.text } else { port.colour };
+        paint_dot(painter, dot.pos, radius, port.shape, fade(fill), dot.wired);
+        if taken {
+            paint_dot(
+                painter,
+                dot.pos,
+                radius,
+                port.shape,
+                fade(port.colour),
+                false,
+            );
+        }
         if let Some(value) = port.value.as_deref().filter(|_| dot.wired && !dot.fan) {
             paint_value(painter, dot, radius, zoom, value, fade(b.look.text));
         }
@@ -560,8 +571,15 @@ fn paint_ports(painter: &Painter, geo: &ScreenGeometry, p: &PaintStyle, b: &Canv
         if let (Some(colour), StubRing::AroundPort { extra }) = (ring_at(geo, p, &r), p.stub_ring) {
             painter.circle_stroke(at, radius + extra, Stroke::new(STUB_WIDTH, colour));
         }
-        let filled = !p.hollow_unwired || geo.port_dot(&r).is_some_and(|d| d.wired);
-        paint_dot(painter, at, radius, port.shape, port.colour, filled);
+        let wired = geo.port_dot(&r).is_some_and(|d| d.wired);
+        let filled = !p.hollow_unwired || wired;
+        // A wired input is drawn taken, as on compact boxes.
+        let taken = wired && port.side == Side::Input;
+        let fill = if taken { b.look.text } else { port.colour };
+        paint_dot(painter, at, radius, port.shape, fill, filled);
+        if taken {
+            paint_dot(painter, at, radius, port.shape, port.colour, false);
+        }
         // A frame's names sit in its banks (paint_banks).
         let (Some(label), Some(size), false) =
             (port.label.as_ref(), label_size, b.display == Display::Frame)

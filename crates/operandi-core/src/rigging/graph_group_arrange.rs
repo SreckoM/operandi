@@ -143,7 +143,7 @@ impl Ctx<'_> {
     fn node_size(&self, key: &str) -> [f32; 2] {
         let node = self.model.nodes.iter().find(|n| n.key == key);
         let size = match node {
-            Some(n) if self.shape.compact => schematic_layout::compact_size(n),
+            Some(n) if self.shape.compact => schematic_layout::compact_size(n, self.shape.vertical),
             Some(n) => [self.m.node_w, self.m.height(n)],
             None => [self.m.node_w, self.m.head_h + self.m.row_h + 6.],
         };
