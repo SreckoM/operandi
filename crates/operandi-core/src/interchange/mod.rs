@@ -53,6 +53,7 @@ mod obj_read_tests;
 #[cfg(test)]
 mod obj_static_tests;
 mod ply;
+pub mod script_items;
 mod step;
 mod stl;
 mod svg;

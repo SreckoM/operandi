@@ -586,8 +586,7 @@ impl Script {
                 Err(e) => Reply::Failed(e),
             },
             Request::FileItems(path) => {
-                match operandi_core::animation::script_anim::file_items(std::path::Path::new(&path))
-                {
+                match operandi_core::interchange::script_items::file_items(path.as_ref()) {
                     Ok(v) => Reply::Text(Some(v.to_string())),
                     Err(e) => Reply::Failed(e),
                 }
