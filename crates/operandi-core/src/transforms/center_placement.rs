@@ -148,12 +148,13 @@ impl crate::Editor {
     /// selection gives no centre.
     pub fn selection_centre(&self) -> Option<DVec3> {
         let live = self.session.live.as_ref()?;
+        let scene = self.component_pivot_scene(&self.scene, live.tool);
         let request = crate::pivot_service::PivotRequest {
             context: ActionContext {
                 center: CenterMode::Automatic,
                 axis: self.action_context.axis,
             },
-            ..self.pivot_request(&self.scene, live.tool)
+            ..self.pivot_request(&scene, live.tool)
         };
         request.frame().ok().map(|frame| frame.center)
     }

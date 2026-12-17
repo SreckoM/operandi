@@ -860,7 +860,7 @@ impl Editor {
             .or(candidate.selection.item)
             .and_then(|i| candidate.item(i))
             .filter(|i| i.is_mesh())
-            .and_then(|i| i.mesh.uv_maps.keys().next().cloned());
+            .and_then(|i| crate::scene_items::vertex_map_order::first_uv_map(&i.mesh));
         let mut next = candidate.next_id.max(self.next_item_id);
         let mut settings_l = crate::Scene::starting_locator(&TextureSource::ImageMap {
             image: None,

@@ -10,11 +10,17 @@
 //!   Statistics panel's commands (`operandi.statistics.rename` / `.delete`
 //!   with a `vertices.map:` row), so the History, macros and scripts see
 //!   the same lines.
+//! - Maps list in their kept order (VMO-01: the file's order, or where a
+//!   person moved them). Dragging a map up or down within its group, or
+//!   the menu's Move Up / Move Down, runs `operandi.statistics.move`
+//!   (VMO-04, UIC-143); the order is undoable and saved with the scene.
+use crate::controls::unavailable::Gate;
 use crate::tree_list::{self, Cell, ClickHow, Column, RowIcon, Selected, TreeEvent, TreeHooks};
-use crate::tree_list::{TreeRow, TreeSpec};
+use crate::tree_list::{DropAt, TreeRow, TreeSpec};
 use crate::*;
-use operandi_core::statistics::{MapKind, Row, map_names};
+use operandi_core::statistics::{MapKind, Row};
 use operandi_core::uv_maps::{UvMapEdit, current_map};
+use operandi_core::vertex_map_order::ordered_map_names;
 use std::collections::BTreeSet;
 
 /// The panel's view state (not part of the document, not undone).
@@ -39,8 +45,8 @@ pub(crate) fn group_name(kind: MapKind) -> String {
     format!("{} Maps", kind.label())
 }
 
-/// The list's lines for `mesh`, in kind order (MapKind::ALL) and name
-/// order within a kind; a closed group shows no maps. Kinds the mesh has
+/// The list's lines for `mesh`, in kind order (MapKind::ALL) and kept
+/// order within a kind (VMO-01); a closed group shows no maps. Kinds the mesh has
 /// no map of are left out.
 pub(crate) fn entries(
     mesh: Option<&operandi_core::Mesh>,
@@ -49,7 +55,7 @@ pub(crate) fn entries(
     let Some(mesh) = mesh else {
         return Vec::new();
     };
-    let maps = map_names(mesh);
+    let maps = ordered_map_names(mesh);
     let mut out = Vec::new();
     for kind in MapKind::ALL {
         let names: Vec<&String> = maps
@@ -96,6 +102,37 @@ impl TreeHooks<usize> for Hooks<'_> {
         if ui.button("Rename…").clicked() {
             rename();
             ui.close();
+        }
+        // VMO-04: one place up or down among the kind's maps; greyed with
+        // the reason at either end (UIC-07 via unavailable::Gate).
+        let (place, count) = place_in_kind(&self.entries, key);
+        let up = place.checked_sub(1);
+        let down = Some(place + 1).filter(|&p| p < count);
+        for (label, tip, to, why) in [
+            (
+                "Move Up",
+                "Move this map one place up in its list",
+                up,
+                "Already first",
+            ),
+            (
+                "Move Down",
+                "Move this map one place down in its list",
+                down,
+                "Already last",
+            ),
+        ] {
+            let gate = crate::controls::unavailable::unless(to.is_some(), why);
+            if ui
+                .gated(gate, egui::Button::new(label))
+                .on_hover_text(tip)
+                .clicked()
+            {
+                if let Some(to) = to {
+                    self.app.move_vertex_map(kind, &name, to);
+                }
+                ui.close();
+            }
         }
         if ui
             .button("Delete")
@@ -161,7 +198,8 @@ impl Operandi {
                         Selected::No
                     };
                     row.renamable = idle;
-                    row.draggable = false;
+                    // VMO-04 / UIC-143: drag within the group to reorder.
+                    row.draggable = idle;
                     row.tip = Some(format!("{} map {name}", kind.label()));
                     row.cells = vec![Cell::Empty];
                     row
@@ -245,8 +283,23 @@ impl Operandi {
                     "operandi.statistics.rename row:{{{row}}} name:{{{name}}}"
                 ));
             }
+            TreeEvent::Drop { keys, at, .. } => {
+                if let [key] = keys[..]
+                    && let Some((kind, name, to)) = drop_place(list, key, &at)
+                {
+                    self.move_vertex_map(kind, &name, to);
+                }
+            }
             _ => {}
         }
+    }
+
+    /// Runs `operandi.statistics.move` for one map (VMO-04).
+    pub(crate) fn move_vertex_map(&mut self, kind: MapKind, name: &str, to: usize) {
+        let row = Row::VertexMap(kind, name.to_owned());
+        self.execute(&format!(
+            "operandi.statistics.move row:{{{row}}} index:{to}"
+        ));
     }
 
     /// Makes a weight map the selected one, or a UV map the current one;
@@ -258,4 +311,45 @@ impl Operandi {
             _ => {}
         }
     }
+}
+
+/// The map at `key`'s place among its kind's maps, and how many there are.
+fn place_in_kind(list: &[Entry], key: usize) -> (usize, usize) {
+    let Some(Entry::Map(kind, _)) = list.get(key) else {
+        return (0, 0);
+    };
+    let same = |e: &Entry| matches!(e, Entry::Map(k, _) if k == kind);
+    let place = list[..key].iter().filter(|e| same(e)).count();
+    (place, list.iter().filter(|e| same(e)).count())
+}
+
+/// Where a map dragged from `key` lands: its kind, name and new place
+/// among its kind's maps (`operandi.statistics.move`'s index). `None` for
+/// a drop outside its own group or one that leaves it where it was.
+pub(crate) fn drop_place(
+    list: &[Entry],
+    key: usize,
+    at: &DropAt<usize>,
+) -> Option<(MapKind, String, usize)> {
+    let Some(Entry::Map(kind, name)) = list.get(key) else {
+        return None;
+    };
+    let (target, after) = match at {
+        DropAt::Before(k) => (*k, false),
+        DropAt::After(k) | DropAt::On(k) => (*k, true),
+        DropAt::End => return None,
+    };
+    if !matches!(list.get(target), Some(Entry::Map(k, _)) if k == kind) {
+        return None;
+    }
+    let (from, _) = place_in_kind(list, key);
+    let (onto, _) = place_in_kind(list, target);
+    // The move takes the map out first, so places after it shift up.
+    let to = match (after, from < onto) {
+        (false, true) => onto - 1,
+        (false, false) => onto,
+        (true, true) => onto,
+        (true, false) => onto + 1,
+    };
+    (to != from).then(|| (*kind, name.clone(), to))
 }

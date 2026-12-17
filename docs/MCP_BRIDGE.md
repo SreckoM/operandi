@@ -1084,7 +1084,7 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `inputs` (string): Inputs, name=item:channel, comma separated.
   - `expr` (string): Expression text.
   - `op` (string): Math operation.
-  - `item` (integer): Item it belongs to when it has no output yet.
+  - `item` (integer): Item it belongs to before its output is wired. Defaults to the selected item. Use 0 to add it without an item.
 - **`operandi.rig.modifierSet`** — Edit a modifier, one undo step: output item:channel, inputs name=item:channel,... (name= unwires), expr, op. Loops are refused.
   - `piece` (integer, required): The modifier id.
   - `output` (string): The driven channel, item:name.
@@ -2289,6 +2289,9 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `name` (string, required): The new name.
 - **`operandi.statistics.delete`** — Delete a named Statistics panel row's tag, set or map (elements stay), one undo step.
   - `row` (string, required): A Statistics row, e.g. polygons.vertices:3, edges.border:flat, polygons.part:Wheel.
+- **`operandi.statistics.move`** — Move a vertex map row to place index: (0 = first) among its kind's maps, one undo step.
+  - `row` (string, required): A Statistics row, e.g. polygons.vertices:3, edges.border:flat, polygons.part:Wheel.
+  - `index` (integer, required): The vertex map's new place among its kind's maps, 0 = first.
 - **`operandi.statistics.paste`** — Paste row from: onto row: (sets add members, maps overwrite values), one undo step.
   - `row` (string, required): A Statistics row, e.g. polygons.vertices:3, edges.border:flat, polygons.part:Wheel.
   - `from` (string, required): The copied row.

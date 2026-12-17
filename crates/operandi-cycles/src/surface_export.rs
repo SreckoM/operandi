@@ -282,7 +282,8 @@ impl SurfaceExport<'_> {
             Some(_) if implicit => None,
             Some(name) => mesh.uv_maps.get(name),
             None if legacy => None,
-            None => mesh.uv_maps.values().next(),
+            None => operandi_core::vertex_map_order::first_uv_map_name(mesh)
+                .and_then(|n| mesh.uv_maps.get(n)),
         }
         .and_then(|faces| faces.get(index));
         let face_smooth = smooth && stored.is_none_or(|m| m.smoothing);

@@ -495,7 +495,7 @@ fn write_uvs(out: &mut Mesh, first_new: usize, uvs: Vec<Vec<Option<DVec2>>>) {
     let name = if out.uv_maps.contains_key(EXTEND_UV_MAP) || out.uv_maps.is_empty() {
         EXTEND_UV_MAP.to_string()
     } else {
-        out.uv_maps.keys().next().cloned().unwrap_or_default()
+        crate::scene_items::vertex_map_order::first_uv_map(out).unwrap_or_default()
     };
     if !out.uv_maps.contains_key(&name) {
         let empty: Vec<Vec<Option<DVec2>>> = out

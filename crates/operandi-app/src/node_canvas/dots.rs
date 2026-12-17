@@ -29,6 +29,17 @@ pub(crate) enum Orientation {
     Vertical,
 }
 
+impl Orientation {
+    /// Convert between layout (along, across) and canvas (x, y) axes.
+    /// Swapping twice restores the original coordinates (NG-40a).
+    pub(crate) fn orient_position(self, [a, b]: [f32; 2]) -> [f32; 2] {
+        match self {
+            Self::Horizontal => [a, b],
+            Self::Vertical => [b, a],
+        }
+    }
+}
+
 /// The edge of a box a dot sits on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Edge {

@@ -558,7 +558,7 @@ pub(crate) fn uv_map<P>(
         .editor
         .scene
         .active()
-        .map(|item| item.mesh.uv_maps.keys().cloned().collect())
+        .map(|item| operandi_core::vertex_map_order::ordered_uv_maps(&item.mesh))
         .unwrap_or_default();
     let mut options: Vec<(Option<String>, &str)> = vec![(None, "Texture (no map selected)")];
     options.extend(names.iter().map(|n| (Some(n.clone()), n.as_str())));

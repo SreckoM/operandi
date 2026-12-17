@@ -16,6 +16,7 @@
 //!
 //! Paste follows the component selection (#750, UVM-02): see
 //! `uv_map_paste.rs`.
+use crate::statistics::MapKind;
 use crate::uv::uv_map_paste::{PasteScope, Source, paste};
 use crate::uv_tools::{DEFAULT_UV_MAP, target_uv_map};
 use crate::{Editor, Mesh, Result};
@@ -118,11 +119,15 @@ fn rename_companions(mesh: &mut Mesh, from: &str, to: &str) {
     if let Some(v) = mesh.attributes.uv_records.remove(from) {
         mesh.attributes.uv_records.insert(to.to_owned(), v);
     }
+    // VMO-03: a renamed map keeps its place in the list.
+    use crate::scene_items::vertex_map_order;
+    vertex_map_order::rename(&mut mesh.attributes, MapKind::Uv, from, to);
 }
 
 fn remove_companions(mesh: &mut Mesh, name: &str) {
     mesh.attributes.point_uvs.remove(name);
     mesh.attributes.uv_records.remove(name);
+    crate::scene_items::vertex_map_order::forget(&mut mesh.attributes, MapKind::Uv, name);
 }
 
 /// Apply one list edit to `mesh`. Returns the history label, or `None`
@@ -199,10 +204,11 @@ pub fn apply(
                 mesh.uv_maps.remove(n);
                 remove_companions(mesh, n);
             }
-            // The selection moves to the first map left, if any.
+            // The selection moves to the first map left (in list order,
+            // VMO-01), if any.
             mesh.attributes.current_uv_map = match current {
                 Some(c) if mesh.uv_maps.contains_key(&c) => Some(c),
-                _ => mesh.uv_maps.keys().next().cloned(),
+                _ => crate::scene_items::vertex_map_order::first_uv_map(mesh),
             };
             Ok(Some(if names.len() == 1 {
                 format!("Delete UV Map {}", names[0])

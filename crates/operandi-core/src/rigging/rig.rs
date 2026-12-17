@@ -1,7 +1,8 @@
 //! Rig pieces (BEHAVIOR-RIG-PHASE4, RG-xx): constraints, dynamic parents
 //! and item pivots, as scene data.
 //!
-//! A piece controls one item (`item`) and reads others (`targets`). Its
+//! A piece controls one item (`item`) and reads others (`targets`). A
+//! modifier can be added before it has an item to control. A piece's
 //! settings are channels (AR-07): numbers in `values` under names such as
 //! `influence`, `weight.0` or `offset.pos.X`, keyable like any channel
 //! (`ChannelKey { item: piece.id, channel }`; piece ids come from the
@@ -323,7 +324,8 @@ pub struct Piece {
     /// `distance`, `path`, `pathPosition`, `pathNormal`, `dynamicParent`,
     /// or a kind this build doesn't know (kept as missing).
     pub kind: String,
-    /// The controlled item.
+    /// The controlled item, or `UNBOUND_MODIFIER_ITEM` for a modifier
+    /// created without one.
     pub item: u64,
     /// Items it reads, in order (targets; parents for a dynamic parent,
     /// where index 0 is World and target `i` is parent index `i + 1`;
@@ -381,6 +383,10 @@ pub const KINDS: &[&str] = &[
     crate::rigging::acs3_car::KIND,
     crate::rigging::acs3_car::BODY_PIVOT,
 ];
+
+/// Item IDs are nonzero. An unwired modifier can use this value until
+/// its output is connected to an item.
+pub const UNBOUND_MODIFIER_ITEM: u64 = 0;
 
 /// Modifier kinds (RG-60..62), in menu order.
 pub const MODIFIERS: &[&str] = &[

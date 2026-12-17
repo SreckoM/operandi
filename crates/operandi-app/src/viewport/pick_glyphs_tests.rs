@@ -198,3 +198,67 @@ fn empty_mesh_origin_picks_and_moves_in_item_mode() {
         origin
     );
 }
+
+#[test]
+fn linked_mesh_origin_and_polygon_move_follow_the_evaluated_transform() {
+    crate::anim_switch::set_for_test(true);
+    let (mut a, mesh, r) = scene();
+    let driver = add(
+        &mut a,
+        Command::AddItem(operandi_core::item_list::AddItemKind::GroupLocator),
+        DVec3::ZERO,
+    );
+    for (driven, source) in [("pos.X", "pos.Y"), ("rot.Y", "rot.Y")] {
+        a.execute(&format!(
+            "operandi.rig.linkAdd driven:{mesh}:{driven} driver:{driver}:{source}"
+        ));
+        assert!(operandi_core::rig::driven_by(&a.editor.scene, mesh, driven).is_some());
+    }
+    let driver_transform = &mut a.editor.scene.item_mut(driver).unwrap().transform;
+    driver_transform.translation.y = 5.;
+    driver_transform.rotation.y = std::f64::consts::FRAC_PI_2;
+
+    let center = DVec3::X * 5.;
+    let screen = a.camera.project(center, r).unwrap().0;
+    assert_eq!(a.pick_glyph(screen, r), Some(mesh));
+    for mode in [Mode::Center, Mode::Pivot] {
+        a.run(Command::Mode(mode));
+        assert_eq!(a.pick_item_frame_marker(screen, r), Some(mesh));
+    }
+
+    a.editor.scene.select_item(Some(mesh));
+    a.run(Command::Mode(Mode::Polygon));
+    a.editor.scene.selection.faces = vec![0].into();
+    let item = a.editor.scene.active().unwrap();
+    let point = item.mesh.faces[0].vertices[0] as usize;
+    let face_center = operandi_core::box_centre(
+        item.mesh.faces[0]
+            .vertices
+            .iter()
+            .map(|&v| item.mesh.vertices[v as usize]),
+    );
+    let shown_face_center = center + DVec3::new(face_center.z, face_center.y, -face_center.x);
+    a.activate(Tool::Move);
+    assert!(a.transform_handle_center().distance(shown_face_center) < 1e-9);
+    assert!(
+        a.run_ok(Command::ActionContext(ActionContext {
+            center: CenterMode::Pivot,
+            axis: AxisOrientation::Item,
+        })),
+        "{}",
+        a.status
+    );
+    let frame = a.transform_handle_frame().unwrap();
+    assert!(frame.center.distance(center) < 1e-9, "{frame:?}");
+    assert!(frame.basis.x_axis.distance(-DVec3::Z) < 1e-9, "{frame:?}");
+
+    // A unit along the displayed X arrow is a unit along the mesh's own X.
+    let before = a.editor.scene.active().unwrap().mesh.vertices[point];
+    let mut params = a.editor.session.live.as_ref().unwrap().params.clone();
+    params.delta = DVec3::X;
+    assert!(a.run_ok(Command::Preview(params)), "{}", a.status);
+    let item = a.editor.scene.active().unwrap();
+    assert!(item.mesh.vertices[point].distance(before + DVec3::X) < 1e-9);
+    assert_eq!(item.transform.translation, DVec3::ZERO);
+    assert_eq!(item.transform.rotation, DVec3::ZERO);
+}

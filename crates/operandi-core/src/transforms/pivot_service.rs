@@ -968,6 +968,8 @@ struct Cached {
     meshes: Vec<(u64, Shared<Mesh>, DMat4)>,
     /// Item mode: each moved item and its parent, with its world matrix.
     items: Vec<(u64, DMat4)>,
+    /// Document base used to evaluate the rig for component matrices.
+    rig_base: Option<Scene>,
     resolved: Arc<Resolved>,
 }
 
@@ -981,6 +983,7 @@ impl Cached {
         request: &PivotRequest<'_>,
         frame: ActionFrame,
         reaching: &Option<crate::ActiveFalloff>,
+        use_rig: bool,
     ) -> bool {
         let scene = request.scene;
         self.tool == request.tool
@@ -991,16 +994,28 @@ impl Cached {
             && self.reaching == *reaching
             && self.partners == request.partners
             && self.selection == scene.selection
-            && self.meshes.iter().all(|(id, mesh, world)| {
-                scene
-                    .item(*id)
-                    .is_some_and(|item| Shared::same(item.mesh.shared(), mesh))
-                    && scene.world_matrix(*id).ok() == Some(*world)
-            })
-            && self
-                .items
-                .iter()
-                .all(|(id, world)| scene.world_matrix(*id).ok() == Some(*world))
+            && match (&self.rig_base, use_rig) {
+                (Some(base), true) => {
+                    base.items.stamp() == scene.items.stamp()
+                        && base == scene
+                        && base.last_mesh.0 == scene.last_mesh.0
+                        && base.physics_poses.same_snapshot(&scene.physics_poses)
+                }
+                (None, false) => self.same_placements(scene),
+                _ => false,
+            }
+    }
+
+    fn same_placements(&self, scene: &Scene) -> bool {
+        self.meshes.iter().all(|(id, mesh, world)| {
+            scene
+                .item(*id)
+                .is_some_and(|item| Shared::same(item.mesh.shared(), mesh))
+                && scene.world_matrix(*id).ok() == Some(*world)
+        }) && self
+            .items
+            .iter()
+            .all(|(id, world)| scene.world_matrix(*id).ok() == Some(*world))
     }
 }
 
@@ -1056,15 +1071,22 @@ impl crate::Editor {
         // A falloff that reaches past the selection also moves the points
         // its own settings choose (FO-45/47/48).
         let reaching = falloff.filter(|f| f.reaches() && !live.point_copy_drag);
+        let use_rig = !live.base.selection.mode.is_item_selection()
+            && !live.base.animation.rig.pieces.is_empty();
         if let Some(cached) = live
             .pivots
             .get()
-            .filter(|c| c.answers(&request, frame, &reaching))
+            .filter(|c| c.answers(&request, frame, &reaching, use_rig))
         {
             return Some(Ok(cached.resolved.clone()));
         }
+        let base = self.component_pivot_scene(&live.base, live.tool);
+        let request = PivotRequest {
+            scene: &base,
+            ..request
+        };
         let reach = |id: u64| match &reaching {
-            Some(falloff) => falloff.reach(&live.base, id),
+            Some(falloff) => falloff.reach(&base, id),
             None => Ok(Vec::new()),
         };
         Some(request.resolve_about(frame, &reach).map(|r| {
@@ -1078,6 +1100,7 @@ impl crate::Editor {
                 reaching: reaching.clone(),
                 partners: request.partners,
                 selection: live.base.selection.clone(),
+                rig_base: use_rig.then(|| live.base.clone()),
                 items: resolved
                     .item_targets
                     .iter()

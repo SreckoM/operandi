@@ -222,3 +222,37 @@ fn modifiers_added_without_wires_only_exist_and_loops_are_refused() {
     .unwrap_err();
     assert!(err.contains("depend on itself"), "{err}");
 }
+
+#[test]
+fn schematic_add_modifier_without_selected_item_can_be_wired_after_reopen() {
+    let mut e = Editor::default();
+    let source = item(&mut e);
+    let target = item(&mut e);
+    e.scene.select_item(None);
+    set(&mut e, source, 1, 3.);
+
+    ok(&mut e, "operandi.rig.modifierAdd kind:math");
+    let m = e.scene.animation.rig.pieces[0].id;
+    let view = rig_schematic::build(&e.scene);
+    assert_eq!(view.nodes.len(), 1, "only the new Math node");
+    assert_eq!(view.nodes[0].key, format!("piece:{m}"));
+    assert!(view.wires.is_empty());
+
+    e.dispatch(Command::Undo).unwrap();
+    assert!(e.scene.animation.rig.pieces.is_empty());
+    e.dispatch(Command::Redo).unwrap();
+    let back = persistence::decode(&persistence::encode(&e.scene).unwrap()).unwrap();
+    assert_eq!(back.animation.rig, e.scene.animation.rig);
+    e.scene = back;
+
+    ok(
+        &mut e,
+        &format!("operandi.rig.modifierSet piece:{m} inputs:A={source}:pos.Y"),
+    );
+    assert_eq!(rig_schematic::build(&e.scene).wires.len(), 1);
+    ok(
+        &mut e,
+        &format!("operandi.rig.modifierSet piece:{m} output:{target}:pos.X"),
+    );
+    assert_eq!(shown(&e, target, "pos.X"), 3.);
+}

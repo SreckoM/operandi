@@ -28,6 +28,7 @@
 use super::gltf_material::{Flat, flat};
 use super::{ExportReport, io_options};
 use crate::shader_eval::{Context, Input, Principled};
+use crate::statistics::MapKind;
 use crate::texture_locator::Tiling;
 use crate::{PolygonRepresentation, Result, Scene};
 use glam::{DMat3, DVec2, DVec3, DVec4};
@@ -256,7 +257,11 @@ impl Job<'_> {
             }
             out.chunk(b"VMAP", v);
         }
-        for (name, values) in &mesh.attributes.point_weights {
+        let kept = |kind| crate::scene_items::vertex_map_order::ordered(mesh, kind);
+        let weights = kept(MapKind::Weight);
+        let weights =
+            (weights.iter()).filter_map(|n| mesh.attributes.point_weights.get_key_value(n));
+        for (name, values) in weights {
             let mut v = W::default();
             v.id(b"WGHT").u16(1).s0(name);
             for (p, w) in values {
@@ -272,7 +277,10 @@ impl Job<'_> {
             }
             out.chunk(b"VMAP", v);
         }
-        for (name, deltas) in &mesh.attributes.relative_morphs {
+        let morphs = kept(MapKind::Morph);
+        let morphs =
+            (morphs.iter()).filter_map(|n| mesh.attributes.relative_morphs.get_key_value(n));
+        for (name, deltas) in morphs {
             let mut v = W::default();
             v.id(b"MORF").u16(3).s0(name);
             for (p, d) in deltas {
@@ -704,9 +712,10 @@ pub(super) fn write_in(
         let mesh = &item.mesh;
         job.points(&mut out, mesh, world);
         let derived = rotations.maps(item)?;
-        let uv_points: Vec<_> = mesh
-            .uv_maps
-            .iter()
+        // VMO-02: maps in the mesh's kept order.
+        let order = crate::scene_items::vertex_map_order::ordered_uv_maps(mesh);
+        let uv_points: Vec<_> = (order.iter())
+            .filter_map(|n| mesh.uv_maps.get_key_value(n))
             .chain(derived.iter())
             .map(|(name, rows)| Uv {
                 name,

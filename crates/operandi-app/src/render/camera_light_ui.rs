@@ -1173,7 +1173,12 @@ impl Operandi {
 
     /// UIC-316: the mesh's origin can still be seen and picked with no
     /// polygons. Use the same cross and visibility control as locators.
-    fn mesh_locator_marks(&self, item: &operandi_core::Item, r: Rect) -> Option<Vec<Mark>> {
+    fn mesh_locator_marks(
+        &self,
+        item: &operandi_core::Item,
+        r: Rect,
+        posed: &std::cell::OnceCell<operandi_core::rig_eval::RigResult>,
+    ) -> Option<Vec<Mark>> {
         let scene = &self.editor.scene;
         if item
             .usd_origin
@@ -1183,7 +1188,10 @@ impl Operandi {
         {
             return None;
         }
-        let world = scene.world_matrix(item.id).ok()?;
+        let rig_world = (!scene.animation.rig.pieces.is_empty())
+            .then(|| posed.get_or_init(|| operandi_core::rig_eval::evaluate(scene)))
+            .and_then(|rig| rig.world.get(&item.id).copied());
+        let world = rig_world.or_else(|| scene.world_matrix(item.id).ok())?;
         let at = world.w_axis.truncate();
         let mpp = self.camera.metres_per_pixel(at, r)?;
         // Reuse the Group Locator's screen width for the whole cross.
@@ -1207,8 +1215,8 @@ impl Operandi {
     }
 
     /// [`Self::glyph_marks`] sharing one rig evaluation (`posed`, filled at
-    /// the first controller) across many items: Auto Rig controllers draw
-    /// where the rig puts them (the spine's Tweaks ride on the spline spine).
+    /// the first item that needs it) across mesh origins and Auto Rig
+    /// controllers, so their marks follow the rig's evaluated transforms.
     pub(crate) fn glyph_marks_posed(
         &self,
         item: &operandi_core::Item,
@@ -1220,7 +1228,7 @@ impl Operandi {
             return None;
         }
         if item.is_mesh() {
-            return self.mesh_locator_marks(item, r);
+            return self.mesh_locator_marks(item, r, posed);
         }
         let drawing = &self.display.settings.drawing;
         let through = self.camera.through.then(|| self.through_camera()).flatten();
