@@ -345,24 +345,29 @@ impl Editor {
                 item.instance_of = Some(source);
                 item.mesh = mesh;
             }
-            // The shader tree shows each material tag (ST-1).
-            if !materials.is_empty() {
-                e.scene.map_materials_into_default_tree()?;
-                for key in &materials {
-                    let shown = e.scene.material_or_default(key);
-                    e.scene.shader_tree.ensure_material(key, &shown)?;
-                }
-            }
-            let selected = e.scene.selection.item;
-            if selected.is_some_and(|s| ids.contains(&s)) {
-                let s = &mut e.scene.selection;
-                s.vertices.clear();
-                s.edges.clear();
-                s.faces.clear();
-            }
+            e.finish_item_puts(&ids, &materials)?;
             Ok(true)
         })?;
         Ok(ids)
+    }
+
+    fn finish_item_puts(&mut self, ids: &[u64], materials: &[String]) -> Result<()> {
+        // The shader tree shows each material tag (ST-1).
+        if !materials.is_empty() {
+            self.scene.map_materials_into_default_tree()?;
+            for key in materials {
+                let shown = self.scene.material_or_default(key);
+                self.scene.shader_tree.ensure_material(key, &shown)?;
+            }
+        }
+        let selected = self.scene.selection.item;
+        if selected.is_some_and(|s| ids.contains(&s)) {
+            let s = &mut self.scene.selection;
+            s.vertices.clear();
+            s.edges.clear();
+            s.faces.clear();
+        }
+        Ok(())
     }
 }
 

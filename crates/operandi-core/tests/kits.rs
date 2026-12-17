@@ -906,6 +906,18 @@ fn put_items_writes_a_file_of_items_as_one_step() {
         "Base",
         "nothing changed"
     );
+    e.scene.selection.item = Some(ids[0]);
+    e.scene.selection.faces = vec![0].into();
+    e.put_items(
+        "Rename group",
+        vec![ItemPut {
+            item: Some(ids[1]),
+            name: Some("Assembly".into()),
+            ..Default::default()
+        }],
+    )
+    .unwrap();
+    assert_eq!(&*e.scene.selection.faces, &[0]);
     e.put_items(
         "Plasticity",
         vec![ItemPut {
@@ -920,6 +932,8 @@ fn put_items_writes_a_file_of_items_as_one_step() {
     assert_eq!(base.name, "Renamed");
     assert!(base.common.extras.tags.is_empty(), "an empty value removes");
     assert_eq!(base.mesh.faces.len(), 2, "no mesh given: kept");
+    assert_eq!(e.scene.selection.item, Some(ids[0]));
+    assert!(e.scene.selection.faces.is_empty());
 }
 
 #[test]

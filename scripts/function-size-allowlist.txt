@@ -157,7 +157,6 @@
 156 crates/operandi-core/src/rigging/skeleton.rs run
 279 crates/operandi-core/src/rigging/skin_weights.rs run
 272 crates/operandi-core/src/scene_items/identity_editor.rs dispatch_selected
-160 crates/operandi-core/src/scene_items/item_put.rs put_prepared
 162 crates/operandi-core/src/scene_items/statistics.rs build_topology
 169 crates/operandi-core/src/scene_items/statistics.rs count_mesh
 166 crates/operandi-core/src/scene_items/volume_bricks.rs bake
