@@ -617,15 +617,27 @@ impl Operandi {
             .as_ref()
             .and_then(|b| operandi_core::rigging::graph_ports::parse_key(&b.0))
             .map(|(id, _)| id);
+        self.schematic_overlays(ui, &shown, view, lines);
+        let mid = shown.transform.to_page(shown.response.rect.center());
+        self.schematic.centre = orientation.orient_position([mid.x, mid.y]);
+    }
+
+    /// What sits over the drawn canvas: the port and group property boxes,
+    /// a bank name being renamed, group keys while hovered, the note.
+    fn schematic_overlays(
+        &mut self,
+        ui: &mut Ui,
+        shown: &CanvasOutput,
+        view: &PageView,
+        lines: &mut Vec<String>,
+    ) {
         self.schematic_port_properties(ui, shown.response.rect, view, lines);
         self.schematic_group_properties(ui, shown.response.rect, view, lines);
         self.schematic_bank_rename(ui, lines);
         if shown.response.hovered() {
             self.schematic_group_keys(ui, lines);
         }
-        self.schematic_note(ui, &shown);
-        let mid = shown.transform.to_page(shown.response.rect.center());
-        self.schematic.centre = orientation.orient_position([mid.x, mid.y]);
+        self.schematic_note(ui, shown);
     }
 
     /// Fit (SC-66): the page area of every placed node, or with `only` the
