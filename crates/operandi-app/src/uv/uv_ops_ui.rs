@@ -318,7 +318,7 @@ impl Operandi {
                 self.status = "Merge UV Maps: the active mesh needs two or more UV maps".into();
                 return;
             };
-            *names = item.mesh.uv_maps.keys().cloned().collect();
+            *names = operandi_core::vertex_map_order::ordered_uv_maps(&item.mesh);
             if let Some(current) = operandi_core::uv_maps::current_map(&item.mesh)
                 && let Some(index) = names.iter().position(|name| name == &current)
             {

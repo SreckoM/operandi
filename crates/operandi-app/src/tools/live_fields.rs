@@ -1465,7 +1465,7 @@ impl Operandi {
             .editor
             .scene
             .active()
-            .map(|i| i.mesh.uv_maps.keys().cloned().collect())
+            .map(|i| operandi_core::vertex_map_order::ordered_uv_maps(&i.mesh))
             .unwrap_or_default();
         let available =
             p.extrude_uv_selected && p.extrude_uv_map.as_ref().is_some_and(|n| names.contains(n));

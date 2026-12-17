@@ -112,6 +112,12 @@ pub struct MeshAttributes {
     /// Native version 47.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub current_uv_map: Option<String>,
+    /// The kept order of vertex maps, per kind (`MapKind::word`: "uv",
+    /// "weight" ...): the order a file listed them in, or a person moved
+    /// them to (vertex_map_order.rs, VMO-01..08). Maps it doesn't name come
+    /// after, by name. Native version 144.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub map_order: BTreeMap<String, Vec<String>>,
 }
 impl MeshAttributes {
     pub fn has_typed_data(&self) -> bool {

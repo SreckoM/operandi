@@ -145,7 +145,7 @@ impl Editor {
             // The selection-driven falloffs read the drag's
             // starting mesh and selection (once per drag).
             let prepared = match falloff.as_ref() {
-                Some(f) => f.prepare(&live.base, item_id)?,
+                Some(f) => f.prepare_with_world(&live.base, item_id, || Ok(world))?,
                 None => Default::default(),
             };
             let item = scene.item_mut(item_id).ok_or("Select a mesh")?;

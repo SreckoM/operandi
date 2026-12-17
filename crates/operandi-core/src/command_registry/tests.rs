@@ -269,7 +269,8 @@ fn headless_entries_carry_their_arguments() {
     // operandi.effector.mode / setRest (effector items).
     // Nine operandi.graph.group* commands (node graph 1.3, groups).
     // MDD playback adds operandi.mdd.attach, .relink and .export.
-    assert_eq!(crate::command_exec::specs().count(), 614);
+    // operandi.statistics.move (vertex map order).
+    assert_eq!(crate::command_exec::specs().count(), 615);
 }
 
 #[test]

@@ -316,13 +316,13 @@ fn ng127e_an_output_port_keeps_outside_inputs_with_nothing_feeding_it() {
     assert!(err.contains("inside the group"), "{err}");
     let back = persistence::decode(&persistence::encode(&e.scene).unwrap()).unwrap();
     assert_eq!(back.animation.rig, e.scene.animation.rig);
-    // Saved as version 144; a named port wired on both sides keeps 140.
+    // Saved as version 145; a named port wired on both sides keeps 140.
     let version = |e: &Editor| {
         let saved: serde_json::Value =
             serde_json::from_slice(&persistence::encode(&e.scene).unwrap()).unwrap();
         saved["version"].clone()
     };
-    assert_eq!(version(&e), 144);
+    assert_eq!(version(&e), 145);
     ok(
         &mut e,
         &format!("operandi.graph.groupPortSet group:{id} port:#1 name:Out targets:{{}}"),

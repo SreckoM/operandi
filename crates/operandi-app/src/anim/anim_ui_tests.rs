@@ -845,6 +845,58 @@ fn clicks_on_every_item_transform_label_select_channels() {
     assert_eq!(names(&a), ["pos.X", "pos.Y", "pos.Z"], "{}", a.status);
 }
 
+/// Jason 2026-12-17 (test build 4e8d0e941): a channel row took clicks only
+/// on its label text, so the one-letter "Y" and "Z" rows were hard to hit.
+/// Clicks anywhere in the label box (the area the selection highlight
+/// fills) select, with Shift and Cmd as before (UIC-119).
+#[test]
+fn clicks_anywhere_in_a_channel_label_box_select_it() {
+    let ctx = Context::default();
+    theme::install(&ctx);
+    let (mut a, id) = items_app();
+    crate::ui_inventory::take_rects();
+    frames(&mut a, &ctx, 3);
+    let rects = crate::ui_inventory::take_rects();
+    // Near the box's left end: well clear of the right-aligned letter.
+    let left = |n: &str| {
+        let r = rects
+            .get(&format!("label box {id}:{n}"))
+            .unwrap_or_else(|| panic!("{n}: {:?}", rects.keys()));
+        assert!(r.width() > 20., "{n}: the box is wider than a letter");
+        Pos2::new(r.left() + 3., r.center().y)
+    };
+    let names = |a: &Operandi| {
+        let mut v: Vec<String> = a
+            .editor
+            .anim
+            .selected_channels
+            .iter()
+            .map(|k| k.channel.clone())
+            .collect();
+        v.sort();
+        v
+    };
+    let click = |a: &mut Operandi, p: Pos2, modifiers: Modifiers| {
+        let button = |pressed| Event::PointerButton {
+            pos: p,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers,
+        };
+        let _ = draw_held(a, &ctx, SIZE, vec![Event::PointerMoved(p)], modifiers);
+        let _ = draw_held(a, &ctx, SIZE, vec![button(true)], modifiers);
+        let _ = draw_held(a, &ctx, SIZE, vec![button(false)], modifiers);
+        frames(a, &ctx, 2);
+    };
+    click(&mut a, left("pos.Y"), Modifiers::NONE);
+    assert_eq!(names(&a), ["pos.Y"], "{}", a.status);
+    click(&mut a, left("rot.Z"), Modifiers::COMMAND);
+    assert_eq!(names(&a), ["pos.Y", "rot.Z"], "{}", a.status);
+    click(&mut a, left("pos.X"), Modifiers::NONE);
+    click(&mut a, left("pos.Z"), Modifiers::SHIFT);
+    assert_eq!(names(&a), ["pos.X", "pos.Y", "pos.Z"], "{}", a.status);
+}
+
 /// #705: Playblast's Camera, Size and Format are dropdowns, Frame Numbers
 /// a checkbox and Folder has Browse… under it; OK turns the choices into
 /// the command's argument values.

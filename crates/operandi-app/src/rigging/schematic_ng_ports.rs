@@ -14,6 +14,7 @@
 
 use crate::controls::unavailable::Gate;
 use crate::node_canvas::canvas::BoxFrame;
+use crate::node_canvas::dots::Orientation;
 use crate::node_canvas::model::{
     BoxId, BoxLook, CanvasBox, Display, Port, PortDrag, PortRef, Side, Wire,
 };
@@ -80,10 +81,11 @@ fn instance_box(
     n: usize,
     colour: Color32,
     selected: bool,
-    (vertical, bound): (bool, bool),
+    (orientation, bound): (Orientation, bool),
 ) -> CanvasBox {
     let i = &p.instances[n];
-    let [w, h] = pin_size(&p.name, vertical);
+    let [x, y] = orientation.orient_position([i.x, i.y]);
+    let [w, h] = pin_size(&p.name, orientation == Orientation::Vertical);
     let visuals = ui.visuals();
     let (name, side, drag) = if i.receiving {
         (IN_PORT, Side::Input, PortDrag::None)
@@ -95,7 +97,7 @@ fn instance_box(
         raised: false,
         banks: None,
         id: BoxId::new(graph_ports::instance_key(p.id, n)),
-        rect: [i.x, i.y, w, h],
+        rect: [x, y, w, h],
         ports: vec![Port {
             shape: Default::default(),
             name: name.to_owned(),
@@ -143,7 +145,9 @@ fn pin_size(name: &str, vertical: bool) -> [f32; 2] {
     let text = CHAR_W * name.chars().count() as f32;
     let ring = RING_RADIUS + RING_GLOBAL;
     if vertical {
-        [text.max(2. * ring), ring + LABEL_GAP + LABEL_SIZE]
+        // The dashed link starts at the label end of the box. Leave room
+        // for the font's line height and a gap before that edge.
+        [text.max(2. * ring), ring + LABEL_SIZE + 2. * LABEL_GAP]
     } else {
         [ring + LABEL_GAP + text, BOX_H]
     }
@@ -163,7 +167,7 @@ pub(super) fn add_instances(
     view: &PageView,
     page: PageId,
     selected: &std::collections::BTreeSet<String>,
-    (vertical, links, hovered): (bool, bool, Option<u64>),
+    (orientation, links, hovered): (Orientation, bool, Option<u64>),
     built: &mut super::schematic_canvas::RigModel,
 ) {
     let PageId::Saved(ws) = page else {
@@ -213,7 +217,7 @@ pub(super) fn add_instances(
             built
                 .model
                 .boxes
-                .push(instance_box(ui, p, n, colour, picked, (vertical, bound)));
+                .push(instance_box(ui, p, n, colour, picked, (orientation, bound)));
             let mut drawn: Vec<(String, PortRef, PortRef)> = vec![];
             let mut wire = |id: String, from: PortRef, to: PortRef| drawn.push((id, from, to));
             if i.receiving && source.is_some() && shown(&p.node) {
@@ -451,7 +455,9 @@ impl Operandi {
         let name = graph_ports::default_name(&self.editor.scene, &from.node.0, &from.port);
         self.schematic.port_draft = Some(PortDraft {
             from: from.clone(),
-            at: [at.x.round(), (at.y - BOX_H / 2.).round()],
+            at: self
+                .schematic_orientation()
+                .orient_position([at.x.round(), (at.y - BOX_H / 2.).round()]),
             screen,
             name,
             global: false,
@@ -612,7 +618,9 @@ impl Operandi {
         let at = t.to_page(screen);
         self.schematic.port_choice = Some(PortChoice {
             to: to.clone(),
-            at: [at.x.round(), (at.y - BOX_H / 2.).round()],
+            at: self
+                .schematic_orientation()
+                .orient_position([at.x.round(), (at.y - BOX_H / 2.).round()]),
             screen,
             search: String::new(),
         });

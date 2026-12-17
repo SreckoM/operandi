@@ -151,10 +151,8 @@ pub fn target_uv_map(mesh: &Mesh, preferred: Option<&str>) -> String {
     if mesh.uv_maps.contains_key(DEFAULT_UV_MAP) || mesh.uv_maps.is_empty() {
         return DEFAULT_UV_MAP.into();
     }
-    mesh.uv_maps
-        .keys()
-        .next()
-        .cloned()
+    // VMO-05: the first map in list order.
+    crate::scene_items::vertex_map_order::first_uv_map(mesh)
         .unwrap_or_else(|| DEFAULT_UV_MAP.into())
 }
 

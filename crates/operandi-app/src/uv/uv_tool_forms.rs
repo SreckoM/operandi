@@ -38,7 +38,7 @@ fn map_field(
     let mesh = app.editor.scene.active().map(|i| i.mesh.clone());
     let mut names: Vec<String> = mesh
         .as_ref()
-        .map(|m| m.uv_maps.keys().cloned().collect())
+        .map(|m| operandi_core::vertex_map_order::ordered_uv_maps(m))
         .unwrap_or_default();
     let fresh = mesh
         .as_ref()

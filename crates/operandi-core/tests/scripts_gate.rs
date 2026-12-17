@@ -147,7 +147,15 @@ fn merge_check_locked_plan(vars: &[(&str, &str)]) -> String {
         .env("OPERANDI_MERGE_CHECK_PLAN", "1")
         .env("OPERANDI_SPECS", &dir)
         .env_remove("OPERANDI_MERGE_CHECK_QUICK")
-        .env_remove("OPERANDI_MERGE_CHECK_SCOPE");
+        .env_remove("OPERANDI_MERGE_CHECK_SCOPE")
+        // A merge check runs this test with these set for its own train
+        // (OPERANDI_MERGE_CHECK_COMMIT names a branch this checkout may not
+        // have), so the inner run must not inherit them.
+        .env_remove("OPERANDI_MERGE_CHECK_COMMIT")
+        .env_remove("OPERANDI_MERGE_CHECK_TRAIN")
+        .env_remove("OPERANDI_MERGE_CHECK_ALL")
+        .env_remove("OPERANDI_MERGE_CHECK_FORCE")
+        .env_remove("OPERANDI_MERGE_CHECK_MAX");
     for (key, value) in vars {
         cmd.env(key, value);
     }

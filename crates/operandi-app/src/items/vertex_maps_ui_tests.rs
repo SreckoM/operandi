@@ -1,7 +1,7 @@
 //! The Vertex Maps panel (#147): the list by kind, selecting, renaming
 //! and deleting maps, and closed groups.
 use crate::tests::{draw, pointer};
-use crate::tree_list::{ClickHow, TreeEvent};
+use crate::tree_list::{ClickHow, DropAt, TreeEvent};
 use crate::vertex_maps_ui::{Entry, VertexMapsPanel, entries};
 use crate::*;
 use operandi_core::statistics::MapKind;
@@ -181,4 +181,63 @@ fn the_disclosure_closes_and_opens_a_kind() {
     assert!(panel.closed.contains(&MapKind::Weight));
     a.vertex_maps_event(&mut panel, &list, event());
     assert!(panel.closed.is_empty());
+}
+
+/// The weight maps as the list shows them.
+fn weights(a: &Operandi) -> Vec<String> {
+    list(a)
+        .into_iter()
+        .filter_map(|e| match e {
+            Entry::Map(MapKind::Weight, n) => Some(n),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn dragging_a_map_within_its_group_reorders_it_one_undo_step() {
+    // VMO-04 / UIC-143.
+    let ctx = Context::default();
+    let mut a = app(&ctx);
+    assert_eq!(weights(&a), ["Bend", "Mask"]);
+    let list = list(&a);
+    let mask = key_of(&a, &Entry::Map(MapKind::Weight, "Mask".into()));
+    let bend = key_of(&a, &Entry::Map(MapKind::Weight, "Bend".into()));
+    let steps = a.editor.history.undo.len();
+    let mut panel = VertexMapsPanel::default();
+    let drop = |at| TreeEvent::Drop {
+        keys: vec![mask],
+        at,
+        alt: false,
+    };
+    a.vertex_maps_event(&mut panel, &list, drop(DropAt::Before(bend)));
+    assert_eq!(weights(&a), ["Mask", "Bend"], "{}", a.status);
+    assert_eq!(a.editor.history.undo.len(), steps + 1);
+    a.run(Command::Undo);
+    assert_eq!(weights(&a), ["Bend", "Mask"]);
+    // Onto a map of another kind, or the group row: nothing moves.
+    let iris = key_of(&a, &Entry::Map(MapKind::Uv, "Iris".into()));
+    let group = key_of(&a, &Entry::Group(MapKind::Weight));
+    a.vertex_maps_event(&mut panel, &list, drop(DropAt::Before(iris)));
+    a.vertex_maps_event(&mut panel, &list, drop(DropAt::On(group)));
+    assert_eq!(weights(&a), ["Bend", "Mask"]);
+    assert_eq!(a.editor.history.undo.len(), steps, "no new undo step");
+}
+
+#[test]
+fn drop_places_count_the_moved_map_out_first() {
+    use crate::vertex_maps_ui::drop_place;
+    let list = vec![
+        Entry::Group(MapKind::Uv),
+        Entry::Map(MapKind::Uv, "A".into()),
+        Entry::Map(MapKind::Uv, "B".into()),
+        Entry::Map(MapKind::Uv, "C".into()),
+    ];
+    let to = |key, at| drop_place(&list, key, &at).map(|(_, _, i)| i);
+    // A after C: last. C before A: first. Next to itself: no move.
+    assert_eq!(to(1, DropAt::After(3)), Some(2));
+    assert_eq!(to(3, DropAt::Before(1)), Some(0));
+    assert_eq!(to(1, DropAt::Before(2)), None);
+    assert_eq!(to(2, DropAt::After(1)), None);
+    assert_eq!(to(1, DropAt::End), None);
 }

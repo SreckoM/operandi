@@ -107,6 +107,7 @@ fn attributes_subset(
         // Whole-mesh records of the source, not carried (MC-Q4).
         solid_sketch: _,
         current_uv_map: _,
+        map_order,
     } = a;
     let (creases, edge_sets) = edge_records(a, id, edges);
     MeshAttributes {
@@ -148,6 +149,8 @@ fn attributes_subset(
         degenerate_faces: polygons(degenerate_faces, whole),
         solid_sketch: None,
         current_uv_map: None,
+        // The part keeps its maps' order (VMO-01).
+        map_order: map_order.clone(),
     }
 }
 

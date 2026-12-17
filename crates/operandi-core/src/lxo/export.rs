@@ -101,8 +101,9 @@ struct Layer {
     polygons: Vec<Vec<u32>>,
     /// Per kept polygon: (material label, part label).
     labels: Vec<(Option<String>, Option<String>)>,
-    /// Map name → per kept polygon, per corner UV.
-    uvs: BTreeMap<String, Vec<Vec<Option<DVec2>>>>,
+    /// Map name and, per kept polygon, per corner UV; in the mesh's kept
+    /// map order (VMO-02).
+    uvs: Vec<(String, Vec<Vec<Option<DVec2>>>)>,
 }
 
 fn layer(name: &str, mesh: &Mesh, notes: &mut Vec<String>) -> Result<Layer> {
@@ -167,12 +168,13 @@ fn layer(name: &str, mesh: &Mesh, notes: &mut Vec<String>) -> Result<Layer> {
             points.push(mesh.vertices[i]);
         }
     }
-    let mut uvs = BTreeMap::new();
-    for (map, values) in &mesh.uv_maps {
-        uvs.insert(
-            text(map),
+    let mut uvs = Vec::new();
+    for map in crate::scene_items::vertex_map_order::ordered_uv_maps(mesh) {
+        let values = &mesh.uv_maps[&map];
+        uvs.push((
+            text(&map),
             kept.iter().map(|&f| values[f].clone()).collect::<Vec<_>>(),
-        );
+        ));
     }
     Ok(Layer {
         name: text(name),

@@ -9,7 +9,8 @@
 //! What's written: one `Model` + `Geometry` per visible mesh item, with
 //! the world transform baked into the points like the other flat writers,
 //! polygons kept as n-gons, per-corner normals (the viewport's smoothing),
-//! the first UV map as `Texture`, per-polygon smoothing flags and one
+//! UV maps (one as `Texture`; two or more as named UV sets in the mesh's
+//! kept order, VMO-02), per-polygon smoothing flags and one
 //! `Material` (Phong, diffuse colour) per polygon tag. Coordinates are
 //! metres with `UnitScaleFactor` 100 (FBX counts in centimetres), Y up.
 //! Polylines, cameras, lights, hierarchy and animation are not written.
@@ -209,8 +210,9 @@ fn geometry_node(m: &WorldMesh, faces: &[usize], geometry_id: i64) -> Result<(No
     }
     let mut index = Vec::new();
     let mut corner_normal = Vec::new();
-    let mut uv_values = Vec::new();
-    let mut uv_index = Vec::new();
+    let sets = uv_sets(m);
+    let mut uv_values = vec![Vec::new(); sets.len()];
+    let mut uv_index = vec![Vec::new(); sets.len()];
     let mut smoothing = Vec::new();
     let mut slots: Vec<String> = Vec::new();
     let mut face_slot = Vec::new();
@@ -226,13 +228,13 @@ fn geometry_node(m: &WorldMesh, faces: &[usize], geometry_id: i64) -> Result<(No
                 .copied()
                 .unwrap_or_default();
             corner_normal.extend([nn.x, nn.y, nn.z]);
-            if let Some(uvs) = &m.uvs {
-                let uv = uvs
+            for (s, (_, rows)) in sets.iter().enumerate() {
+                let uv = rows
                     .get(f)
                     .and_then(|u| u.get(c).copied().flatten())
                     .unwrap_or_default();
-                uv_index.push((uv_values.len() / 2) as i32);
-                uv_values.extend([uv.x, uv.y]);
+                uv_index[s].push((uv_values[s].len() / 2) as i32);
+                uv_values[s].extend([uv.x, uv.y]);
             }
         }
         smoothing.push(i32::from(face.smooth));
@@ -276,23 +278,9 @@ fn geometry_node(m: &WorldMesh, faces: &[usize], geometry_id: i64) -> Result<(No
             .child(single("ReferenceInformationType", Prop::str("Direct")))
             .child(single("Smoothing", Prop::I32s(smoothing))),
     );
-    let has_uv = m.uvs.is_some();
-    if has_uv {
-        geometry.add(
-            Node::with("LayerElementUV", vec![Prop::I32(0)])
-                .child(single("Version", Prop::I32(101)))
-                .child(single("Name", Prop::str(super::UV_MAP)))
-                .child(single(
-                    "MappingInformationType",
-                    Prop::str("ByPolygonVertex"),
-                ))
-                .child(single(
-                    "ReferenceInformationType",
-                    Prop::str("IndexToDirect"),
-                ))
-                .child(single("UV", Prop::F64s(uv_values)))
-                .child(single("UVIndex", Prop::I32s(uv_index))),
-        );
+    let set_names: Vec<&str> = sets.iter().map(|(n, _)| n.as_str()).collect();
+    for (s, (values, index)) in uv_values.into_iter().zip(uv_index).enumerate() {
+        geometry.add(uv_element(s as i32, set_names[s], values, index));
     }
     geometry.add(
         Node::with("LayerElementMaterial", vec![Prop::I32(0)])
@@ -314,12 +302,60 @@ fn geometry_node(m: &WorldMesh, faces: &[usize], geometry_id: i64) -> Result<(No
         .child(single("Version", Prop::I32(100)))
         .child(element("LayerElementNormal"))
         .child(element("LayerElementSmoothing"));
-    if has_uv {
+    if !sets.is_empty() {
         layer = layer.child(element("LayerElementUV"));
     }
     layer = layer.child(element("LayerElementMaterial"));
     geometry.add(layer);
+    // Each later UV set in a layer of its own, as FBX readers expect.
+    for s in 1..sets.len() as i32 {
+        geometry.add(
+            Node::with("Layer", vec![Prop::I32(s)])
+                .child(single("Version", Prop::I32(100)))
+                .child(
+                    Node::new("LayerElement")
+                        .child(single("Type", Prop::str("LayerElementUV")))
+                        .child(single("TypedIndex", Prop::I32(s))),
+                ),
+        );
+    }
     Ok((geometry, slots))
+}
+
+/// The UV sets to write, in order: with two or more UV maps every map by
+/// its name in the mesh's kept order (VMO-02); otherwise the export's one
+/// texture map as `Texture`, as before.
+fn uv_sets(m: &WorldMesh) -> Vec<(String, &Vec<Vec<Option<glam::DVec2>>>)> {
+    if m.mesh.uv_maps.len() > 1 {
+        return crate::scene_items::vertex_map_order::ordered_uv_maps(&m.mesh)
+            .into_iter()
+            .filter_map(|n| {
+                let rows = m.mesh.uv_maps.get(&n)?;
+                Some((n, rows))
+            })
+            .collect();
+    }
+    m.uvs
+        .iter()
+        .map(|rows| (super::UV_MAP.to_owned(), rows))
+        .collect()
+}
+
+/// One `LayerElementUV` node: per-corner coordinates by index.
+fn uv_element(index: i32, name: &str, values: Vec<f64>, uv_index: Vec<i32>) -> Node {
+    Node::with("LayerElementUV", vec![Prop::I32(index)])
+        .child(single("Version", Prop::I32(101)))
+        .child(single("Name", Prop::str(name)))
+        .child(single(
+            "MappingInformationType",
+            Prop::str("ByPolygonVertex"),
+        ))
+        .child(single(
+            "ReferenceInformationType",
+            Prop::str("IndexToDirect"),
+        ))
+        .child(single("UV", Prop::F64s(values)))
+        .child(single("UVIndex", Prop::I32s(uv_index)))
 }
 
 fn model_node(m: &WorldMesh, model_id: i64) -> Node {

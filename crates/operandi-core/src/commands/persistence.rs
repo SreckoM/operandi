@@ -23,11 +23,11 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // main's 97 (stack rows), 99 (generators) and 100.
 const CURRENT_VERSION: u32 = GROUP_PORT_SIDES_VERSION;
 
-/// Version 144: group ports wired on one side and named after their
+/// Version 145: group ports wired on one side and named after their
 /// wires (`GroupPort::targets`, an empty `GroupPort::name`;
 /// graph_group_ports.rs, NG-127e). Older builds refuse the unknown field
 /// and the missing name; a scene without any keeps its older number.
-const GROUP_PORT_SIDES_VERSION: u32 = 144;
+const GROUP_PORT_SIDES_VERSION: u32 = 145;
 
 fn has_group_port_sides(scene: &Scene) -> bool {
     scene
@@ -37,6 +37,19 @@ fn has_group_port_sides(scene: &Scene) -> bool {
         .iter()
         .flat_map(|g| &g.ports)
         .any(|p| p.name.is_empty() || !p.targets.is_empty())
+}
+
+/// Version 144: meshes keep their vertex maps' order
+/// (`MeshAttributes::map_order`, vertex_map_order.rs). Older builds refuse
+/// the unknown field; a scene whose maps are all in name order keeps its
+/// older number.
+const MAP_ORDER_VERSION: u32 = 144;
+
+fn has_map_order(scene: &Scene) -> bool {
+    scene
+        .items
+        .iter()
+        .any(|i| !i.mesh.attributes.map_order.is_empty())
 }
 
 /// Version 143: Layout Repeat and Reset can take effect at the last
@@ -1613,8 +1626,9 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 46] = [
+    let checks: [(VersionCheck, u32); 47] = [
         (has_group_port_sides, GROUP_PORT_SIDES_VERSION),
+        (has_map_order, MAP_ORDER_VERSION),
         (has_layout_boundary, LAYOUT_BOUNDARY_VERSION),
         (has_bezier_time, BEZIER_TIME_VERSION),
         (has_effector_settings, EFFECTOR_SETTINGS_VERSION),
@@ -2465,6 +2479,11 @@ fn check_features_from_120(doc: &Document) -> Result<()> {
     if doc.version < GROUP_PORT_SIDES_VERSION && has_group_port_sides(&doc.scene) {
         return Err(format!(
             "Group ports wired on one side require native version {GROUP_PORT_SIDES_VERSION}"
+        ));
+    }
+    if doc.version < MAP_ORDER_VERSION && has_map_order(&doc.scene) {
+        return Err(format!(
+            "Vertex map order requires native version {MAP_ORDER_VERSION}"
         ));
     }
     if doc.version < LAYOUT_BOUNDARY_VERSION && has_layout_boundary(&doc.scene) {

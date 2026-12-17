@@ -175,7 +175,13 @@ impl Editor {
         // with its own message.
         if t.is_primitive() {
             self.scene.world_to_local(item.id)?;
-        } else if !item_transform && self.scene.world_matrix(item.id)?.determinant() == 0. {
+        } else if !item_transform
+            && self
+                .component_pivot_scene(&self.scene, t)
+                .world_matrix(item.id)?
+                .determinant()
+                == 0.
+        {
             return Err("Component tools need an invertible item transform".into());
         }
         // Move/Rotate/Scale also work on loose points (FAL-O weights are

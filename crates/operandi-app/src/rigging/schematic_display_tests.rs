@@ -264,3 +264,66 @@ fn ng44_the_flow_is_a_preference_and_its_command_says_which_way() {
         rig.s.a.status
     );
 }
+
+#[test]
+fn schematic_flow_buttons_turn_the_connected_layout() {
+    let mut rig = Rig::compact();
+    let before = rig.s.a.editor.scene.animation.rig.clone();
+    let undo_steps = rig.s.a.editor.history.undo.len();
+    let (source, target) = (rig.item(0), rig.piece_key());
+    let separation = |rig: &mut Rig| rig.middle_of(&target) - rig.middle_of(&source);
+    let horizontal = separation(&mut rig);
+    assert!(horizontal.x > horizontal.y.abs(), "{horizontal:?}");
+
+    for (arrow, value) in [("↓", "vertical"), ("→", "horizontal")] {
+        let at = rig
+            .texts()
+            .into_iter()
+            .find(|(t, _)| t == arrow)
+            .expect("flow button")
+            .1
+            .center();
+        rig.frame(vec![Event::PointerMoved(at)]);
+        rig.frame(vec![button(at, LEFT, true, Modifiers::NONE)]);
+        let (_, lines) = rig.frame(vec![button(at, LEFT, false, Modifiers::NONE)]);
+        assert!(lines.contains(&format!("operandi.graph.orientation value:{value}")));
+
+        let delta = separation(&mut rig);
+        if value == "vertical" {
+            assert!(
+                delta.y > delta.x.abs(),
+                "Expected downward flow, got {delta:?}"
+            );
+        } else {
+            assert_eq!(delta, horizontal);
+        }
+        assert_eq!(rig.s.a.editor.scene.animation.rig, before);
+        assert_eq!(rig.s.a.editor.history.undo.len(), undo_steps);
+    }
+}
+
+#[test]
+fn schematic_flow_buttons_keep_vertical_drags_in_layout_coordinates() {
+    let mut rig = Rig::compact();
+    let piece = rig.piece_key();
+    let page = rig.s.a.schematic.page.expect("a page");
+    let before = rig.s.a.schematic_page(page).positions[&piece];
+    rig.s.a.execute("operandi.graph.orientation value:vertical");
+    let from = rig.middle_of(&piece);
+    let to = from + vec2(40., 0.);
+    for events in [
+        vec![Event::PointerMoved(from)],
+        vec![button(from, LEFT, true, Modifiers::NONE)],
+        vec![Event::PointerMoved(from + vec2(FIRST_STEP, 0.))],
+        vec![Event::PointerMoved(to)],
+        vec![button(to, LEFT, false, Modifiers::NONE)],
+        vec![],
+    ] {
+        rig.frame(events);
+    }
+    assert_eq!(rig.middle_of(&piece), to);
+    assert_eq!(
+        rig.s.a.schematic_page(page).positions[&piece],
+        [before[0], before[1] + 40.]
+    );
+}

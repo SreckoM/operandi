@@ -224,6 +224,7 @@ fn carried_attributes(
         degenerate_faces,
         solid_sketch,
         current_uv_map,
+        map_order,
     } = a;
     // Corner data first, in this order: a refusal names the first map that
     // can't follow, as before.
@@ -284,6 +285,7 @@ fn carried_attributes(
         // Whole-mesh records stay with the mesh.
         solid_sketch: solid_sketch.clone(),
         current_uv_map: current_uv_map.clone(),
+        map_order: map_order.clone(),
     };
     carry_points(&mut out, points);
     Ok(out)

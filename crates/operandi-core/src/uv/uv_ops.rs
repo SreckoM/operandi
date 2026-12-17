@@ -1737,6 +1737,8 @@ pub fn merge_maps(mesh: &mut Mesh, names: &[String]) -> Result<()> {
         mesh.uv_maps.remove(name);
         mesh.attributes.point_uvs.remove(name);
         mesh.attributes.uv_records.remove(name);
+        let uv = crate::statistics::MapKind::Uv;
+        crate::scene_items::vertex_map_order::forget(&mut mesh.attributes, uv, name);
     }
     mesh.attributes.point_uvs.remove(&names[0]);
     mesh.attributes.uv_records.remove(&names[0]);

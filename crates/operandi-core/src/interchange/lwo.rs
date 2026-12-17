@@ -1210,6 +1210,32 @@ fn base_mesh(
     mesh
 }
 
+/// The mesh keeps its maps in the order the layer lists them (VMO-02),
+/// under the names `add` gave them.
+fn record_map_order(mesh: &mut Mesh, maps: &[(([u8; 4], String), VMap)]) {
+    use crate::statistics::MapKind;
+    let listed: Vec<(MapKind, String)> = maps
+        .iter()
+        .filter_map(|((kind, name), _)| {
+            let k = match kind {
+                b"TXUV" => MapKind::Uv,
+                b"WGHT" => MapKind::Weight,
+                b"MORF" | b"SPOT" => MapKind::Morph,
+                b"RGB " | b"RGBA" => MapKind::Color,
+                b"NORM" => MapKind::Normal,
+                _ => return None,
+            };
+            let label = match (name.is_empty(), k) {
+                (false, _) => name.clone(),
+                (true, MapKind::Uv) => UV_MAP.to_owned(),
+                (true, _) => id_text(kind),
+            };
+            Some((k, label))
+        })
+        .collect();
+    crate::scene_items::vertex_map_order::record_file_orders(mesh, &listed);
+}
+
 fn kept_points<'m>(map: &'m VMap, remap: &[u32]) -> BTreeMap<u32, &'m Vec<f64>> {
     map.points
         .iter()
@@ -1397,6 +1423,7 @@ impl Maps<'_> {
         if let Some(uv) = first_uv {
             mesh.attributes.current_uv_map = Some(uv);
         }
+        record_map_order(mesh, &layer.maps);
     }
 }
 

@@ -155,6 +155,58 @@ fn ng164_a_click_on_empty_space_drops_the_nodes_and_their_items_in_one_step() {
 }
 
 #[test]
+fn schematic_add_modifier_without_selected_item() {
+    use eframe::egui::epaint::Shape;
+
+    for select_math in [false, true] {
+        let mut rig = Rig::new();
+        let piece = rig.piece_key();
+        let page = rig.s.a.schematic.page.unwrap();
+        let empty = rig.below_right(&piece);
+        rig.click_at(empty);
+        if select_math {
+            let math = rig.on_node(&piece);
+            rig.click_at(math);
+        }
+        assert!(rig.s.a.editor.scene.selected_items().is_empty());
+        let selection = if select_math {
+            BTreeSet::from([piece])
+        } else {
+            BTreeSet::new()
+        };
+        assert_eq!(rig.selected(), selection);
+
+        for text in ["Add ▾", "Clamp"] {
+            let (shapes, _) = rig.frame(vec![]);
+            let center = shapes
+                .iter()
+                .find_map(|s| match s {
+                    Shape::Text(t) if t.galley.text() == text => {
+                        Some(t.galley.rect.translate(t.pos.to_vec2()).center())
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| {
+                    panic!("{text} should be available with {selection:?} selected")
+                });
+            rig.click_at(center);
+        }
+
+        let added = rig.s.a.editor.scene.animation.rig.pieces.last().unwrap();
+        assert_eq!(added.kind, "mod.clamp");
+        let key = format!("piece:{}", added.id);
+        let view = rig.s.a.schematic_page(page);
+        assert!(view.saved.contains(&key));
+        assert!(
+            view.schematic
+                .wires
+                .iter()
+                .all(|w| w.from != key && w.to != key)
+        );
+    }
+}
+
+#[test]
 fn ng210_dragging_a_selected_node_moves_the_selection_in_one_undo_step() {
     let mut rig = Rig::new();
     let (piece, item) = (rig.piece_key(), rig.item(2));

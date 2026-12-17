@@ -55,6 +55,16 @@ pub(super) const COMMANDS: &[Entry] = &[
         .args(&[arg("row", TEXT, N)])
         .undo()
         .example("operandi.statistics.delete polygons.set:Top"),
+    script("operandi.statistics.move", Selection, "Moves a vertex map to a new place in its kind's list; files keep the order.")
+        .operandi()
+        .on_editor(
+            "Move a vertex map row to place index: (0 = first) among its kind's maps, one undo step.",
+            STATS_MOVE_ARGS,
+            crate::statistics_edit::run_command,
+        )
+        .args(&[arg("row", TEXT, N), arg("index", INT, N)])
+        .undo()
+        .example("operandi.statistics.move vertices.map:uv:Lightmap index:0"),
     script("operandi.statistics.paste", Selection, "Pastes a copied selection set (adds members) or vertex map (overwrites values) onto another.")
         .operandi()
         .on_editor(

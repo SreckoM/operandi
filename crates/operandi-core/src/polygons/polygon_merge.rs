@@ -294,6 +294,93 @@ fn face_rows<T: Clone>(rows: &[T], origins: &[FaceMergeOrigin]) -> Vec<T> {
         .collect()
 }
 
+/// The output polygons, one per origin (split out of `remap_mesh`).
+fn merged_faces(faces: &[Face], origins: &[FaceMergeOrigin]) -> Vec<Face> {
+    origins
+        .iter()
+        .map(|o| match o {
+            FaceMergeOrigin::Retained(f) => faces[*f].clone(),
+            FaceMergeOrigin::Merged { sources, corners } => {
+                let Face {
+                    vertices: _,
+                    uv: _,
+                    material,
+                    smooth,
+                    part,
+                    material_label,
+                } = &faces[sources[0]];
+                Face {
+                    vertices: corners.iter().map(|&(f, c)| faces[f].vertices[c]).collect(),
+                    // Presence is common to all sources (`require_lossless`).
+                    uv: corners
+                        .iter()
+                        .map(|&(f, c)| faces[f].uv.as_ref().map(|uv| uv[c]))
+                        .collect(),
+                    material: material.clone(),
+                    smooth: *smooth,
+                    part: part.clone(),
+                    material_label: material_label.clone(),
+                }
+            }
+        })
+        .collect()
+}
+
+/// Typed maps with their corner rows through `origins` (split out of
+/// `remap_mesh`).
+fn remapped_typed_maps(
+    typed_maps: &BTreeMap<String, TypedMap>,
+    origins: &[FaceMergeOrigin],
+) -> BTreeMap<String, TypedMap> {
+    typed_maps
+        .iter()
+        .map(|(name, map)| {
+            let TypedMap {
+                kind,
+                dimension,
+                zero_default,
+                points,
+                corners,
+            } = map;
+            let corners = if corners.is_empty() {
+                Vec::new()
+            } else {
+                corner_rows(corners, origins)
+            };
+            (
+                name.clone(),
+                TypedMap {
+                    kind: kind.clone(),
+                    dimension: *dimension,
+                    zero_default: *zero_default,
+                    points: points.clone(),
+                    corners,
+                },
+            )
+        })
+        .collect()
+}
+
+/// Polygon sets with each member at its output polygons (split out of
+/// `remap_mesh`).
+fn remapped_polygon_sets(
+    polygon_sets: &BTreeMap<String, BTreeSet<u32>>,
+    origins: &[FaceMergeOrigin],
+) -> BTreeMap<String, BTreeSet<u32>> {
+    polygon_sets
+        .iter()
+        .map(|(name, set)| {
+            let members = origins
+                .iter()
+                .enumerate()
+                .filter(|(_, o)| set.contains(&(face_source(o) as u32)))
+                .map(|(i, _)| i as u32)
+                .collect();
+            (name.clone(), members)
+        })
+        .collect()
+}
+
 /// Rebuild every face/corner/edge-indexed authored datum through `origins`.
 /// The destructuring is deliberately exhaustive: a new attribute class fails
 /// to compile here until its Merge mapping is decided.
@@ -331,74 +418,11 @@ fn remap_mesh(
         degenerate_faces,
         solid_sketch,
         current_uv_map,
+        map_order,
     } = &**attributes;
-    let out_faces: Vec<Face> = origins
-        .iter()
-        .map(|o| match o {
-            FaceMergeOrigin::Retained(f) => faces[*f].clone(),
-            FaceMergeOrigin::Merged { sources, corners } => {
-                let Face {
-                    vertices: _,
-                    uv: _,
-                    material,
-                    smooth,
-                    part,
-                    material_label,
-                } = &faces[sources[0]];
-                Face {
-                    vertices: corners.iter().map(|&(f, c)| faces[f].vertices[c]).collect(),
-                    // Presence is common to all sources (`require_lossless`).
-                    uv: corners
-                        .iter()
-                        .map(|&(f, c)| faces[f].uv.as_ref().map(|uv| uv[c]))
-                        .collect(),
-                    material: material.clone(),
-                    smooth: *smooth,
-                    part: part.clone(),
-                    material_label: material_label.clone(),
-                }
-            }
-        })
-        .collect();
-    let typed_maps: BTreeMap<String, TypedMap> = typed_maps
-        .iter()
-        .map(|(name, map)| {
-            let TypedMap {
-                kind,
-                dimension,
-                zero_default,
-                points,
-                corners,
-            } = map;
-            let corners = if corners.is_empty() {
-                Vec::new()
-            } else {
-                corner_rows(corners, origins)
-            };
-            (
-                name.clone(),
-                TypedMap {
-                    kind: kind.clone(),
-                    dimension: *dimension,
-                    zero_default: *zero_default,
-                    points: points.clone(),
-                    corners,
-                },
-            )
-        })
-        .collect();
-    let polygon_sets: BTreeMap<String, BTreeSet<u32>> = polygon_sets
-        .iter()
-        .map(|(name, set)| {
-            let members = origins
-                .iter()
-                .enumerate()
-                .filter(|(_, o)| set.contains(&(face_source(o) as u32)))
-                .map(|(i, _)| i as u32)
-                .collect();
-            (name.clone(), members)
-        })
-        .collect();
+    let out_faces = merged_faces(faces, origins);
+    let typed_maps = remapped_typed_maps(typed_maps, origins);
+    let polygon_sets = remapped_polygon_sets(polygon_sets, origins);
     // Exceptional uses on selected faces are refused before remapping; the
     // others follow their retained face's compacted index.
     let mut edge_uses = BTreeMap::new();
@@ -414,6 +438,7 @@ fn remap_mesh(
         attributes: (MeshAttributes {
             solid_sketch: solid_sketch.clone(),
             current_uv_map: current_uv_map.clone(),
+            map_order: map_order.clone(),
             typed_maps,
             vertex_sets: vertex_sets.clone(),
             // Points keep their numbers; edges the edit removed leave their

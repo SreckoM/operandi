@@ -593,7 +593,8 @@ fn mesh_geometry(scene: &crate::Scene, item: &crate::Item) -> Map<String, Value>
         None => cage,
     };
     let normals = crate::shading::mesh_corner_normals(mesh, &scene.smoothing);
-    let first_map = mesh.uv_maps.values().next();
+    let first_map = crate::scene_items::vertex_map_order::first_uv_map_name(mesh)
+        .and_then(|n| mesh.uv_maps.get(n));
     let has_uvs = first_map.is_some() || mesh.faces.iter().any(|f| f.uv.is_some());
     let mut uvs: Vec<[f64; 2]> = Vec::new();
     let mut corner_normals: Vec<[f64; 3]> = Vec::new();

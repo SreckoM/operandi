@@ -40,7 +40,7 @@ impl Pictures {
                 | Expr::DistanceTo(_)
                 | Expr::LocatorIncidence(_) => {}
                 Expr::MeshUv { map, .. } => {
-                    let first = mesh.uv_maps.keys().next().map(String::as_str);
+                    let first = crate::scene_items::vertex_map_order::first_uv_map_name(mesh);
                     if map.as_deref().or(first) != Some(job.uv_map) {
                         return Err("The shader reads a different UV map from the bake".into());
                     }

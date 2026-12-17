@@ -1359,6 +1359,11 @@ struct PatchUv {
     map: Option<String>,
 }
 
+/// The mesh's first UV map in list order (VMO-05).
+fn first_uv_rows(m: &Mesh) -> Option<&Vec<Vec<Option<glam::DVec2>>>> {
+    operandi_core::vertex_map_order::first_uv_map_name(m).and_then(|n| m.uv_maps.get(n))
+}
+
 /// The UV map `uv_rows` reads for polygon `f`, when it is a named one.
 fn uv_map_name<'m>(program: Option<&Instance>, m: &'m Mesh, f: usize) -> Option<&'m str> {
     let p = program?;
@@ -1366,7 +1371,8 @@ fn uv_map_name<'m>(program: Option<&Instance>, m: &'m Mesh, f: usize) -> Option<
         Some(name) if name == operandi_core::texture_locator::IMPLICIT_UV_MAP => None,
         Some(name) => m.uv_maps.get_key_value(name).map(|(k, _)| k.as_str()),
         None if m.faces[f].uv.is_some() => None,
-        None => m.uv_maps.keys().next().map(String::as_str),
+        // VMO-05: the first map in list order.
+        None => operandi_core::vertex_map_order::first_uv_map_name(m),
     }
 }
 
@@ -5760,7 +5766,8 @@ impl Resident {
 /// sides has coordinates in the map, or its sides disagree. Operandi keeps
 /// no separate seam data, so this is the seam.
 pub fn uv_seams(mesh: &Mesh) -> Vec<(u32, u32)> {
-    let map = mesh.uv_maps.values().next();
+    let map =
+        operandi_core::vertex_map_order::first_uv_map_name(mesh).and_then(|n| mesh.uv_maps.get(n));
     let uv = |f: usize, c: usize| -> Option<glam::DVec2> {
         match map {
             Some(rows) => rows.get(f).and_then(|r| r.get(c).copied().flatten()),
@@ -5885,7 +5892,7 @@ fn uv_rows<'m>(program: Option<&Instance>, m: &'m Mesh, f: usize) -> Option<UvRo
         Some(name) => UvRows::Map(m.uv_maps.get(name)?.get(f)?),
         None => match &m.faces[f].uv {
             Some(own) => UvRows::Own(own),
-            None => UvRows::Map(m.uv_maps.values().next()?.get(f)?),
+            None => UvRows::Map(first_uv_rows(m)?.get(f)?),
         },
     })
 }

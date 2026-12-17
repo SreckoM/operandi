@@ -526,7 +526,7 @@ pub(super) const COMMANDS: &[Entry] = &[
             jopt("inputs", "string", "Inputs, name=item:channel, comma separated."),
             jopt("expr", "string", "Expression text."),
             jopt("op", "string", "Math operation."),
-            jopt("item", "integer", "Item it belongs to when it has no output yet."),
+            jopt("item", "integer", "Item it belongs to before its output is wired. Defaults to the selected item. Use 0 to add it without an item."),
         ],
             crate::rig_commands::run,
         )
