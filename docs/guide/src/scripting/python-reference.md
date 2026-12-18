@@ -168,6 +168,7 @@ These commands answer a question and change nothing. Ask them with `operandi.que
 | `operandi.shader.tree` | Reads the Shader Tree's layers as JSON, top row first: id (layer), parent, depth, name, type, enable, library; a Material Group its tag_type and tag, a kit's material its kit kind. | `operandi.shader.tree` |
 | `operandi.skel.query` | Reads the skeleton's joints as JSON: parent, children, first child, world position, bone length and axes. | `operandi.skel.query` |
 | `operandi.skin.query` | Reads a bound mesh's skin as JSON: channels and joints; with vertex, its weights and deformed position at a time. | `operandi.skin.query vertex:0` |
+| `operandi.tool.ready` | Reads whether modeling work is committed and no tool or selection drag is active, as a JSON boolean. | `operandi.tool.ready` |
 | `operandi.weight.query` | Reads weight maps as JSON: the mesh's maps, one map's values, or every map's value at a point. | `operandi.weight.query vertex:0` |
 | `transform.channel` | Sets (or with ? reads) one transform channel: pos.X/Y/Z, rot.X/Y/Z, scl.X/Y/Z, shearXY/XZ/YZ; one undo step. | `transform.channel name:scl.X value:2` |
 

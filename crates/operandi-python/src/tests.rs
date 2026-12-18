@@ -248,6 +248,26 @@ fn console_lines_echo_values_and_keep_names() {
 }
 
 #[test]
+fn tool_ready_is_a_read_only_python_boolean() {
+    let (mut e, _) = triangle();
+    let check = |e: &mut Editor, expected: &str| {
+        let before = e.clone();
+        let output = ok(
+            e,
+            "import operandi\nvalue = operandi.query('operandi.tool.ready')\nprint(type(value).__name__, value)",
+        );
+        assert_eq!(output, expected);
+        assert!(*e == before, "a Python readiness query must change nothing");
+    };
+    check(&mut e, "bool True\n");
+    e.dispatch(operandi_core::Command::Activate(operandi_core::Tool::Move))
+        .unwrap();
+    check(&mut e, "bool False\n");
+    e.dispatch(operandi_core::Command::Cancel).unwrap();
+    check(&mut e, "bool True\n");
+}
+
+#[test]
 fn query_refuses_a_line_that_is_not_a_query() {
     let (mut e, _) = triangle();
     let out = ok(

@@ -102,6 +102,43 @@ fn a_script_runs_typed_lines_as_one_undo_step() {
 
 #[cfg(feature = "python")]
 #[test]
+fn tool_ready_reports_the_running_app_tool_without_changing_it() {
+    let _turn = TURN.lock().unwrap_or_else(|p| p.into_inner());
+    let ctx = Context::default();
+    let mut a = box_app();
+    a.run(Command::Mode(Mode::Item));
+    a.execute("operandi.tool.ready");
+    assert_eq!(a.status, "true");
+    let query = |a: &mut Operandi, expected: &str| {
+        let scene = a.editor.scene.clone();
+        let session = a.editor.session.clone();
+        let mark = a.editor.history_mark();
+        let undo = a.editor.history.undo.clone();
+        let redo = a.editor.history.redo.clone();
+        let output = run_script(
+            a,
+            &ctx,
+            "import operandi\nvalue = operandi.query('operandi.tool.ready')\nprint(type(value).__name__, value)",
+        );
+        assert!(output.ok, "{:?}", output.error);
+        assert_eq!(output.output, expected);
+        assert_eq!(a.editor.scene, scene);
+        assert!(a.editor.session == session);
+        assert_eq!(a.editor.history_mark(), mark);
+        assert!(a.editor.history.undo == undo);
+        assert!(a.editor.history.redo == redo);
+    };
+    query(&mut a, "bool True\n");
+    a.run(Command::Activate(Tool::Move));
+    assert!(a.editor.session.has_active_task());
+    query(&mut a, "bool False\n");
+    assert!(a.editor.session.has_active_task());
+    a.run(Command::Cancel);
+    query(&mut a, "bool True\n");
+}
+
+#[cfg(feature = "python")]
+#[test]
 fn a_script_error_shows_in_the_console_and_the_app_carries_on() {
     let _turn = TURN.lock().unwrap_or_else(|p| p.into_inner());
     let ctx = Context::default();

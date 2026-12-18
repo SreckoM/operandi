@@ -1,4 +1,4 @@
-<!-- help-ids: operandi.python.console, operandi.python.run, operandi.python.runScript, operandi.python.stop ; template: concept ; since: 0.1.0 -->
+<!-- help-ids: operandi.python.console, operandi.python.run, operandi.python.runScript, operandi.python.stop, operandi.tool.ready ; template: concept ; since: 0.1.0 -->
 # Python scripting
 
 Python scripts drive Operandi through the same commands its buttons,
@@ -151,7 +151,7 @@ carries on.
 ## Ask questions
 
 `operandi.query` runs a query, a command that answers and changes nothing.
-A JSON answer comes back as Python lists and dictionaries:
+A JSON answer comes back as Python values, including lists and dictionaries:
 
 ```python
 import operandi
@@ -169,6 +169,11 @@ operandi.run("mesh.new")
 cube = operandi.mesh_get()["item"]
 print(operandi.query("transform.channel", name="pos.Y", value="?", item=cube))
 ```
+
+`operandi.query("operandi.tool.ready")` returns `True` when your modeling
+work is committed and no tool or selection drag is open. It returns `False`
+while a tool is armed, even before you change anything. A script can use
+this check before exporting committed geometry.
 
 `query` refuses a line that would change something, so a script can't
 change the scene by accident while asking. The

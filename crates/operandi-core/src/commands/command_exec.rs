@@ -1946,6 +1946,9 @@ pub fn answer(e: &Editor, given: &str, given_args: &Map<String, Value>) -> Optio
         return Some(answer);
     }
     let (name, a) = resolve_command(given, given_args);
+    if let Some(answer) = crate::commands::tool_ready::answer(e, &name, &a) {
+        return Some(answer);
+    }
     if let Some(answer) = crate::meshops::falloff_curve_commands::answer(e, &name, &a) {
         return Some(answer);
     }

@@ -56,6 +56,10 @@ pub(super) const COMMANDS: &[Entry] = &[
         .query()
         .example("history.resultsMax 200"),
     // ---------------------------------------------------------- tools
+    script(crate::commands::tool_ready::NAME, Tools, "Reads whether modeling work is committed and no tool or selection drag is active (UIC-163), as a JSON boolean.")
+        .on_editor("Read tool readiness as a JSON boolean.", &[], crate::commands::tool_ready::run)
+        .query().quiet().operandi()
+        .example("operandi.tool.ready"),
     script("tool.set", Tools, "Starts (on), stops (off) or queries (?) a tool by id.")
         .args(&[
             arg("preset", ArgType::Choice(TOOL_IDS), N),
