@@ -275,7 +275,8 @@ fn headless_entries_carry_their_arguments() {
     // operandi.graph.levels / query / kinds / types / canConnect (node graph 1.9a).
     // operandi.statistics.move (vertex map order).
     // operandi.uv.straighten (Straighten UV edges).
-    assert_eq!(crate::command_exec::specs().count(), 627);
+    // operandi.tool.ready (read-only modeling readiness).
+    assert_eq!(crate::command_exec::specs().count(), 628);
 }
 
 #[test]
