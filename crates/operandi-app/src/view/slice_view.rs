@@ -462,13 +462,20 @@ impl Operandi {
         r: Rect,
         mods: Modifiers,
     ) -> Option<SliceDrag> {
-        if mods.shift && p.slice.edge_slice.multi_slice && !p.slice.edge_slice.points.is_empty() {
-            // Keep the completed path and start from its resulting mesh.
-            // UIC-161: use the normal tool commands and remembered options.
+        if mods.shift && !p.slice.edge_slice.points.is_empty() {
+            // ESS-01/03: Shift starts a new chain, Multi Slice on or off.
+            // The completed path is kept and frozen (ESS-04); the new one
+            // starts from its resulting mesh. UIC-161: the normal tool
+            // commands and remembered options.
             if !self.run_ok(Command::Drop) || !self.run_ok(Command::Activate(Tool::EdgeSlice)) {
                 return None;
             }
             p = self.slice_params()?;
+            // ESS-05: the new chain's first point cuts nothing on its own.
+            p.slice.edge_slice.new_chain = true;
+            if !self.slice_publish(p.clone()) {
+                return None;
+            }
         }
         let o = &p.slice.edge_slice;
         // A press on a placed point: the first one closes the loop; any
