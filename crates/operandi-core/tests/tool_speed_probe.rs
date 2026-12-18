@@ -147,7 +147,8 @@ fn tool_preview_costs() {
             o.half_y = 0.025;
         }),
         (Tool::AxisSlice, Mode::Polygon, |p, k| {
-            p.slice.axis_slice.offset.x = 0.001 * k
+            p.slice.axis_slice.offset.x = 0.001 * k;
+            p.slice.axis_slice.started = true;
         }),
     ];
     let only = std::env::var("PROBE_TOOL").ok();

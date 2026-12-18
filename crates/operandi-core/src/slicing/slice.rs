@@ -533,6 +533,7 @@ impl SliceParameters {
         p.curve_slice.points.clear();
         p.primitive_slice.place = None;
         p.primitive_slice.held = false;
+        p.axis_slice.started = false;
         p
     }
 }
@@ -2353,6 +2354,10 @@ fn preview_axis_slice(
     symmetry: crate::Symmetry,
     selected_faces: &[u32],
 ) -> Result<()> {
+    // AXR-01/05: nothing is cut until a click or drag starts the tool.
+    if !p.axis_slice.started {
+        return Ok(());
+    }
     let item = scene.active().ok_or("Select a mesh to slice")?;
     let mode = scene.selection.mode;
     let world = scene.world_matrix(item.id)?;
