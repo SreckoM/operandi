@@ -37,10 +37,13 @@ Create → Edit, Merge, Align and Measure also use the satin studio.
 The two clipboard icons share a silhouette. Paste uses a down arrow and
 Paste Tool uses a pointer beside the new mesh. Merge and Unmerge reverse
 the arrows and change the gap between the cubes to stay distinct in grayscale.
+For these eleven scenes, the studio draws the visible contours and sharp
+folds in charcoal at 60% opacity, 0.5 logical px wide. Keep the pieces in
+separate depth layers so a foreground object hides the edges behind it.
 The sidebar uses the same artwork wherever these commands share an icon.
 
 `scripts/render-icons.sh` selects this rig for the filenames listed in
-`satin-studios.txt`. Add matching new icons there. It renders them without outlines and
+`satin-studios.txt`. Add matching new icons there. It skips the automatic outer outline and
 installs the same PNGs in both theme folders. A mixed run produces
 `contact-sheet-satin.png` alongside the standard sheet. For a new study,
 pass `--studio tools/icon-studio/satin-silver.opscene --no-outline` to

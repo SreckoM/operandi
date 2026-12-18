@@ -21,6 +21,7 @@
 //! the same under `light-outline/`. `<out>/contact-sheet.png` shows the
 //! dark-outline set on the generator's light preview background and the
 //! light-outline set on its dark one.
+mod main_edges;
 use operandi_core::Scene;
 use operandi_icon_studio::{self as icon_studio, SIZES};
 use std::path::{Path, PathBuf};
@@ -375,7 +376,10 @@ fn render_icon(studio: &Scene, file: &Path, job: &RenderJob) -> Result<IconSet, 
             let scene = variants.get(&size).unwrap_or(&base);
             let rgba = render_picture(scene, size * scale, job)?;
             for &kind in sets {
-                let picture = outlined(&rgba, size * scale, kind);
+                let mut picture = outlined(&rgba, size * scale, kind);
+                if !job.outline && main_edges::enabled(&slug) {
+                    main_edges::apply(scene, &mut picture, scale)?;
+                }
                 save_png(
                     &job.out
                         .join(&slug)

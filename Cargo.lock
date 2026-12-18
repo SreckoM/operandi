@@ -3384,6 +3384,7 @@ dependencies = [
  "image",
  "operandi-core",
  "operandi-cycles",
+ "tiny-skia",
 ]
 
 [[package]]
