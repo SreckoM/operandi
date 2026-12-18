@@ -12,4 +12,6 @@ pub(crate) mod path_slice_panel;
 pub(crate) mod path_slice_tools_tests;
 pub(crate) mod path_tool_panel;
 #[cfg(test)]
+pub(crate) mod slice_snapping_tests;
+#[cfg(test)]
 pub(crate) mod slice_tools_tests;

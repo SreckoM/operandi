@@ -520,7 +520,7 @@ fn polygon_slice_form(p: &Parameters, f: &mut ToolForm<Parameters>) {
                 |p| p.slice.polygon_slice.angle_snap,
                 |p, on| p.slice.polygon_slice.angle_snap = on,
             )
-            .tip("With snapping on (or Ctrl held), the line snaps to multiples of Angle"),
+            .tip("With snapping on, a line close to a multiple of Angle turns onto it"),
         )
         .field(
             slice_num(

@@ -15,6 +15,9 @@ const SLICE_BASE: u64 = 1 << 62;
 
 /// Screen distance (points) at which a press grabs a point, handle or bar.
 pub(crate) const GRAB: f32 = 8.;
+/// PSN-05: Angle Snap turns a line only within this fraction of Angle
+/// (Angle / 4) of a multiple.
+const ANGLE_SNAP_REACH: f64 = 4.;
 
 /// Line width (points) of the current Loop Slice loop drawn on the model.
 const CURRENT_LOOP_WIDTH: f32 = 2.;
@@ -702,29 +705,89 @@ impl Operandi {
         Some(point)
     }
 
-    /// Angle Snap: with snapping on (or Ctrl), the line from `start` to
-    /// `end` turns to the nearest multiple of Angle in the work plane
-    /// (provisional, SL-Q10).
+    /// The work plane's two in-plane axes for a cut drawn with normal
+    /// `up` (angles are measured from the first, PSN-05).
+    fn slice_plane_axes(up: DVec3) -> (DVec3, DVec3) {
+        if up == DVec3::X {
+            (DVec3::Y, DVec3::Z)
+        } else if up == DVec3::Z {
+            (DVec3::X, DVec3::Y)
+        } else {
+            (DVec3::X, DVec3::Z)
+        }
+    }
+
+    /// PSN-05 Angle Snap: with global snapping on and the tool's Angle Snap
+    /// on, the line from `start` to `end` turns about `start` to the
+    /// nearest multiple of Angle, keeping its length, but only when it is
+    /// already within Angle / 4 of it; further off it keeps its direction.
     fn slice_snap_angle(
         &self,
         o: &operandi_core::PolygonSlice,
         start: DVec3,
         end: DVec3,
         up: DVec3,
-        ctrl: bool,
     ) -> DVec3 {
-        if !o.angle_snap || !(self.snapping.enabled || ctrl) || o.angle <= 0. {
+        if !o.angle_snap || !self.snapping.enabled || o.angle <= 0. {
             return end;
         }
-        let (u, v) = if up == DVec3::X {
-            (DVec3::Y, DVec3::Z)
-        } else if up == DVec3::Z {
-            (DVec3::X, DVec3::Y)
+        let (u, v) = Self::slice_plane_axes(up);
+        let step = o.angle.to_radians();
+        let d = end - start;
+        let turned = operandi_core::angle_snap::round_in_plane(d, u, v, up, step);
+        let flat = |w: DVec3| w - up * w.dot(up);
+        let (a, b) = (flat(d), flat(turned));
+        if a.length() < 1e-12 || a.angle_between(b) > step / ANGLE_SNAP_REACH {
+            return end;
+        }
+        start + turned
+    }
+
+    /// PSN-07: Ctrl keeps the end on the work-plane axis line through
+    /// `start` nearer the drag's direction (snapping on or off).
+    fn slice_ctrl_line(start: DVec3, end: DVec3, up: DVec3) -> (DVec3, DVec3) {
+        let (u, v) = Self::slice_plane_axes(up);
+        let d = end - start;
+        let axis = if d.dot(u).abs() >= d.dot(v).abs() {
+            u
         } else {
-            (DVec3::X, DVec3::Z)
+            v
         };
-        start
-            + operandi_core::angle_snap::round_in_plane(end - start, u, v, up, o.angle.to_radians())
+        (start, axis)
+    }
+
+    /// PSN-01..07: where a Polygon Slice end goes for the work-plane point
+    /// `at`. `anchor` is the cut's other end (None: the press that starts
+    /// a cut). Snapping off: `at` itself (Ctrl still holds it to an axis
+    /// line). Snapping on: the nearest active target in range, with its
+    /// full 3D position (projected onto the Ctrl line); otherwise Angle
+    /// Snap may turn the line.
+    fn polygon_slice_point(
+        &mut self,
+        o: &operandi_core::PolygonSlice,
+        anchor: Option<DVec3>,
+        at: DVec3,
+        up: DVec3,
+        ctrl: bool,
+        r: Rect,
+    ) -> DVec3 {
+        let line = anchor
+            .filter(|_| ctrl)
+            .map(|start| Self::slice_ctrl_line(start, at, up));
+        let onto = |p: DVec3| match line {
+            Some((origin, dir)) => origin + dir * (p - origin).dot(dir),
+            None => p,
+        };
+        // PSN-05b: a target in range wins over Angle Snap; the line isn't
+        // turned.
+        if let Some(target) = self.snap_draw_point(at, &[], &[], line, r) {
+            return target;
+        }
+        match (anchor, line) {
+            (_, Some(_)) => onto(at),
+            (Some(start), None) => self.slice_snap_angle(o, start, at, up),
+            (None, None) => at,
+        }
     }
 
     fn polygon_slice_press(
@@ -734,7 +797,7 @@ impl Operandi {
         r: Rect,
         mods: Modifiers,
     ) -> Option<SliceDrag> {
-        let o = &mut p.slice.polygon_slice;
+        let o = &p.slice.polygon_slice;
         if !mods.shift
             && let Some(cut) = o.cuts.last().copied()
         {
@@ -753,10 +816,14 @@ impl Operandi {
             }
         }
         let up = self.slice_workplane_normal();
-        let Some(start) = self.slice_plane_point(pos, r, up) else {
+        let Some(at) = self.slice_plane_point(pos, r, up) else {
             self.status = "Polygon Slice: the view is edge-on to the work plane".into();
             return None;
         };
+        // PSN-02: the press point snaps too; a new search for this drag.
+        self.snap_session = Default::default();
+        let start = self.polygon_slice_point(o, None, at, up, false, r);
+        let o = &mut p.slice.polygon_slice;
         // A plain drag away from the line draws the current cut again;
         // Shift+drag starts another, keeping the earlier ones.
         let cut = PlaneCut {
@@ -856,19 +923,23 @@ impl Operandi {
                 return;
             }
             SliceDrag::PlaneStart | SliceDrag::PlaneEnd | SliceDrag::PlaneLine { .. } => {
-                let o = &p.slice.polygon_slice;
+                let o = p.slice.polygon_slice.clone();
                 let Some(mut cut) = o.cuts.last().copied() else {
                     return;
                 };
                 let Some(at) = self.slice_plane_point(pos, r, cut.up) else {
                     return;
                 };
+                // PSN-02/04: a dragged end or start handle snaps; the other
+                // end stays. A whole-line drag doesn't (not measured, PSN-Q1).
                 match drag {
                     SliceDrag::PlaneStart => {
-                        cut.start = self.slice_snap_angle(o, cut.end, at, cut.up, mods.ctrl)
+                        cut.start =
+                            self.polygon_slice_point(&o, Some(cut.end), at, cut.up, mods.ctrl, r)
                     }
                     SliceDrag::PlaneEnd => {
-                        cut.end = self.slice_snap_angle(o, cut.start, at, cut.up, mods.ctrl)
+                        cut.end =
+                            self.polygon_slice_point(&o, Some(cut.start), at, cut.up, mods.ctrl, r)
                     }
                     SliceDrag::PlaneLine {
                         cut: from_cut,

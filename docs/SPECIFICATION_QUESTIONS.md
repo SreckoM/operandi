@@ -2904,9 +2904,10 @@ Polygon Slice (Shift+C).
   Always Raycast off lets wireframe views pick edges behind the surface.
   Snap Value also keeps a point one step off the edge ends. A Ctrl or Split
   at Middle point stays at the middle while dragged.
-- **SL-Q10.** Polygon Slice Angle Snap acts while global snapping (X) is on or
-  Ctrl is held; otherwise the line is free. Angles are measured in the work
-  plane from its first axis.
+- **SL-Q10.** Answered 2026-12-18 by measurement (SPEC-20261218T170154,
+  PSN-05/05b/07): Angle Snap acts only with global snapping on, within
+  Angle / 4 of a multiple, keeping the length; a snapped point wins; Ctrl
+  holds the end on the nearer work-plane axis line, snapping on or off.
 - **SL-Q11.** Polygon Slice middle-click repeat: the new cut starts at the
   pointer with the current cut's length and direction (not centred there).
   A plain drag away from the current line draws it again; Shift+drag adds a

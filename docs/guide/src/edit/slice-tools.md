@@ -49,6 +49,16 @@ The slice tools cut new edges into a mesh: along a line, a curve, a loop round t
 3. Drag the line's ends or the line itself to move it. **Shift+drag**
    starts another cut. Press **Q** to keep the cuts.
 
+With snapping on, both ends of the line snap to whatever snap types are
+ticked (points, edges, the grid, also on other meshes), when you draw the
+line and when you drag an end later. With **Angle Snap** on as well, a line
+that comes close to a multiple of **Angle** turns onto it and keeps its
+length; an end that snaps to a point wins over that. Hold **Ctrl** while
+dragging to keep the line along one of the work plane's axes.
+
+**Curve Slice** snaps the same way: each point you click, or drag, snaps
+to the ticked snap types.
+
 You can also type **Start** and **End**. A typed cut's plane runs through
 the line and contains **Axis**, so the cut is the line seen looking down
 that axis. Drawing a cut in a view sets **Axis** to that view's axis.
@@ -60,6 +70,9 @@ that axis. Drawing a cut in a view sets **Axis** to that view's axis.
 | **Start**, **End** | The ends of the current cut's line. | |
 | **Axis** | The direction the cut's plane contains: **X**, **Y**, **Z** or **Custom**. | Y |
 | **Vector** | With Axis set to Custom, the direction to use. Greyed otherwise. | 0, 1, 0 |
+| **Fast Slice** | Cuts only when you let go of the mouse (for dense meshes). | Off |
+| **Angle Snap** | With snapping on, a line within a quarter of **Angle** of a multiple of it turns onto that multiple, keeping its length. | On |
+| **Angle** | The step Angle Snap turns the line to. | 45° |
 | **Infinite** | On, the plane cuts everything it meets. Off, the line's length counts as seen down Axis: a polygon it crosses completely is cut, and one it stops inside only gets a new point where the line ends. | Off |
 
 ## Edge Slice
