@@ -21,7 +21,7 @@ The entries of the **Tools** menu, in order. A **▸** opens a submenu. Keys in 
 - **Extrude** (**Shift+X**) · `Extrude`
 - **Smooth Shift** · `Smooth Shift`
 - **Thicken** · `Thicken`
-- **Bridge** · `Bridge`
+- **Bridge** (**Ctrl+Shift+B**) · `Bridge`
 - **Spike** · `Spike`
 
 ## Related

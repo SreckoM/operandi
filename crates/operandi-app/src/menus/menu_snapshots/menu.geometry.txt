@@ -15,7 +15,7 @@ New MeshBlend
   Shift
   Inset
   Smart Inset
-  Bridge
+  Bridge	Ctrl+Shift+B
   Set Part...
   Auto Part by Distance...
   Straight Skeleton...
@@ -30,7 +30,7 @@ New MeshBlend
   Pack UVs...
 > Duplicate
   Radial Sweep	Shift+L
-  Bridge
+  Bridge	Ctrl+Shift+B
   Curve Extrude
   Bezier Extrude
   B-Spline Extrude
@@ -87,7 +87,7 @@ New MeshBlend
   Shift
   Inset
   Smart Inset
-  Bridge
+  Bridge	Ctrl+Shift+B
   Set Part...
   Auto Part by Distance...
   Straight Skeleton...
@@ -102,7 +102,7 @@ New MeshBlend
   Pack UVs...
 > Duplicate
   Radial Sweep	Shift+L
-  Bridge
+  Bridge	Ctrl+Shift+B
   Curve Extrude
   Bezier Extrude
   B-Spline Extrude
@@ -159,7 +159,7 @@ New MeshBlend
   Shift
   Inset
   Smart Inset
-  Bridge
+  Bridge	Ctrl+Shift+B
   Set Part...
   Auto Part by Distance...
   Straight Skeleton...
@@ -174,7 +174,7 @@ New MeshBlend
   Pack UVs...
 > Duplicate
   Radial Sweep	Shift+L
-  Bridge
+  Bridge	Ctrl+Shift+B
   Curve Extrude
   Bezier Extrude
   B-Spline Extrude
@@ -231,7 +231,7 @@ New MeshBlend
   Shift
   Inset
   Smart Inset
-  Bridge
+  Bridge	Ctrl+Shift+B
   Set Part...
   Auto Part by Distance...
   Straight Skeleton...
@@ -246,7 +246,7 @@ New MeshBlend
   Pack UVs...
 > Duplicate
   Radial Sweep	Shift+L
-  Bridge
+  Bridge	Ctrl+Shift+B
   Curve Extrude
   Bezier Extrude
   B-Spline Extrude
@@ -303,7 +303,7 @@ New MeshBlend
   Shift
   Inset
   Smart Inset
-  Bridge
+  Bridge	Ctrl+Shift+B
   Set Part...
   Auto Part by Distance...
   Straight Skeleton...
@@ -318,7 +318,7 @@ New MeshBlend
   Pack UVs...
 > Duplicate
   Radial Sweep	Shift+L
-  Bridge
+  Bridge	Ctrl+Shift+B
   Curve Extrude
   Bezier Extrude
   B-Spline Extrude
@@ -375,7 +375,7 @@ New MeshBlend
   Shift
   Inset
   Smart Inset
-  Bridge
+  Bridge	Ctrl+Shift+B
   Set Part...
   Auto Part by Distance...
   Straight Skeleton...
@@ -390,7 +390,7 @@ New MeshBlend
   Pack UVs...
 > Duplicate
   Radial Sweep	Shift+L
-  Bridge
+  Bridge	Ctrl+Shift+B
   Curve Extrude
   Bezier Extrude
   B-Spline Extrude
@@ -447,7 +447,7 @@ New MeshBlend (greyed: Finish the open dialog, menu or drag first)
   Shift (greyed: Finish the open dialog, menu or drag first)
   Inset (greyed: Finish the open dialog, menu or drag first)
   Smart Inset (greyed: Finish the open dialog, menu or drag first)
-  Bridge (greyed: Finish the open dialog, menu or drag first)
+  Bridge	Ctrl+Shift+B (greyed: Finish the open dialog, menu or drag first)
   Set Part... (greyed: Finish the open dialog, menu or drag first)
   Auto Part by Distance... (greyed: Finish the open dialog, menu or drag first)
   Straight Skeleton... (greyed: Finish the open dialog, menu or drag first)
@@ -462,7 +462,7 @@ New MeshBlend (greyed: Finish the open dialog, menu or drag first)
   Pack UVs... (greyed: Finish the open dialog, menu or drag first)
 > Duplicate
   Radial Sweep	Shift+L (greyed: Finish the open dialog, menu or drag first)
-  Bridge (greyed: Finish the open dialog, menu or drag first)
+  Bridge	Ctrl+Shift+B (greyed: Finish the open dialog, menu or drag first)
   Curve Extrude (greyed: Finish the open dialog, menu or drag first)
   Bezier Extrude (greyed: Finish the open dialog, menu or drag first)
   B-Spline Extrude (greyed: Finish the open dialog, menu or drag first)
@@ -519,7 +519,7 @@ New MeshBlend
   Shift
   Inset
   Smart Inset
-  Bridge
+  Bridge	Ctrl+Shift+B
   Set Part...
   Auto Part by Distance...
   Straight Skeleton...
@@ -534,7 +534,7 @@ New MeshBlend
   Pack UVs...
 > Duplicate
   Radial Sweep	Shift+L
-  Bridge
+  Bridge	Ctrl+Shift+B
   Curve Extrude
   Bezier Extrude
   B-Spline Extrude

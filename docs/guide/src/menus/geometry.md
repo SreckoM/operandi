@@ -20,7 +20,7 @@ The entries of the **Geometry** menu, in order. A **▸** opens a submenu. Keys 
   - **Shift** · `Shift`
   - **Inset** · `Inset`
   - **Smart Inset** · `Smart Inset`
-  - **Bridge** · `Bridge`
+  - **Bridge** (**Ctrl+Shift+B**) · `Bridge`
   - **Set Part...** · `Set Part`
   - **Auto Part by Distance...** · `Auto Part by Distance...`
   - **Straight Skeleton...** · `Straight Skeleton...`
@@ -35,7 +35,7 @@ The entries of the **Geometry** menu, in order. A **▸** opens a submenu. Keys 
   - **Pack UVs...** · `Pack UVs`
 - **Duplicate ▸**
   - **Radial Sweep** (**Shift+L**) · `Radial Sweep`
-  - **Bridge** · `Bridge`
+  - **Bridge** (**Ctrl+Shift+B**) · `Bridge`
   - **Curve Extrude** · `Curve Extrude`
   - **Bezier Extrude** · `Bezier Extrude`
   - **B-Spline Extrude** · `B-Spline Extrude`

@@ -10,7 +10,7 @@
    with no polygons work too (see below). Select them in the order
    you want them joined: Bridge joins the first to the second, the second
    to the third, and so on.
-2. Click **Bridge** on the **Duplicate** tool tab.
+2. Click **Bridge** on the **Duplicate** tool tab, or press **Ctrl+Shift+B**.
 3. Press the mouse button anywhere in the 3D view, or click **Apply** in
    **Tool Properties**. The bridge appears as soon as you press, and Bridge
    stays on.

@@ -386,7 +386,9 @@ pub const ACTIONS: &[(&str, &str)] = &[
     ("Arc", ""),
     ("Tube", ""),
     ("Text", ""),
-    ("Bridge", ""),
+    // Our own default (Jason 2026-12-18): the reference ships Bridge with
+    // no key; Cmd+Shift+B (Ctrl+Shift+B off Mac) is free in both.
+    ("Bridge", "Cmd+Shift+B"),
     ("Spike", ""),
     // CHL-213: C over a 3D view turns Channel Haul on and off; the key is
     // an extra key scoped to the views (keymap.rs), the row itself has none.

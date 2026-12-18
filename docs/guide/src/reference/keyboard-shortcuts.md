@@ -43,6 +43,7 @@ These are the keys Operandi starts with. You can change any of them in the **Inp
 | Pivot | **6** |
 | Center | **7** |
 | Drop Cube | **Escape** |
+| Bridge | **Ctrl+Shift+B** |
 | Vertex Map Set Value | **Shift+W** |
 | Bevel | **B** |
 | Polygon Bevel | **Shift+B** |

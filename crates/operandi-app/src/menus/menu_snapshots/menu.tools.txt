@@ -16,7 +16,7 @@ Twist Bevel
 Extrude	Shift+X
 Smooth Shift
 Thicken
-Bridge
+Bridge	Ctrl+Shift+B
 Spike
 ## mesh: Tools
 Cube
@@ -36,7 +36,7 @@ Twist Bevel
 Extrude	Shift+X
 Smooth Shift
 Thicken
-Bridge
+Bridge	Ctrl+Shift+B
 Spike
 ## scenes: Tools
 Cube
@@ -56,7 +56,7 @@ Twist Bevel
 Extrude	Shift+X
 Smooth Shift
 Thicken
-Bridge
+Bridge	Ctrl+Shift+B
 Spike
 ## tool: Tools
 Cube
@@ -76,7 +76,7 @@ Twist Bevel
 Extrude	Shift+X
 Smooth Shift
 Thicken
-Bridge
+Bridge	Ctrl+Shift+B
 Spike
 ## item: Tools
 Cube
@@ -96,7 +96,7 @@ Twist Bevel
 Extrude	Shift+X
 Smooth Shift
 Thicken
-Bridge
+Bridge	Ctrl+Shift+B
 Spike
 ## session: Tools
 Cube
@@ -116,7 +116,7 @@ Twist Bevel
 Extrude	Shift+X
 Smooth Shift
 Thicken
-Bridge
+Bridge	Ctrl+Shift+B
 Spike
 ## modal: Tools
 Cube (greyed: Finish the open dialog, menu or drag first)
@@ -136,7 +136,7 @@ Twist Bevel (greyed: Finish the open dialog, menu or drag first)
 Extrude	Shift+X (greyed: Finish the open dialog, menu or drag first)
 Smooth Shift (greyed: Finish the open dialog, menu or drag first)
 Thicken (greyed: Finish the open dialog, menu or drag first)
-Bridge (greyed: Finish the open dialog, menu or drag first)
+Bridge	Ctrl+Shift+B (greyed: Finish the open dialog, menu or drag first)
 Spike (greyed: Finish the open dialog, menu or drag first)
 ## bound: Tools
 Cube
@@ -156,5 +156,5 @@ Twist Bevel
 Extrude	Shift+X
 Smooth Shift
 Thicken
-Bridge
+Bridge	Ctrl+Shift+B
 Spike
