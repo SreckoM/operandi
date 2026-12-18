@@ -84,8 +84,11 @@ add the point and cut the edges the line crosses. Where polygons overlap
 on screen, the cut prefers the nearer path that reaches the endpoint. If
 you release at a corner, you can continue the cut across any polygon that
 meets there.
-Hold **Shift** while placing the first point of another cut. This keeps
-the previous cut and starts a new path with the same tool settings.
+
+Hold **Shift** while placing the first point of another cut, with Multi
+Slice on or off. This keeps the previous cut as it is and starts a new
+path with the same tool settings. The new point isn't joined to the old
+path, and on its own it adds nothing: the cut starts with the next click.
 
 ### Edge Slice properties
 
