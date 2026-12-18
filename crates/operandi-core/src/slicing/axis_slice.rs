@@ -32,6 +32,10 @@ pub struct AxisSlice {
     /// Hold Slice: pause cutting while adjusting values (the planes are
     /// still drawn).
     pub hold: bool,
+    /// The tool was clicked or dragged in the viewport this session. Until
+    /// then it cuts nothing, even with a remembered Number or after a
+    /// Number edit (#1694, AXR-01/05/07). Cleared with the session.
+    pub started: bool,
 }
 impl Default for AxisSlice {
     fn default() -> Self {
@@ -41,6 +45,7 @@ impl Default for AxisSlice {
             size: DVec3::ONE,
             offset: DVec3::ZERO,
             hold: false,
+            started: false,
         }
     }
 }

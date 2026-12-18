@@ -12387,6 +12387,14 @@ Sylvain's model (#1283): every board node is a scene item, so a kit's node is a 
 - **KN-D4 (provisional) Wires stay in one Material Group**, and kit nodes in Folders inside the group are on its board. Nodes in a nested Material Group belong to that group's board.
 - **KN-D5 Native version 151** holds wires from a layer.
 
+## Polygon Axis Slice re-pick (#1694, 2026-12-18)
+
+- **AXR-Q1 (open):** whether the planes are drawn right after a re-pick was
+  not measured. Ours draws them only once a click or drag has cut, so the
+  drawing always matches what Drop keeps.
+- **AXR-Q3 (open):** values after quitting and relaunching the app were not
+  measured; ours keeps the usual tool memory.
+
 ## Edge Slice Shift new chain (#1671, 2026-12-18)
 
 - **ESS-Q1 (open):** Shift on a press-and-drag (placing a new chain's

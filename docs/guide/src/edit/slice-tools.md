@@ -113,6 +113,17 @@ path, and on its own it adds nothing: the cut starts with the next click.
 - Turn on **Add Support Edges** to keep a mesh in quads for subdivision.
   The cut's neighbours that pick up a point on their edge are tidied too.
 
+## Polygon Axis Slice
+
+1. Pick **Polygon Axis Slice** and set **Number** for each axis.
+   Nothing is cut yet.
+2. Click in the viewport to cut, or drag to slide the cuts (Offset).
+3. Drop the tool to keep the cuts.
+
+The tool remembers Number and Offset. When you pick it again it cuts
+nothing until you click or drag: a click cuts at the remembered values,
+and a drag carries on from the remembered Offset. The earlier cuts stay.
+
 ## Related
 
 - [Edit tab](index.md)

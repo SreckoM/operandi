@@ -245,6 +245,7 @@ fn slices_cut_the_mirror_side_too() {
     let (on, off) = slice_counts(Tool::AxisSlice, |_, p| {
         p.slice.axis_slice.number = [1, 0, 0];
         p.slice.axis_slice.offset = dvec3(0.3, 0., 0.);
+        p.slice.axis_slice.started = true;
     });
     assert_eq!((on, off), (8, 4), "Axis Slice");
     // Pen Slice from the top: an open line at x = 1.5.
