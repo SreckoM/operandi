@@ -641,6 +641,9 @@ Only bundled admitted SVG paths/gradients are rendered; no fonts, external
 images, runtime network loading or system-font scanning is needed. This keeps
 editable SVG artwork intact and avoids a bespoke, incomplete SVG interpreter.
 
+Icon Studio also uses tiny-skia 0.12.0 (BSD-3-Clause, listed below) directly
+to rasterize main edges over its Cycles renders.
+
 ## SVG import — 2026-12-01
 
 Core's SVG import (`interchange/svg_read.rs`, issue #267) reads files with

@@ -21,6 +21,7 @@
 //! the same under `light-outline/`. `<out>/contact-sheet.png` shows the
 //! dark-outline set on the generator's light preview background and the
 //! light-outline set on its dark one.
+mod main_edges;
 use operandi_core::Scene;
 use operandi_icon_studio::{self as icon_studio, SIZES};
 use std::path::{Path, PathBuf};
@@ -330,7 +331,16 @@ pub(crate) fn file_name(slug: &str, size: u32, scale: u32) -> String {
     }
 }
 
-fn render_icon(studio: &Scene, file: &Path, job: &RenderJob) -> Result<IconSet, String> {
+// A per-size scene keeps thin details at a fixed logical width across display scales.
+fn size_scene(file: &Path, size: u32) -> Option<PathBuf> {
+    let path = file
+        .parent()?
+        .join(size.to_string())
+        .join(file.file_name()?);
+    path.is_file().then_some(path)
+}
+
+fn load_subject(studio: &Scene, file: &Path) -> Result<Scene, String> {
     let icon = operandi_core::persistence::load(file).map_err(|e| e.to_string())?;
     for tag in icon_studio::unknown_tags(studio, &icon) {
         eprintln!(
@@ -338,7 +348,17 @@ fn render_icon(studio: &Scene, file: &Path, job: &RenderJob) -> Result<IconSet, 
             file.display()
         );
     }
-    let scene = icon_studio::render_scene(studio, &icon).map_err(|e| e.to_string())?;
+    icon_studio::render_scene(studio, &icon).map_err(|e| e.to_string())
+}
+
+fn render_icon(studio: &Scene, file: &Path, job: &RenderJob) -> Result<IconSet, String> {
+    let base = load_subject(studio, file)?;
+    let mut variants = std::collections::BTreeMap::new();
+    for size in SIZES {
+        if let Some(path) = size_scene(file, size) {
+            variants.insert(size, load_subject(studio, &path)?);
+        }
+    }
     let slug = slug_of(file);
     let mut pictures = Vec::new();
     let sets: &[Outline] = if job.outline {
@@ -353,9 +373,13 @@ fn render_icon(studio: &Scene, file: &Path, job: &RenderJob) -> Result<IconSet, 
     for (size, scale) in renders().chain(list_sizes) {
         {
             // One render, outlined once per set.
-            let rgba = render_picture(&scene, size * scale, job)?;
+            let scene = variants.get(&size).unwrap_or(&base);
+            let rgba = render_picture(scene, size * scale, job)?;
             for &kind in sets {
-                let picture = outlined(&rgba, size * scale, kind);
+                let mut picture = outlined(&rgba, size * scale, kind);
+                if !job.outline && main_edges::enabled(&slug) {
+                    main_edges::apply(scene, &mut picture, scale)?;
+                }
                 save_png(
                     &job.out
                         .join(&slug)
@@ -699,6 +723,25 @@ mod tests {
             "render a.opscene --out o --wobble",
         ] {
             assert!(parse(&args(bad)).is_err(), "{bad:?} should fail");
+        }
+    }
+
+    #[test]
+    fn draw_edges_use_size_scenes_only_for_fixed_width_details() {
+        let icons = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/icon-studio/icons");
+        for name in ["prim-tube", "solid-sketch", "pen", "curve"] {
+            let file = icons.join(format!("{name}.opscene"));
+            for size in SIZES {
+                let variant = size_scene(&file, size);
+                assert_eq!(
+                    variant.is_some(),
+                    name != "curve" && size < 32,
+                    "{name} at {size}"
+                );
+                if let Some(path) = variant {
+                    operandi_core::persistence::load(&path).unwrap();
+                }
+            }
         }
     }
 
