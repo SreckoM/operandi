@@ -306,6 +306,7 @@ used in the app; `primitive_add` always starts from the Reset values.
 `command_help` returns this list; a test keeps it the same as here.
 
 <!-- command-args -->
+- **`operandi.tool.ready`** — Read tool readiness as a JSON boolean. No arguments.
 - **`poly.setPart`** — Set the Part tag of the selected polygons.
   - `name` (string, required): Part name.
 - **`uv.unwrap`** — UV Unwrap of the visible polygons into the UV map (one-shot for now); unnamed attributes keep the last values.
