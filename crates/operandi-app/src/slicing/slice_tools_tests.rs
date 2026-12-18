@@ -440,12 +440,8 @@ fn edge_slice_multi_slice_shift_starts_a_new_cut() {
 
     let start = screen(&a, DVec3::new(1.5, 0., 0.));
     click(&mut a, &ctx, size, start, Modifiers::SHIFT);
-    // Placing the new start splits its edge, but joins it to nothing yet.
-    assert_eq!(faces(&a), 5, "{}", a.status);
-    assert_eq!(
-        a.editor.scene.active().unwrap().mesh.vertices.len(),
-        first_cut.vertices.len() + 1
-    );
+    // ESS-05: the new start is joined to nothing and adds no point yet.
+    assert_eq!(a.editor.scene.active().unwrap().mesh, first_cut);
     let p = a.slice_params().unwrap();
     assert!(p.slice.edge_slice.multi_slice);
     assert_eq!(p.slice.edge_slice.points.len(), 1);
@@ -459,6 +455,77 @@ fn edge_slice_multi_slice_shift_starts_a_new_cut() {
     assert_eq!(a.editor.scene.active().unwrap().mesh, first_cut);
     a.run(Command::Undo);
     assert_eq!(faces(&a), 4);
+}
+
+/// An Edge Slice app on the 2 x 2 grid with Multi Slice set.
+fn edge_slice_app(ctx: &Context, size: egui::Vec2, multi_slice: bool) -> Operandi {
+    let mut a = grid_app(ctx);
+    a.activate(Tool::EdgeSlice);
+    let mut p = a.slice_params().unwrap();
+    p.slice.edge_slice.multi_slice = multi_slice;
+    assert!(a.slice_publish(p));
+    draw(&mut a, ctx, size, vec![]);
+    a
+}
+
+/// ESS-T1/T2/ESS-05 (#1671): with Multi Slice off, Shift+click on an
+/// edge of the last point's polygon is not joined to it, and the lone
+/// point leaves no vertex, even after Drop.
+#[test]
+fn edge_slice_shift_click_alone_leaves_nothing() {
+    let ctx = Context::default();
+    let size = vec2(1440., 900.);
+    let mut a = edge_slice_app(&ctx, size, false);
+    for at in [DVec3::new(0.5, 0., 0.), DVec3::new(0.5, 0., 1.)] {
+        let at = screen(&a, at);
+        click(&mut a, &ctx, size, at, Modifiers::NONE);
+    }
+    assert_eq!(faces(&a), 5, "{}", a.status);
+    let first_cut = a.editor.scene.active().unwrap().mesh.clone();
+    let h = screen(&a, DVec3::new(0., 0., 0.5));
+    click(&mut a, &ctx, size, h, Modifiers::SHIFT);
+    assert_eq!(a.editor.scene.active().unwrap().mesh, first_cut);
+    assert_eq!(a.slice_params().unwrap().slice.edge_slice.points.len(), 1);
+    a.run(Command::Drop);
+    assert_eq!(a.editor.scene.active().unwrap().mesh, first_cut);
+}
+
+/// ESS-T3/T8 (#1671): Multi Slice off, A, B, Shift+C, D cuts A-B and
+/// C-D with no B-C link; the old chain is no longer the tool's to edit.
+#[test]
+fn edge_slice_shift_starts_a_new_chain_without_multi_slice() {
+    let ctx = Context::default();
+    let size = vec2(1440., 900.);
+    let mut a = edge_slice_app(&ctx, size, false);
+    let at = |a: &Operandi, x: f64, z: f64| screen(a, DVec3::new(x, 0., z));
+    for (x, z, mods) in [
+        (0.5, 0., Modifiers::NONE),
+        (0.5, 1., Modifiers::NONE),
+        (1.5, 0., Modifiers::SHIFT),
+        (1.5, 1., Modifiers::NONE),
+    ] {
+        let pos = at(&a, x, z);
+        click(&mut a, &ctx, size, pos, mods);
+    }
+    assert_eq!(faces(&a), 6, "{}", a.status);
+    let p = a.slice_params().unwrap();
+    assert_eq!(p.slice.edge_slice.points.len(), 2, "only the new chain");
+    assert_eq!(live_tool(&a), Some(Tool::EdgeSlice));
+    a.run(Command::Drop);
+    assert_eq!(faces(&a), 6);
+}
+
+/// ESS-06/T7: Shift on the very first click changes nothing.
+#[test]
+fn edge_slice_shift_on_the_first_click_is_a_normal_start() {
+    let ctx = Context::default();
+    let size = vec2(1440., 900.);
+    let mut a = edge_slice_app(&ctx, size, true);
+    let first = screen(&a, DVec3::new(0.5, 0., 0.));
+    click(&mut a, &ctx, size, first, Modifiers::SHIFT);
+    let far = screen(&a, DVec3::new(1.8, 0., 2.));
+    click(&mut a, &ctx, size, far, Modifiers::NONE);
+    assert_eq!(faces(&a), 7, "{}", a.status);
 }
 
 #[test]
