@@ -1780,6 +1780,7 @@ impl TypedOp for AxisSliceOp {
             size: DVec3::new(self.siz_x, self.siz_y, self.siz_z),
             offset: DVec3::new(self.off_x, self.off_y, self.off_z),
             hold: false,
+            started: true,
         };
         let (mesh, _, _) = crate::axis_slice::axis_slice_geometry(
             ctx.input,

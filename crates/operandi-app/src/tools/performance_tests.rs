@@ -1400,7 +1400,8 @@ fn tool_frames_subdivided() {
             o.half_y = 0.001953125;
         }),
         (Tool::AxisSlice, Mode::Polygon, |p, k| {
-            p.slice.axis_slice.offset.x = 7.8125e-05 * k
+            p.slice.axis_slice.offset.x = 7.8125e-05 * k;
+            p.slice.axis_slice.started = true;
         }),
         // Duplicate tools: the drag moves the placer; only copy points move.
         (Tool::Mirror, Mode::Polygon, |p, k| {

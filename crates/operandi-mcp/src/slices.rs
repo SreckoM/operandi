@@ -205,6 +205,9 @@ pub fn apply(tool: Tool, p: &mut SliceParameters, given: &Value) -> Result<()> {
                     _ => {}
                 }
             }
+            // A scripted call runs the tool, as a viewport click does
+            // (#1694, AXR-07).
+            o.started = true;
             *p.axis_slice = o;
         }
         _ => unreachable!("keys() is empty for other tools"),

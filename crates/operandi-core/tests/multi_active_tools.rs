@@ -458,6 +458,7 @@ fn axis_slice_cuts_every_mesh() {
     let (mut e, a, b) = two();
     run_tool(&mut e, Tool::AxisSlice, |p| {
         p.slice.axis_slice.number = [0, 1, 0];
+        p.slice.axis_slice.started = true;
     });
     assert_eq!(mesh(&e, a).faces.len(), 10);
     assert_eq!(mesh(&e, b).faces.len(), 10);

@@ -265,8 +265,86 @@ fn typed_slice_fields_reach_the_tool() {
     a.fields.insert("axis_slice_number2".into(), "3".into());
     assert!(a.confirm_fields(), "{}", a.status);
     assert_eq!(live_params(&a).slice.axis_slice.number, [0, 0, 3]);
-    // Z cuts at 0.5, 1 (along existing edges) and 1.5.
-    assert_eq!(faces(&a), 4 + 2 * 2);
+    // AXR-01: a Number alone cuts nothing until a click or drag.
+    assert_eq!(faces(&a), 4);
+}
+
+/// Press at `from`, move to `to` (if different) and release.
+fn press_drag(a: &mut Operandi, ctx: &Context, size: egui::Vec2, from: Pos2, to: Pos2) {
+    draw(a, ctx, size, vec![Event::PointerMoved(from)]);
+    draw(a, ctx, size, vec![pointer(from, true, Modifiers::NONE)]);
+    if to != from {
+        draw(a, ctx, size, vec![Event::PointerMoved(to)]);
+    }
+    draw(a, ctx, size, vec![pointer(to, false, Modifiers::NONE)]);
+}
+
+/// #1694, AXR-03..07: Drop keeps the cuts; picking again remembers
+/// Number and Offset and cuts nothing; the next drag carries on from the
+/// remembered Offset and adds a new set of slices on top of the old.
+#[test]
+fn axis_slice_repick_remembers_values_and_waits_for_a_drag() {
+    let ctx = Context::default();
+    let size = vec2(1440., 900.);
+    let mut a = grid_app(&ctx);
+    draw(&mut a, &ctx, size, vec![]);
+    a.activate(Tool::AxisSlice);
+    a.fields.insert("axis_slice_number0".into(), "1".into());
+    assert!(a.confirm_fields(), "{}", a.status);
+    draw(&mut a, &ctx, size, vec![]);
+    let from = screen(&a, DVec3::new(1.2, 0., 1.2));
+    let to = screen(&a, DVec3::new(1.5, 0., 1.2));
+    press_drag(&mut a, &ctx, size, from, to);
+    assert_eq!(faces(&a), 6, "{}", a.status);
+    let offset = live_params(&a).slice.axis_slice.offset;
+    a.run(Command::Drop);
+    assert_eq!(faces(&a), 6, "AXR-03: Drop keeps the cut");
+    let cut = a.editor.scene.active().unwrap().mesh.clone();
+
+    a.activate(Tool::AxisSlice);
+    draw(&mut a, &ctx, size, vec![]);
+    let o = live_params(&a).slice.axis_slice;
+    assert_eq!((o.number, o.offset), ([1, 0, 0], offset), "AXR-04");
+    assert_eq!(a.editor.scene.active().unwrap().mesh, cut, "AXR-05");
+    a.run(Command::Drop);
+    assert_eq!(
+        a.editor.scene.active().unwrap().mesh,
+        cut,
+        "nothing to keep"
+    );
+
+    a.activate(Tool::AxisSlice);
+    draw(&mut a, &ctx, size, vec![]);
+    let from = screen(&a, DVec3::new(1.2, 0., 1.2));
+    let to = screen(&a, DVec3::new(1.4, 0., 1.2));
+    press_drag(&mut a, &ctx, size, from, to);
+    let grown = live_params(&a).slice.axis_slice.offset;
+    assert!((grown.x - offset.x - 0.2).abs() < 0.05, "AXR-06: {grown:?}");
+    assert_eq!(faces(&a), 8, "a new slice beside the old one");
+}
+
+/// AXR-07: after a re-pick, a plain click cuts at the remembered values.
+#[test]
+fn axis_slice_click_after_repick_cuts_at_the_remembered_values() {
+    let ctx = Context::default();
+    let size = vec2(1440., 900.);
+    let mut a = grid_app(&ctx);
+    draw(&mut a, &ctx, size, vec![]);
+    a.activate(Tool::AxisSlice);
+    a.fields.insert("axis_slice_number0".into(), "2".into());
+    assert!(a.confirm_fields(), "{}", a.status);
+    a.run(Command::Drop);
+    assert_eq!(faces(&a), 4, "AXR-T6: no drag, no cut");
+    a.activate(Tool::AxisSlice);
+    draw(&mut a, &ctx, size, vec![]);
+    assert_eq!(live_params(&a).slice.axis_slice.number, [2, 0, 0]);
+    let at = screen(&a, DVec3::new(1.2, 0., 1.2));
+    press_drag(&mut a, &ctx, size, at, at);
+    // Cuts at 2/3 and 4/3 split both columns.
+    assert_eq!(faces(&a), 8, "{}", a.status);
+    assert_eq!(live_params(&a).slice.axis_slice.offset, DVec3::ZERO);
+    a.run(Command::Drop);
+    assert_eq!(faces(&a), 8);
 }
 
 #[test]
@@ -295,6 +373,10 @@ fn axis_slice_number_arrows_and_drag_step_by_one() {
     draw(&mut a, &ctx, size, vec![]);
     a.activate(Tool::AxisSlice);
     draw(&mut a, &ctx, size, vec![]);
+    // A click in the viewport starts the tool, so Number changes cut
+    // right away from here on (AXR-01/07).
+    let at = screen(&a, DVec3::new(1.2, 0., 1.2));
+    press_drag(&mut a, &ctx, size, at, at);
     let field = *a
         .field_rects
         .get("axis_slice_number0")
