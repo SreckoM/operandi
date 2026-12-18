@@ -10,7 +10,8 @@
 //! polygons builds a new mesh: its UV maps, vertex maps, component
 //! selection and locked/hidden sets go, since they number the old
 //! elements (#1517: kept, they made the scene unsaveable); polygons take
-//! the first old polygon's material (or Default).
+//! the first old polygon's material (or Default), unless a `materials`
+//! list comes with them: then a null entry is Default.
 //!
 //! A write can also carry per-polygon data ([`POLYGON_DATA`]), in the
 //! shapes a Python Mesh Op hands back (`meshop_python_data.rs`):
@@ -18,7 +19,8 @@
 //! ({map: per polygon, per corner [u, v]}), and the point maps `weights`,
 //! `colors`, `morphs` and `creases`. Given, each replaces what the mesh
 //! had of that kind, so a script builds a finished mesh in one step
-//! instead of a round-trip through an OBJ file.
+//! instead of a round-trip through an OBJ file. Each material tag the
+//! mesh then uses shows in the Shader Tree, as after `put_items` (ST-1).
 use crate::{Editor, Face, Mesh, MeshSlot, Result};
 use glam::DVec3;
 use serde_json::{Map, Value, json};
@@ -163,9 +165,11 @@ impl Editor {
                 }
             }
             Some(polygons) => {
+                let listed = data.get("materials").is_some_and(|v| !v.is_null());
                 let material = old
                     .faces
                     .first()
+                    .filter(|_| !listed)
                     .map_or(crate::material::DEFAULT_MATERIAL.to_owned(), |f| {
                         f.material.clone()
                     });
@@ -194,12 +198,29 @@ impl Editor {
             crate::meshop_python_data::apply_extra(&old, &mut mesh, &extra, !topology)?;
         }
         mesh.validate()?;
+        // The tags the list brought that the Shader Tree doesn't show yet.
+        let mut tags: Vec<String> = Vec::new();
+        if data.get("materials").is_some_and(|v| !v.is_null()) {
+            for f in mesh.faces.iter() {
+                if !tags.contains(&f.material) {
+                    tags.push(f.material.clone());
+                }
+            }
+        }
         self.anim_step("Set Mesh Data", move |e| {
             let i = e.scene.item_mut(id).expect("checked");
             i.mesh = MeshSlot::from(mesh);
             if topology {
                 // Lock and hide number the old elements (#1517).
                 i.elements = Default::default();
+            }
+            // The shader tree shows each material tag (ST-1).
+            if !tags.is_empty() {
+                e.scene.map_materials_into_default_tree()?;
+                for key in &tags {
+                    let shown = e.scene.material_or_default(key);
+                    e.scene.shader_tree.ensure_material(key, &shown)?;
+                }
             }
             if topology && e.scene.selection.item == Some(id) {
                 let s = &mut e.scene.selection;

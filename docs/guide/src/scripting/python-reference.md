@@ -34,7 +34,7 @@ A mesh item's points and polygons (item space, metres) as {"item", "points", "po
 
 Sets a mesh item's points, and its polygons when given, as one undo step. points: a list of (x, y, z), or any buffer of doubles (array("d"), a memoryview) holding x0, y0, z0, x1, ... polygons: lists of point indices. Points alone must keep the point count.
 
-Per-polygon data, in the same step and the same shapes as a Python Mesh Op's Mesh: materials and parts (one name or None per polygon; None keeps the default material, or no part), kinds ("face", "subdiv", "curve" ... per polygon), uvs ({map name: per polygon a list of (u, v) per corner, or None}), weights / colors / morphs ({map name: {point index: value}}) and creases ([(a, b, weight), ...]). Each one given replaces what the mesh had of that kind.
+Per-polygon data, in the same step and the same shapes as a Python Mesh Op's Mesh: materials and parts (one name or None per polygon; a None material is Default, or the polygon's own when only points are given; a None part is no part; each new material tag shows in the Shader Tree), kinds ("face", "subdiv", "curve" ... per polygon), uvs ({map name: per polygon a list of (u, v) per corner, or None}), weights / colors / morphs ({map name: {point index: value}}) and creases ([(a, b, weight), ...]). Each one given replaces what the mesh had of that kind.
 
 ### `operandi.put_items(entries, label="Put Items", instances=False)`
 
@@ -107,6 +107,14 @@ The active 3D view's eye, in the shape scene_snapshot() gives the render camera 
 ### `operandi.post(fn, label="Kit", kit=None)`
 
 Runs fn() on Operandi's turn, as its own undo step named label. Any thread may post (a socket thread, a timer); fn itself may call everything in this module. Inside a kit's code kit= is known.
+
+### `operandi.kit_draw(item, shader=None, params=None, bounds=None, hide_box=False, kit=None)`
+
+Draws kit item `item` in the 3D view as a ray marched surface (docs/guide/src/kits/drawing.md). shader: WGSL defining kit_map(p) -> vec4 (distance, then linear RGB) and kit_dist(p) -> f32 in the item's space, reading kit_params (vec4s); params: its numbers (a multiple of 4); bounds: ((x0, y0, z0), (x1, y1, z1)), the box that is marched; hide_box: don't draw the item's box. With params alone, only the numbers change (no recompile); with nothing, it stops drawing. Not an undo step, never saved. Only the kit's own items. Answers the shader's compile problem (None while there is none).
+
+### `operandi.kit_draw_status(item, kit=None)`
+
+The compile problem of kit item `item`'s drawing shader, or None (also None before the view has drawn it once).
 
 ### `operandi.every(seconds, fn, label="Kit", kit=None)`
 

@@ -378,6 +378,7 @@ fn _operandi(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(mesh_get, m)?)?;
     m.add_function(wrap_pyfunction!(mesh_set, m)?)?;
     m.add_function(wrap_pyfunction!(put_items, m)?)?;
+    m.add_function(wrap_pyfunction!(kit_draw, m)?)?;
     m.add_function(wrap_pyfunction!(kit_post, m)?)?;
     Ok(())
 }
@@ -523,6 +524,49 @@ fn mesh_set(
             data,
         },
     )?;
+    Ok(text_reply(reply))
+}
+
+/// `operandi.kit_draw` (operandi.py): `mode` is "set" (shader, params,
+/// bounds as six numbers, hide_box), "params", "clear" or "status".
+/// Answers (ok, the shader's compile problem or the error).
+#[pyfunction]
+#[pyo3(signature = (kit, item, mode, shader=None, params=None, bounds=None, hide_box=false))]
+#[allow(clippy::too_many_arguments)]
+fn kit_draw(
+    py: Python<'_>,
+    kit: String,
+    item: u64,
+    mode: &str,
+    shader: Option<String>,
+    params: Option<Vec<f32>>,
+    bounds: Option<Vec<f64>>,
+    hide_box: bool,
+) -> PyResult<(bool, Option<String>)> {
+    use operandi_core::kits::kit_drawings::{DrawUpdate, KitDrawing};
+    let bad = |e: String| pyo3::exceptions::PyValueError::new_err(e);
+    let update = match mode {
+        "set" => {
+            let b = bounds.unwrap_or_default();
+            let [x0, y0, z0, x1, y1, z1] = b[..] else {
+                return Err(bad("bounds are ((x0, y0, z0), (x1, y1, z1))".into()));
+            };
+            let bounds = [[x0, y0, z0], [x1, y1, z1]];
+            let drawing = KitDrawing::new(
+                shader.as_deref().unwrap_or(""),
+                params.unwrap_or_default(),
+                bounds,
+                hide_box,
+            )
+            .map_err(bad)?;
+            DrawUpdate::Set(drawing)
+        }
+        "params" => DrawUpdate::Params(params.unwrap_or_default()),
+        "clear" => DrawUpdate::Clear,
+        "status" => DrawUpdate::Status,
+        _ => return Err(bad(format!("Unknown kit_draw mode {mode}"))),
+    };
+    let reply = call_host(py, Request::KitDraw(kit, item, update))?;
     Ok(text_reply(reply))
 }
 

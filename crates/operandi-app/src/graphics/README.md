@@ -54,6 +54,8 @@ watching.
   `matcap.rs`, `item_outline_gpu.rs`, `outline.rs`.
 - `splat_*.rs`, `volume_*.rs`, `item_kinds_gpu.rs`: non-mesh items, read
   in the background.
+- `kit_raymarch_gpu.rs` (+ `kit_raymarch_tests.rs`): kit items a kit draws
+  as ray marched surfaces from its own WGSL (`operandi.kit_draw`).
 - `storm_gpu.rs`: Storm and Cycles pictures in a view. Storm supplies depth and Cycles uses raster depth.
 - `frame_stats.rs`: Window > Frame Time and scripted timing.
 

@@ -4,6 +4,7 @@
 
 pub mod kit_commands;
 pub mod kit_contract;
+pub mod kit_drawings;
 pub mod kit_driver_package;
 pub mod kit_fields;
 pub mod kit_folder;

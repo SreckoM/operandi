@@ -108,6 +108,9 @@ pub enum Request {
     },
     /// `operandi.put_items`: many items as one undo step (item_put.rs).
     PutItems(String, operandi_core::item_put::PreparedPuts),
+    /// `operandi.kit_draw`: kit `.0`'s item `.1` (kit_drawings.rs); no
+    /// undo step.
+    KitDraw(String, u64, operandi_core::kits::kit_drawings::DrawUpdate),
 }
 
 /// The answer to a [`Request`].
@@ -524,6 +527,13 @@ impl Script {
                 Ok(()) => Reply::Text(None),
                 Err(e) => Reply::Failed(e),
             },
+            Request::KitDraw(kit, item, update) => {
+                let e = host.editor();
+                match operandi_core::kits::kit_drawings::apply(&mut e.scene, &kit, item, update) {
+                    Ok(problem) => Reply::Text(problem),
+                    Err(e) => Reply::Failed(e),
+                }
+            }
             Request::PutItems(label, puts) => match host.editor().put_prepared(&label, puts) {
                 Ok(ids) => Reply::Text(Some(
                     ids.iter().map(u64::to_string).collect::<Vec<_>>().join(" "),

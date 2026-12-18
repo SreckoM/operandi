@@ -9,7 +9,8 @@ proxy that stands for a big file, a settings object. Once the kit is on:
   offers it as a Kits menu entry (`[[menu]]` with that command).
 - It is an ordinary item: it has a transform, a parent, tags and user
   channels, and moves, saves and undoes like any other. It holds no
-  mesh and draws in the 3D view as its box.
+  mesh and draws in the 3D view as its box, unless the kit draws it as
+  a surface ([Drawing kit items as surfaces](drawing.md)).
 - Properties shows a **Kit Item** tab with one row per value the kit
   declares, in its order. Each change is one undo step (a drag is one
   step), and so is `item.channel <key> <value> item:<id>`, which scripts

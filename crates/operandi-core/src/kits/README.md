@@ -18,6 +18,8 @@ The app side (commands, Kit Manager, Kits menu, panels) is in
   helper protocol 1.
 - `kit_commands.rs`, `kit_meshop.rs`, `kit_panel.rs`, `kit_fields.rs`:
   kit API 2 (commands, mesh ops, panels and their values).
+- `kit_drawings.rs`: kit items drawn as ray marched surfaces
+  (`operandi.kit_draw`, whose kit owns the item; shader problems).
 - `kit_render.rs`, `render_snapshot.rs` ("ORS"), `kit_live.rs`,
   `live_delta.rs`, `render_renderer.rs`: kit renderers and helper
   protocol 2.

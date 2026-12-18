@@ -50,6 +50,9 @@ pub(crate) mod instance_draw_tests;
 pub(crate) mod instancer_frames_tests;
 pub(crate) mod item_kinds_gpu;
 pub(crate) mod item_outline_gpu;
+pub(crate) mod kit_raymarch_gpu;
+#[cfg(test)]
+pub(crate) mod kit_raymarch_tests;
 #[cfg(test)]
 pub(crate) mod list_release_tests;
 pub(crate) mod matcap;

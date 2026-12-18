@@ -33,6 +33,8 @@ edits.
 - `splat_*.rs`, `volume*.rs`: Gaussian Splats and VDB Volume items.
 - `kit_item.rs`: items of a kind this build doesn't know (kept, not
   dropped).
+- `kit_drawing.rs`: kit items' ray marched drawings (display state, set
+  through `kits/kit_drawings.rs`).
 - `background_constraint.rs`, `guides.rs`, `polygon_groups.rs`.
 
 ## Testing

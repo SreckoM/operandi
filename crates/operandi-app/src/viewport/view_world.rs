@@ -313,6 +313,14 @@ impl<'a> WorldFrame<'a> {
             &self.editor.scene,
             &self.editor.mesh_stack,
         ));
+        // Kit items a kit draws as ray marched surfaces (kit_raymarch_gpu.rs).
+        draw.kinds
+            .extend(crate::graphics::kit_raymarch_gpu::kit_draws(
+                display_scene,
+                self.viewport_preferences.kit_half_res_moving,
+                self.navigation.is_some(),
+                ctx,
+            ));
         if let Some((env, picture)) = env_light.clone() {
             for look in &mut draw.looks {
                 look.env = env;

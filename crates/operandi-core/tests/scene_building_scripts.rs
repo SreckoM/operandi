@@ -88,6 +88,65 @@ fn set_data_with_points_alone_can_retag_the_polygons_it_keeps() {
 }
 
 #[test]
+fn set_data_with_new_polygons_and_a_material_list_puts_null_on_default() {
+    // A mesh whose polygons are all Brick; new polygons with a list: a
+    // null entry is Default, not the old polygons' Brick.
+    let (mut e, id) = one_mesh();
+    let points: Value = serde_json::from_str(QUAD_POINTS).unwrap();
+    run(
+        &mut e,
+        "operandi.mesh.setData",
+        json!({"points": points.clone(), "polygons": quads(), "materials": ["Brick", "Brick"]}),
+    )
+    .unwrap();
+    run(
+        &mut e,
+        "operandi.mesh.setData",
+        json!({"points": points.clone(), "polygons": quads(), "materials": [null, "Glass"]}),
+    )
+    .unwrap();
+    let mesh = e.scene.item(id).unwrap().mesh.open().clone();
+    assert_eq!(mesh.faces[0].material, material::DEFAULT_MATERIAL);
+    assert_eq!(mesh.faces[1].material, "Glass");
+    // Without a list, new polygons still take the first old one's.
+    run(
+        &mut e,
+        "operandi.mesh.setData",
+        json!({"points": points, "polygons": quads()}),
+    )
+    .unwrap();
+    let mesh = e.scene.item(id).unwrap().mesh.open().clone();
+    assert_eq!(mesh.faces[1].material, material::DEFAULT_MATERIAL);
+}
+
+#[test]
+fn set_data_shows_new_material_tags_in_the_shader_tree() {
+    let (mut e, _) = one_mesh();
+    assert!(e.scene.shader_tree.material_for_tag("Brick").is_none());
+    let undo = e.history.undo.len();
+    run(
+        &mut e,
+        "operandi.mesh.setData",
+        json!({
+            "points": serde_json::from_str::<Value>(QUAD_POINTS).unwrap(),
+            "polygons": quads(),
+            "materials": ["Brick", null],
+        }),
+    )
+    .unwrap();
+    assert!(
+        e.scene.shader_tree.material_for_tag("Brick").is_some(),
+        "a group with its material"
+    );
+    assert_eq!(e.history.undo.len(), undo + 1, "still one undo step");
+    e.dispatch(Command::Undo).unwrap();
+    assert!(
+        e.scene.shader_tree.material_for_tag("Brick").is_none(),
+        "undone with the mesh"
+    );
+}
+
+#[test]
 fn set_data_refuses_lists_of_the_wrong_length_and_unknown_data() {
     let (mut e, id) = one_mesh();
     let points: Value = serde_json::from_str(QUAD_POINTS).unwrap();

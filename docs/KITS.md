@@ -171,6 +171,8 @@ They now live here:
 | `crates/operandi-app/src/kits/kit_ui.rs` | The Kits menu, kit panels as palettes |
 | `crates/operandi-app/src/kits/kit_view.rs` | Kit views (`[[view]]`) in view areas |
 | `crates/operandi-python/` | Kits' Python parts, the `operandi` module |
+| `crates/operandi-core/src/kits/kit_drawings.rs` | Kit items' ray marched drawings (`operandi.kit_draw`): display state, never saved |
+| `crates/operandi-app/src/graphics/kit_raymarch_gpu.rs` | Drawing them in the 3D view (sphere tracing, half resolution while moving) |
 | [operandi-kit-plasticity](https://github.com/operandi3d/operandi-kit-plasticity), [operandi-kit-octane](https://github.com/operandi3d/operandi-kit-octane) | Bridge kits with Python parts, panels and views (API 2), in their own repositories |
 | `assets/macos/opkit-document-type.plist` | The `.opkit` file type on macOS |
 | `scripts/package-kit.sh` | Packaging |

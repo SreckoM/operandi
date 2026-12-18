@@ -1415,6 +1415,10 @@ impl Operandi {
             }
             // An unloaded USD payload (#230): a dashed box where it goes.
             let payload_box = item.usd_origin.as_ref().and_then(|o| o.unloaded);
+            // A kit item its kit draws as a surface may leave its box out.
+            if item.kit.is_some() && crate::graphics::kit_raymarch_gpu::hides_box(scene, item.id) {
+                continue;
+            }
             if item.kit.is_some() || volume_box.is_some() || payload_box.is_some() {
                 let (bounds, dashed) = match (&volume_box, &item.kit) {
                     (Some((b, dashed)), _) => (Some(*b), *dashed),

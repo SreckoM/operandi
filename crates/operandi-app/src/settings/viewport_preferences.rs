@@ -131,6 +131,12 @@ pub struct ViewportPreferences {
     /// Ghosted Mesh Drawing's Opacity, percent.
     #[serde(default = "ghost_opacity")]
     pub ghost_opacity: u8,
+    /// Kit Surfaces at Half Resolution While Moving: ray marched kit items
+    /// (kit_raymarch_gpu.rs) march every other pixel while the view is
+    /// navigated or their values change, and sharpen once it rests. On by
+    /// default, as in the qkSDF kit for Modo.
+    #[serde(default = "shown")]
+    pub kit_half_res_moving: bool,
 }
 fn topology_opacity() -> u8 {
     50
@@ -162,6 +168,7 @@ impl Default for ViewportPreferences {
             topology_hide_back_points: true,
             ghost_style: GhostStyle::Hide,
             ghost_opacity: GHOST_OPACITY,
+            kit_half_res_moving: true,
         }
     }
 }
@@ -315,6 +322,7 @@ impl crate::Operandi {
                 "Where polygons are only a few points across, their wire fades out, \
                  so dense meshes stay readable and draw faster",
             );
+            kit_rows(ui, v, &d);
             rows::check_d(
                 ui,
                 "Show Asymmetries",
@@ -462,6 +470,17 @@ fn card_memory_limit_rows(ui: &mut eframe::egui::Ui, limit: &mut Option<u32>, au
 /// Stack's full result draws over a picked lower row. The reference keeps
 /// these under its procedural modelling defaults; here they sit with the
 /// other drawing preferences (*provisional*, MSS-Q16).
+fn kit_rows(ui: &mut eframe::egui::Ui, v: &mut ViewportPreferences, d: &ViewportPreferences) {
+    crate::form::rows::check_d(
+        ui,
+        "Kit Surfaces at Half Resolution While Moving",
+        &mut v.kit_half_res_moving,
+        d.kit_half_res_moving,
+        "Ray marched kit items draw every other pixel while you navigate or change \
+         them, and sharpen once the view rests",
+    );
+}
+
 fn ghost_rows(ui: &mut eframe::egui::Ui, v: &mut ViewportPreferences, d: &ViewportPreferences) {
     use crate::form::{Unit, rows};
     let styles: Vec<_> = GhostStyle::ALL.iter().map(|&s| (s, s.label())).collect();
@@ -500,6 +519,17 @@ mod tests {
         assert!(!a.viewport_preferences.show_asymmetries, "{}", a.status);
         a.execute("pref.value display.show_asymmetries ?");
         assert_eq!(a.status, "false");
+    }
+    #[test]
+    fn kit_half_resolution_is_on_by_default_and_scriptable() {
+        let mut a = crate::Operandi::empty();
+        assert!(a.viewport_preferences.kit_half_res_moving);
+        a.execute("pref.value display.kit_half_res_moving false");
+        assert!(!a.viewport_preferences.kit_half_res_moving, "{}", a.status);
+        // A file from before the preference loads with it on.
+        let old: ViewportPreferences =
+            serde_json::from_str(r#"{"version":2,"workplane_opacity":40}"#).unwrap();
+        assert!(old.kit_half_res_moving);
     }
     #[test]
     fn work_plane_display_is_off_by_default_and_saved() {

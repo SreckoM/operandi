@@ -240,6 +240,7 @@
         - [Kit commands](kits/commands.md)
         - [Kit menus and panels](kits/ui.md)
         - [Item kinds](kits/items.md)
+        - [Drawing kit items as surfaces](kits/drawing.md)
         - [Kit materials](kits/materials.md)
         - [Renderers](kits/renderers.md)
         - [The render snapshot (ORS)](kits/ors.md)
