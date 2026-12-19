@@ -984,11 +984,12 @@ TOST-1.0 is compatible with Operandi's GPL-3.0-or-later as Apache-2.0 is
 `docs/licenses/native/openusd-26.08/`, which also lists the code OpenUSD
 bundles, with Pixar's `NOTICE.txt` beside it). Both travel in every app
 bundle's `Contents/Resources/licenses/native/openusd-26.08/` (the Linux
-AppImage's `usr/share/licenses/operandi/native/openusd-26.08/`); Operandi
-uses no Pixar or OpenUSD branding. `crates/operandi-usd` links it only with
-`--features usd`, which macOS QA builds turn on by default since USD import
-(2026-11-18) and Linux release builds since 2026-12-19; plain `cargo`
-builds contain none of it.
+AppImage's `usr/share/licenses/operandi/native/openusd-26.08/`, the Windows
+zip's `licenses/native/openusd-26.08/`); Operandi uses no Pixar or OpenUSD
+branding. `crates/operandi-usd` links it only with `--features usd`, which
+macOS QA builds turn on by default since USD import (2026-11-18) and Linux
+and Windows release builds since 2026-12-19; plain `cargo` builds contain
+none of it.
 
 The bridge also ships two resource-only OpenUSD plugins from the same
 pack, `usdShaders` (the UsdPreviewSurface shader definitions) and

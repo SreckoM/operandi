@@ -1037,10 +1037,11 @@ mod import {
         );
         assert_eq!(layers(&imported.scene, "Painted").len(), 3);
         for image in &imported.scene.images {
+            // Compared as paths: OpenUSD writes Windows paths with "/".
             assert!(
-                image
-                    .path
-                    .starts_with(&dir.join("textures").to_string_lossy().into_owned())
+                Path::new(&image.path).starts_with(dir.join("textures")),
+                "{}",
+                image.path
             );
             assert!(!Path::new(&image.path).exists());
         }

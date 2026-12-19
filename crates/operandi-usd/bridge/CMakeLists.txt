@@ -17,6 +17,10 @@ endif()
 set(USD_ROOT ${LIBRARY_PACK}/usd)
 find_library(USD_LIBRARY NAMES usd_ms PATHS ${USD_ROOT}/lib NO_DEFAULT_PATH REQUIRED)
 file(GLOB PYTHON_INCLUDE_DIR LIST_DIRECTORIES true ${LIBRARY_PACK}/python/include/python3*)
+if(WIN32)
+  # Windows packs keep Python in python/<version>/include.
+  file(GLOB PYTHON_INCLUDE_DIR LIST_DIRECTORIES true ${LIBRARY_PACK}/python/3*/include)
+endif()
 
 add_library(operandi_usd SHARED
   operandi_usd.cpp
@@ -47,6 +51,17 @@ set_target_properties(operandi_usd PROPERTIES
   CXX_STANDARD_REQUIRED ON
 )
 target_link_libraries(operandi_usd PRIVATE ${USD_LIBRARY})
+if(WIN32)
+  # OpenUSD's headers want these (as Blender builds them), and Python's
+  # and TBB's headers ask the linker for their import libraries by name
+  # (the same settings as the Hydra kit's helper, kits/hydra/helper).
+  target_compile_definitions(operandi_usd PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN _USE_MATH_DEFINES)
+  target_compile_options(operandi_usd PRIVATE /bigobj /Zc:__cplusplus /permissive- /W1)
+  file(GLOB PYTHON_LIB_DIR LIST_DIRECTORIES true ${LIBRARY_PACK}/python/3*/libs)
+  target_link_directories(operandi_usd PRIVATE ${PYTHON_LIB_DIR} ${LIBRARY_PACK}/tbb/lib)
+  # The pack is built against the release C runtime.
+  set_property(TARGET operandi_usd PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
+endif()
 
 # Blender's OpenUSD is built with Python support and leaves Python's symbols
 # for the program to provide (Blender links Python in). Operandi doesn't

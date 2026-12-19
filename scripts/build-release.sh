@@ -79,19 +79,17 @@ if [ -n "${OPERANDI_CYCLES_OUT:-}" ]; then
     export OPERANDI_CYCLES_LIB_DIR
 fi
 # 3D painting is always built in (2026-12-11). USD import and export
-# (OpenUSD, scripts/build-usd.sh) are on for Linux too since 2026-12-19;
-# Windows still leaves them out (only the pure-Rust USD reader).
+# (OpenUSD, scripts/build-usd.sh) are on for Linux and Windows too since
+# 2026-12-19.
 # Name Python explicitly: the default features don't decide.
 # Rigid-body physics ships by default since 2026-12-09 (maintainer).
-FEATURES=cycles,python,physics
+FEATURES=cycles,python,physics,usd
 USD_INSTALL="${OPERANDI_USD_OUT:-development/usd}/install"
-if [ "$PLATFORM" = Linux ]; then
-    echo "== USD"
-    scripts/build-usd.sh
-    FEATURES="$FEATURES,usd"
-    OPERANDI_USD_LIB_DIR="$PWD/$USD_INSTALL/lib"
-    export OPERANDI_USD_LIB_DIR
-fi
+echo "== USD"
+scripts/build-usd.sh
+OPERANDI_USD_LIB_DIR="$PWD/$USD_INSTALL/lib"
+[ "$PLATFORM" = Windows ] && OPERANDI_USD_LIB_DIR=$(cygpath -am "$OPERANDI_USD_LIB_DIR")
+export OPERANDI_USD_LIB_DIR
 set -- --no-default-features
 echo "   features: $FEATURES"
 # Crash reports show "cargo/..." and "~/...", not this machine's folders.
@@ -119,6 +117,13 @@ if [ "$PLATFORM" = Windows ]; then
     # Cycles' GPU kernels and kernel sources, found next to Operandi.exe
     # (operandi_cycles::resource_path).
     cp -R "$INSTALL/share/cycles" "$STAGE/cycles"
+    # The USD bridge, OpenUSD and the DLLs it loads, with OpenUSD's plugin
+    # descriptions in usd/ (usd_ms.dll finds them next to itself). Both
+    # lists come from the same library pack, so a DLL in both is the same
+    # file. Before Python's DLLs, so our Python wins if the pack has the
+    # same one.
+    cp "$USD_INSTALL"/bin/*.dll "$STAGE/"
+    cp -R "$USD_INSTALL/bin/usd" "$STAGE/usd"
     cp "$PYTHON_INSTALL"/*.dll "$STAGE/"
     # The Microsoft C++ runtime, so the PC doesn't need the Visual C++
     # Redistributable installed. Use the build machine's CRT where it
@@ -140,6 +145,8 @@ if [ "$PLATFORM" = Windows ]; then
     require_python_file "$STAGE/python3.dll"
     require_python_file "$STAGE/Lib/encodings/__init__.py"
     env -u OPERANDI_PYTHON_HOME "$STAGE/Operandi.exe" --check-bundled-python
+    # Writes a box to USD and reads it back with the bundled OpenUSD.
+    "$STAGE/Operandi.exe" --check-bundled-usd
     # Leave out bytecode caches written while checking the staging folder.
     find "$STAGE/Lib" -name __pycache__ -type d -prune -exec rm -rf {} +
     # The bundled Hydra renderer kit (Storm). Its helper is a separate

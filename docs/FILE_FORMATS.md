@@ -269,8 +269,8 @@ for materials (an image's alpha blend taken as opaque, procedural or
 layered inputs written as their average, one material per tag subset).
 Not in UsdPreviewSurface, so left out with a note: bump, displacement,
 subsurface, sheen, transmission. Not yet: shared
-meshes as instances (stage 4), import (stages 5–6), Windows builds
-(stage 7; Linux release builds have USD since 2026-12-19). Subdivision levels aren't written (USD has none).
+meshes as instances (stage 4), import (stages 5–6). Linux and Windows
+release builds have USD since 2026-12-19 (stage 7). Subdivision levels aren't written (USD has none).
 
 ## Simulation cache (.opsim, physics stage 0, 2026-12-05)
 

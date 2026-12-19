@@ -25,8 +25,9 @@ Relative paths on. We read upAxis and metersPerUnit.
 
 ## Stages
 
-**U0 Ship USD.** Turn on the `usd` feature for QA builds on Mac and Linux
-(Linux since 2026-12-19; Windows later), and bundle the OpenUSD libs + plugInfo + Pixar LICENSE/NOTICE
+**U0 Ship USD.** Turn on the `usd` feature for QA builds on Mac, Linux and
+Windows (Linux and Windows release builds since 2026-12-19), and bundle
+the OpenUSD libs + plugInfo + Pixar LICENSE/NOTICE
 (Resources/licenses). Report the app size change.
 
 **U1 Geometry + scene graph.** UsdGeomMesh becomes mesh items, keeping
