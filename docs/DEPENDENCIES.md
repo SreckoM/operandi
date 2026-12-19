@@ -106,7 +106,9 @@ Cryptomatte manifests. No new crate.
 The Windows allocator (2026-12-05, branch windows-allocator) makes
 operandi-app depend on mimalloc 0.1.52 with libmimalloc-sys 0.1.49 (both
 MIT; Microsoft's mimalloc, built from the source the crate carries), on
-Windows only, default features off.
+Windows only, default features off. Since 2026-12-19 (branch windows-mimalloc-v2)
+its `v2` feature is on: the crate's mimalloc 2.x source instead of its
+default 3.x (a thread start-up crash in 3.3.2). No new crate.
 
 Mapped reads of big scene files (2026-12-06, branch read-mapped) make
 operandi-files depend directly on memmap2 0.9.12 (MIT OR Apache-2.0),
