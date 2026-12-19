@@ -105,6 +105,11 @@ struct ItemPass {
 
 use gpu_scene::Picked as PickedFill;
 
+/// The document item shown item `id` stands for: a copy's Instancer.
+fn owner(id: u64) -> u64 {
+    operandi_core::replicator::copy_replicator(id).unwrap_or(id)
+}
+
 /// Every item `selection` holds, as a set: `Selection::has_item` for each
 /// of them at once.
 fn selected_set(selection: &operandi_core::Selection) -> operandi_core::fxhash::FxHashSet<u64> {
@@ -156,7 +161,7 @@ impl<'a> WorldFrame<'a> {
         self.add_instanced(&mut draw, &pass);
         // Image layers the items' polygons asked for, drawn per pixel.
         draw.materials = self.resident_cache.gpu_materials();
-        draw.replica_boxes = self.replica_boxes.finish(self.box_lists_key());
+        draw.replica_boxes = self.marked_boxes(draw.outline);
         self.add_point_dots(&mut draw, selection, &pass);
         self.add_edge_mode_edges(&mut draw, selection, &pass);
         self.add_tag_outline(&mut draw, selection);
@@ -564,6 +569,7 @@ impl<'a> WorldFrame<'a> {
             return;
         }
         let scene = self.display_scene;
+        crate::view::copy_walks::note(self.sets.box_copies.len());
         for item in self.sets.box_copies.iter().map(|&i| &scene.items[i]) {
             let Some(rep) = operandi_core::replicator::copy_replicator(item.id) else {
                 continue;
@@ -571,12 +577,34 @@ impl<'a> WorldFrame<'a> {
             if self.hides_stand_ins() && self.gpu_memory.stand_ins.contains(&item.id) {
                 continue;
             }
-            if let Some(matrix) = self.orbit_items.matrix(scene, item.id) {
+            if let Some(matrix) = self.orbit_items.kept_matrix(scene, item.id) {
                 let color = self.box_colour_of(item.id);
                 self.replica_boxes
                     .add(rep, item.mesh.bounds(), matrix, color);
             }
         }
+    }
+
+    /// This frame's box lists, each moved with its Instancer and marked
+    /// while Item mode highlights it; the marked ones last, over the rest.
+    fn marked_boxes(&mut self, outline: bool) -> Vec<super::replica_boxes::BoxList> {
+        use super::replica_boxes::Mark;
+        let mut lists = self.replica_boxes.finish(self.box_lists_key());
+        let selection = &self.editor.scene.selection;
+        for list in &mut lists {
+            if let Some(step) = self.display_scene.carried.of_copies(list.rep) {
+                list.matrix = step.as_mat4();
+            }
+            list.mark = if self.whole_rollover == Some(list.rep) {
+                Mark::Rollover
+            } else if outline && selection.mode == Mode::Item && selection.has_item(list.rep) {
+                Mark::Selected
+            } else {
+                Mark::None
+            };
+        }
+        lists.sort_by_key(|list| list.mark != Mark::None);
+        lists
     }
 
     /// Boxed item `id`'s colour.
@@ -683,7 +711,7 @@ impl<'a> WorldFrame<'a> {
             if item_outline
                 && draw.outline
                 && selection.mode == Mode::Item
-                && item_picked.contains(&item.id)
+                && item_picked.contains(&owner(item.id))
             {
                 draw.outlined.insert(item.id);
             }
@@ -787,15 +815,46 @@ impl<'a> WorldFrame<'a> {
                 self.ctx.request_repaint();
                 continue;
             }
+            let carried = self.display_scene.carried.of_copies(batch.rep);
             draw.items.push((
                 item.id,
                 generation,
                 geometry,
                 patch,
                 crate::gpu::LookGroup::Hidden,
-                placement,
+                carried.map_or(placement, |step| step.as_mat4() * placement),
             ));
             draw.instances.push(batch.list.clone());
+            self.mark_batch(draw, batch, &pass.item_picked);
+        }
+    }
+
+    /// A batch of the selected or hovered Instancer, highlighted as an
+    /// item is (`add_items`, `add_item_rollovers`).
+    fn mark_batch(
+        &self,
+        draw: &mut crate::gpu::WorldDraw,
+        batch: &super::instance_batches::Batch,
+        item_picked: &std::collections::HashSet<u64>,
+    ) {
+        let id = batch.item.id;
+        if self.whole_rollover == Some(batch.rep) {
+            if self.item_style {
+                draw.whole_rollover.insert(id);
+            }
+            if self.item_outline {
+                draw.outlined_rollover.insert(id);
+            }
+        }
+        let drawing = &self.display.settings.drawing;
+        if self.editor.scene.selection.mode != Mode::Item || !item_picked.contains(&batch.rep) {
+            return;
+        }
+        if self.item_style && self.selections_drawn && drawing.selected_filling {
+            draw.whole_selected.insert(id);
+        }
+        if self.item_outline && draw.outline {
+            draw.outlined.insert(id);
         }
     }
 
@@ -946,7 +1005,9 @@ impl<'a> WorldFrame<'a> {
         // Show Selections (Viewport Properties > Visibility).
         let shows_filling = selections_drawn && self.display.settings.drawing.selected_filling;
         (shows_filling
-            && ((selection.mode == Mode::Item && item_style && item_picked.contains(&item.id))
+            && ((selection.mode == Mode::Item
+                && item_style
+                && item_picked.contains(&owner(item.id)))
                 || (selection.mode == Mode::Polygon
                     && selection.tag.is_none()
                     && !selection.faces_of(item.id).is_empty())))
@@ -1065,7 +1126,7 @@ impl<'a> WorldFrame<'a> {
         let item_style = self.item_style;
         let item_outline = self.item_outline;
         let whole_rollover = self.whole_rollover;
-        if whole_rollover == Some(item.id) {
+        if whole_rollover == Some(owner(item.id)) {
             if item_style {
                 draw.whole_rollover.insert(item.id);
             }

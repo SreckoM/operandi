@@ -280,15 +280,19 @@ impl Operandi {
         r: Rect,
         mods: Modifiers,
     ) -> bool {
-        let mut copy_hit = None;
-        let hit = self
-            .pick_component(p, r)
+        // A copy in front of the meshes wins the click; a glyph, drawn over
+        // everything, still wins over the copy.
+        let copy_hit = self
+            .glyph_at(p, r)
+            .is_none()
+            .then(|| self.pick_replica_copy(p, r))
+            .flatten();
+        let hit = copy_hit
+            .map(|(rep, _)| (rep, Component::Item))
+            .or_else(|| self.pick_component(p, r))
             .or_else(|| {
-                copy_hit = self.pick_replica_copy(p, r);
-                copy_hit
-                    .map(|(rep, _)| rep)
-                    .or_else(|| self.pick_reference_member(p, r))
-                    .map(|rep| (rep, Component::Item))
+                self.pick_reference_member(p, r)
+                    .map(|id| (id, Component::Item))
             })
             // UIC-243: Backdrops go through the same click selection service.
             .or_else(|| self.pick_backdrop(p, r).map(|id| (id, Component::Item)));

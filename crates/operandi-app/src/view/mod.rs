@@ -37,6 +37,7 @@ pub(crate) mod camera_view_menu;
 pub(crate) mod camera_view_menu_tests;
 #[cfg(test)]
 pub(crate) mod camera_view_settle_tests;
+pub(crate) mod copy_walks;
 pub(crate) mod cursor_wrap;
 pub(crate) mod curve_edges;
 #[cfg(test)]

@@ -49,8 +49,30 @@ pub(crate) type ReplayKey = (u64, [Color32; 2], bool);
 /// Views whose lists are remembered: a quad layout's, with room to spare.
 const REPLAYS: usize = 8;
 
-/// One list for the graphics card: its id, key (generation) and strokes.
-pub(crate) type BoxList = (u64, u64, Arc<Vec<EdgeVertex>>);
+/// One list for the graphics card. Moving an Instancer or selecting it
+/// changes `matrix` and `mark`, never the strokes.
+#[derive(Clone)]
+pub(crate) struct BoxList {
+    pub id: u64,
+    /// Changes with the strokes (the list's key).
+    pub generation: u64,
+    pub strokes: Arc<Vec<EdgeVertex>>,
+    /// The Instancer whose copies these are.
+    pub rep: u64,
+    /// What a drag carries the copies by.
+    pub matrix: glam::Mat4,
+    pub mark: Mark,
+}
+
+/// How an Instancer's boxes draw: their own wire colour, or Item mode's
+/// selection or rollover colour over all of them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Mark {
+    #[default]
+    None,
+    Selected,
+    Rollover,
+}
 
 impl ReplicaBoxes {
     /// Copy box: Instancer `rep`'s copy with `bounds` placed by `matrix`,
@@ -143,7 +165,14 @@ impl ReplicaBoxes {
                         strokes
                     }
                 };
-                out.push((list_id(rep, color, chunk), key, strokes));
+                out.push(BoxList {
+                    id: list_id(rep, color, chunk),
+                    generation: key,
+                    strokes,
+                    rep,
+                    matrix: glam::Mat4::IDENTITY,
+                    mark: Mark::None,
+                });
             }
         }
         out
@@ -192,9 +221,9 @@ mod tests {
         }
         let lists = boxes.build();
         assert_eq!(lists.len(), 2);
-        assert_ne!(lists[0].0, lists[1].0);
-        assert_eq!(lists[0].2.len(), BOXES_PER_LIST * 12 * 6);
-        assert_eq!(lists[1].2.len(), 12 * 6);
+        assert_ne!(lists[0].id, lists[1].id);
+        assert_eq!(lists[0].strokes.len(), BOXES_PER_LIST * 12 * 6);
+        assert_eq!(lists[1].strokes.len(), 12 * 6);
         boxes.add(1, bounds, DMat4::IDENTITY, Color32::WHITE);
         assert_eq!(boxes.build().len(), 1);
         assert_eq!(boxes.ids().len(), 1);
@@ -217,15 +246,18 @@ mod tests {
         add(&mut boxes, 0.);
         let first = boxes.build();
         assert_eq!(first.len(), 1);
-        assert_eq!(first[0].2.len(), 3 * 12 * 6);
+        assert_eq!(first[0].strokes.len(), 3 * 12 * 6);
         add(&mut boxes, 0.);
         let again = boxes.build();
-        assert_eq!(again[0].1, first[0].1);
-        assert!(Arc::ptr_eq(&again[0].2, &first[0].2), "reused, not rebuilt");
+        assert_eq!(again[0].generation, first[0].generation);
+        assert!(
+            Arc::ptr_eq(&again[0].strokes, &first[0].strokes),
+            "reused, not rebuilt"
+        );
         add(&mut boxes, 0.5);
         let moved = boxes.build();
-        assert_ne!(moved[0].1, first[0].1);
-        assert!(!Arc::ptr_eq(&moved[0].2, &first[0].2));
+        assert_ne!(moved[0].generation, first[0].generation);
+        assert!(!Arc::ptr_eq(&moved[0].strokes, &first[0].strokes));
         assert_eq!(boxes.ids().len(), 1);
         boxes.retain(&Default::default());
         assert!(boxes.ids().is_empty());
@@ -246,8 +278,8 @@ mod tests {
         assert!(!boxes.replays(&other) && !boxes.replays(&(1, wires, true)));
         let again = boxes.finish(first);
         assert_eq!(again.len(), 1);
-        assert_eq!(again[0].1, made[0].1);
-        assert!(Arc::ptr_eq(&again[0].2, &made[0].2));
+        assert_eq!(again[0].generation, made[0].generation);
+        assert!(Arc::ptr_eq(&again[0].strokes, &made[0].strokes));
         let moved = DMat4::from_translation(DVec3::X);
         boxes.add(7, bounds, moved, Color32::WHITE);
         boxes.finish(other);

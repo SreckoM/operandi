@@ -154,9 +154,9 @@ pub use scene_items::{
     item_delete, item_extras, item_groups, item_list, item_merge, item_put, item_query,
     item_reference, item_shear, item_target, item_transform_ops, kept_records, kit_item, last_mesh,
     polygon_groups, profile, profile_preset, project, project_paths, scene, scene_index,
-    scene_time, splat_bake_sequence, splat_item, static_mesh, statistics, statistics_edit,
-    transform_stack, transform_stack_commands, usd_origin, vdb_write, vertex_map_order, volume,
-    volume_bricks, volume_sequence,
+    scene_time, splat_bake_sequence, splat_item, stamped_items, static_mesh, statistics,
+    statistics_edit, transform_stack, transform_stack_commands, usd_origin, vdb_write,
+    vertex_map_order, volume, volume_bricks, volume_sequence,
 };
 #[allow(unused_imports)]
 pub(crate) use scene_items::{identity_editor, splat_channels, volume_channels};
@@ -294,7 +294,7 @@ pub(crate) use duplication::duplicate_hierarchy;
 #[allow(unused_imports)]
 pub use duplication::{
     duplicate, duplicate_copier, duplicate_items, duplicate_sweep, duplicate_transform,
-    merge_instance, mesh_instance, radial, replicator, transform_duplicate,
+    merge_instance, mesh_instance, radial, replica_carry, replicator, transform_duplicate,
 };
 pub use editor_color::EditorColor;
 pub use polygon_part::*;

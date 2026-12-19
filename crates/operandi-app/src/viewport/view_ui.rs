@@ -511,8 +511,8 @@ impl Operandi {
         let r = items.r;
         let faces = self.projected_faces(items);
         let clay = self.view_clay_marks(items.display_scene, hover_pos, r);
-        let hover = if clay.is_some() {
-            None
+        let (hover, instancer) = if clay.is_some() {
+            (None, None)
         } else {
             self.view_hover(hover_pos, items)
         };
@@ -533,7 +533,9 @@ impl Operandi {
         // Item mode pre-highlights the pointer's whole item, not the
         // polygon under it; a selected item keeps showing selected.
         let whole_rollover = hover
-            .and_then(|(i, _, _)| self.whole_item_rollover(i))
+            .map(|(i, _, _)| i)
+            .or(instancer)
+            .and_then(|i| self.whole_item_rollover(i))
             .filter(|i| !item_picked.contains(i));
         // UIC-316: with Item Highlight Outline a selected (or rolled
         // over) item shows only its silhouette (drawn by gpu.rs), no

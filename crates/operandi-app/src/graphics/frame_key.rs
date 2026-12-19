@@ -310,9 +310,19 @@ impl Key {
             self.0.write_u32(*first_selected);
         }
         self.count(replica_boxes.len());
-        for (id, generation, _strokes) in replica_boxes {
+        for list in replica_boxes {
+            let crate::viewport::replica_boxes::BoxList {
+                id,
+                generation,
+                strokes: _,
+                rep: _,
+                matrix,
+                mark,
+            } = list;
             self.word(*id);
             self.word(*generation);
+            self.matrix(matrix);
+            self.0.write_u32(*mark as u32);
         }
         self.count(instances.len());
         for list in instances {

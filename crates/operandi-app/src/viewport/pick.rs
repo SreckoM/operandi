@@ -80,6 +80,20 @@ impl Operandi {
     pub(crate) fn pick_component(&self, p: Pos2, r: Rect) -> Option<(u64, Component)> {
         self.pick_component_on(p, r, &self.pick_surface())
     }
+    /// The item whose frame marker or glyph lies under `p`.
+    pub(super) fn glyph_at(&self, p: Pos2, r: Rect) -> Option<u64> {
+        let mode = self.editor.scene.selection.mode;
+        if mode.edits_item_frame()
+            && let Some(id) = self.pick_item_frame_marker(p, r)
+        {
+            return Some(id);
+        }
+        // #130: a camera, light or locator glyph under the pointer is
+        // picked first in Item mode; glyphs draw over the meshes.
+        mode.is_item_selection()
+            .then(|| self.pick_glyph(p, r))
+            .flatten()
+    }
     pub(super) fn pick_component_on(
         &self,
         p: Pos2,
@@ -87,16 +101,7 @@ impl Operandi {
         surface: &picking::Surface,
     ) -> Option<(u64, Component)> {
         let mode = self.editor.scene.selection.mode;
-        if mode.edits_item_frame()
-            && let Some(id) = self.pick_item_frame_marker(p, r)
-        {
-            return Some((id, Component::Item));
-        }
-        // #130: a camera, light or locator glyph under the pointer is
-        // picked first in Item mode; glyphs draw over the meshes.
-        if mode.is_item_selection()
-            && let Some(id) = self.pick_glyph(p, r)
-        {
+        if let Some(id) = self.glyph_at(p, r) {
             return Some((id, Component::Item));
         }
         if mode == Mode::Polygon || mode.is_item_selection() {

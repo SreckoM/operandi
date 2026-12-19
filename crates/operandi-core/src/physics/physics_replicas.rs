@@ -34,7 +34,7 @@ pub fn frozen_cloud(scene: &Scene, rep: u64) -> Result<(u64, Mesh, usize)> {
     if cloud.mesh_stack.is_some() {
         return Err("The Point Source is made by a Mesh Stack; freeze needs plain points".into());
     }
-    let cloud_world = scene.world_matrix(cloud.id)?;
+    let cloud_world = crate::replica_carry::points_world(scene, rep, scene.world_matrix(cloud.id)?);
     let unplace = cloud_world.inverse();
     if !unplace.is_finite() {
         return Err("The Point Source's scale is zero".into());

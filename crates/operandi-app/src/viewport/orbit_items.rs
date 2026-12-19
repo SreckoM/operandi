@@ -38,6 +38,8 @@ pub(crate) struct OrbitItems {
     /// (view_item_sets.rs `ViewSets`).
     pub(super) generation: u64,
     poses: Option<operandi_core::physics_items::PhysicsPoses>,
+    /// The document's items the lists were made for.
+    document: Option<operandi_core::stamped_items::StampedItems>,
     pivots: BTreeMap<u64, operandi_core::rig::Pivot>,
     #[cfg(test)]
     placements_built: std::cell::Cell<u64>,
@@ -103,7 +105,13 @@ impl OrbitItems {
         if self.key.as_ref() == Some(&key) {
             return;
         }
+        let only_moved = self.only_moved(&key, document);
+        self.document = Some(document.items.clone());
         self.key = Some(key);
+        if only_moved {
+            return;
+        }
+        crate::view::copy_walks::note(scene.items.len());
         self.generation = next_generation();
         self.matrices.get_mut().clear();
         self.active = document.active_item_set();
@@ -175,13 +183,37 @@ impl OrbitItems {
         self.looks[usize::from(*self.look_groups.get(&id)?)]
     }
 
+    /// A drag of an Instancer gives the view the same items again and what
+    /// to carry them by (`Scene::carried`, which `matrix` adds). The document
+    /// then differs by transforms alone, and no list here reads those.
+    fn only_moved(&self, key: &ViewKey, document: &Scene) -> bool {
+        let (Some(old), Some(items)) = (&self.key, &self.document) else {
+            return false;
+        };
+        let same = ViewKey {
+            document: key.document,
+            revision: key.revision,
+            also: old.also.clone(),
+            ..*old
+        };
+        old.document != key.document && same == *key && document.items.moved_since(items).is_some()
+    }
+
+    /// Where shown item `id` is now.
     pub(super) fn matrix(&self, scene: &Scene, id: u64) -> Option<DMat4> {
+        let kept = self.kept_matrix(scene, id)?;
+        Some(scene.carried.of(id).map_or(kept, |step| step * kept))
+    }
+
+    /// Where the kept items put `id`, before a drag carries it along: what
+    /// lists built once for many copies are made from.
+    pub(super) fn kept_matrix(&self, scene: &Scene, id: u64) -> Option<DMat4> {
         // Lazy so batching 30,000 copies or hiding an item doesn't walk its
         // hierarchy. Invalid hierarchies are remembered too.
         *self.matrices.borrow_mut().entry(id).or_insert_with(|| {
             #[cfg(test)]
             self.placements_built.set(self.placements_built.get() + 1);
-            scene.world_matrix(id).ok()
+            scene.kept_world_matrix(id).ok()
         })
     }
 }

@@ -20,6 +20,8 @@ drag), mesh instances and Replicators.
   shares its storage.
 - `replicator.rs`: virtual copies of a prototype and the shared viewport
   and render expansion path.
+- `replica_carry.rs`: where an Instancer's own transform puts its copies,
+  and what carries the kept ones along while it is dragged in the view.
 - `generator.rs`, `push_apart.rs`: generated point sources and overlap
   removal before placement.
 - `instance_override.rs`, `instancer_commands.rs`: per-copy edits, Detach

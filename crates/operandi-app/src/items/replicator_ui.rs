@@ -222,8 +222,9 @@ impl Operandi {
             .cloned()
     }
 
-    /// Item mode: a click that hits no document item but one of an
-    /// Instancer's copies selects that Instancer (copies aren't items).
+    /// Item mode: a click whose nearest surface is one of an Instancer's
+    /// copies selects that Instancer (copies aren't items). A mesh in front
+    /// of the copies wins, one behind them doesn't.
     /// Returns the Instancer and the copy's instance id (`None` for a
     /// child copy of the prototype's hierarchy).
     pub(crate) fn pick_replica_copy(
@@ -1167,6 +1168,53 @@ mod tests {
         let p = at(&a, on_source + glam::DVec3::new(-0.4, 0.4, 0.));
         a.select_at(p, r, Modifiers::NONE);
         assert_eq!(a.editor.scene.selection.item, Some(source));
+    }
+
+    /// A copy in front of a mesh takes the click, and the mesh behind it
+    /// doesn't light up under the pointer. A mesh in front of the copy
+    /// still takes it. (Leo, 2026-12-18: clicks on a street's Instancers
+    /// picked the ground and walls behind them.)
+    #[test]
+    fn the_nearest_of_copy_and_mesh_takes_the_click() {
+        use egui::{Modifiers, Pos2, Rect, vec2};
+        let mut a = crate::tests::box_app();
+        a.run(Command::Mode(operandi_core::Mode::Item));
+        a.activate(operandi_core::Tool::Clone);
+        let mut p = a.editor.session.live.as_ref().unwrap().params.clone();
+        p.duplicate.copier = Some(operandi_core::duplicate_copier::Copier::Replica);
+        p.duplicate.clone.count = 1;
+        p.duplicate.clone.offset = glam::DVec3::new(0., 0., 4.);
+        p.duplicate.placed = true;
+        a.run(Command::Preview(p));
+        a.run(Command::Drop);
+        a.run(Command::Mode(operandi_core::Mode::Item));
+        let source = a.editor.scene.items[0].id;
+        let rep = a
+            .editor
+            .scene
+            .items
+            .iter()
+            .find(|i| i.replicator.is_some())
+            .unwrap()
+            .id;
+        a.camera.distance = 8.;
+        a.camera.target = glam::DVec3::new(0., 0., 2.);
+        let r = Rect::from_min_size(Pos2::ZERO, vec2(800., 800.));
+        // Off the centre, past the Instancer's group locator.
+        let spot = glam::DVec3::new(-0.4, 0.4, 2.);
+        for (view, nearest) in [(crate::View::Front, rep), (crate::View::Back, source)] {
+            a.camera.view = view;
+            let at = a.camera.project(spot, r).unwrap().0;
+            assert_eq!(a.pick_component(at, r).map(|(id, _)| id), Some(source));
+            a.run(Command::SelectItem(None));
+            a.select_at(at, r, Modifiers::NONE);
+            assert_eq!(a.editor.scene.selection.item, Some(nearest), "{view:?}");
+            assert_eq!(
+                a.pick_replica_copy(at, r).is_some(),
+                nearest == rep,
+                "{view:?}: what `view_hover` asks before lighting the mesh"
+            );
+        }
     }
 
     /// RP-6: every Replica button starts its placement tool with the

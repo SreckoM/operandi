@@ -135,12 +135,13 @@ const FIRST_SYNTHETIC_KEY: u32 = 0x8000_0000;
 
 impl Operandi {
     /// The polygon under the pointer, when this frame pre-highlights one:
-    /// item, polygon, depth.
+    /// item, polygon, depth. And the Instancer whose copy is under it
+    /// instead.
     pub(super) fn view_hover(
         &self,
         hover_pos: Option<Pos2>,
         items: &ProjectedItems,
-    ) -> Option<(u64, u32, f64)> {
+    ) -> (Option<(u64, u32, f64)>, Option<u64>) {
         let ProjectedItems {
             display_scene,
             r,
@@ -155,7 +156,8 @@ impl Operandi {
                 .get_or_init(|| surface_cache.get(display_scene, subdivision_cache))
                 .clone()
         };
-        hover_pos
+        let mut instancer = None;
+        let hit = hover_pos
             .filter(|_| {
                 self.navigation.is_none()
                     && self.preset_browser.drag.is_none()
@@ -191,6 +193,10 @@ impl Operandi {
                             _ => false,
                         },
                     );
+                // A copy nearer than the mesh takes the click
+                // (`click_at`), so the mesh behind it doesn't light up.
+                instancer = self.pick_replica_copy(p, r).map(|(rep, _)| rep);
+                let hit = hit.filter(|_| instancer.is_none());
                 // Closest rollovers: the polygon pre-highlights only
                 // when no point or edge is nearer.
                 if self.closest_rollovers() {
@@ -205,7 +211,8 @@ impl Operandi {
             })
             // DA-6: a drop drag pre-highlights the target, never the
             // source.
-            .filter(|(id, _, _)| self.drop_drag.is_none_or(|d| d.source != *id))
+            .filter(|(id, _, _)| self.drop_drag.is_none_or(|d| d.source != *id));
+        (hit, instancer)
     }
 
     /// The shown items the graphics card doesn't draw (orbit_items.rs

@@ -8,6 +8,10 @@
 //! ("proto (Instancer)"). The original stays and counts as the first copy,
 //! so the cloud has a point for each other copy.
 //!
+//! The Instancer's own transform (and its group's) moves, turns and scales
+//! all its copies (Leo, 2026-12-18; `replica_carry::points_world`). In the
+//! view such a move keeps the copies made and carries them along.
+//!
 //! Each point is where that copy's pivot goes; its rotation and scale (a
 //! mirror is a negative X scale) are kept in two vector maps on the cloud,
 //! [`ROTATION_MAP`] (XYZ angles, radians, as item rotations) and
@@ -586,7 +590,8 @@ pub struct Copy {
     /// The copy's own offset from its point: its single-copy override,
     /// the Replicator's random position, rotation and scale and the
     /// prototype's own turn and size (`world` = cloud × point × `offset`,
-    /// before any simulation).
+    /// before any simulation; the cloud as the Instancer's own transform
+    /// moves it, `replica_carry::points_world`).
     pub offset: DMat4,
 }
 
@@ -598,9 +603,10 @@ fn linear_only(m: DMat4) -> DMat4 {
 /// Replicator `id`'s copies: for renders (`display` off, Density) or the
 /// viewport (Display Density). Empty when its cloud or prototype is gone.
 pub fn copies(scene: &Scene, id: u64, display: bool) -> Vec<Copy> {
-    let Some((cloud_world, placed)) = place(scene, id, Some(display), None) else {
+    let Some((points, placed)) = place(scene, id, Some(display), None) else {
         return Vec::new();
     };
+    let cloud_world = super::replica_carry::points_world(scene, id, points);
     // A simulated copy (physics stage 5) is where its body is.
     let simulated = !scene.physics_poses.is_empty();
     let pose = |c: &Copy| {
@@ -839,18 +845,19 @@ pub fn expand(scene: &Scene, display: bool) -> Option<Scene> {
         return None;
     }
     let slot = &EXPAND_MEMO[usize::from(display)];
-    if let Ok(memo) = slot.lock()
-        && let Some(memo) = memo.as_ref()
-        && memo.answers(scene)
+    if let Ok(mut memo) = slot.lock()
+        && let Some(memo) = memo.as_mut()
+        && let Some(carried) = memo.answers(scene, display)
     {
         let mut out = scene.clone();
         out.items = memo.out.clone();
+        out.carried = carried;
         return Some(out);
     }
     let out = expand_anew(scene, display)?;
     if let Ok(mut memo) = slot.lock() {
         *memo = Some(ExpandMemo {
-            items: scene.items.clone(),
+            base: super::replica_carry::Base::new(scene.items.clone()),
             time: scene.time,
             animation: scene.animation.clone(),
             physics: scene.physics_poses.clone(),
@@ -866,7 +873,7 @@ static EXPAND_MEMO: [std::sync::Mutex<Option<ExpandMemo>>; 2] =
 
 /// What one [`expand`] read and made.
 struct ExpandMemo {
-    items: crate::scene_items::stamped_items::StampedItems,
+    base: super::replica_carry::Base,
     time: crate::scene_time::SceneTime,
     animation: crate::animation::Animation,
     physics: crate::physics_items::PhysicsPoses,
@@ -877,16 +884,28 @@ impl ExpandMemo {
     /// Whether `scene` makes the same copies: its items equal (at once
     /// when the stamps match, else item by item, meshes by address
     /// first), the same time and the same animation (per-instance time).
-    fn answers(&self, scene: &Scene) -> bool {
-        self.time == scene.time
-            && self.physics.same_snapshot(&scene.physics_poses)
-            && (self.items.stamp() == scene.items.stamp() || self.items == scene.items)
-            && self.animation == scene.animation
+    /// For the view (`display`) also when only an Instancer, its group or
+    /// its cloud moved: the answer is what carries the copies along.
+    fn answers(&mut self, scene: &Scene, display: bool) -> Option<super::replica_carry::Carried> {
+        if self.time != scene.time || !self.physics.same_snapshot(&scene.physics_poses) {
+            return None;
+        }
+        let items = self.base.items();
+        let carried = if items.stamp() == scene.items.stamp() {
+            Default::default()
+        } else if display && scene.physics_poses.is_empty() {
+            self.base.carry(scene)?
+        } else if *items == scene.items {
+            Default::default()
+        } else {
+            return None;
+        };
+        (self.animation == scene.animation).then_some(carried)
     }
 }
 
 /// [`expand`] without the memo.
-fn expand_anew(scene: &Scene, display: bool) -> Option<Scene> {
+pub(super) fn expand_anew(scene: &Scene, display: bool) -> Option<Scene> {
     let reps: Vec<u64> = scene
         .items
         .iter()

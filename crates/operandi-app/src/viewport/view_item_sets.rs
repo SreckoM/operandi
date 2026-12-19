@@ -150,6 +150,7 @@ impl ViewSets {
         if key.is_some() && key == self.key {
             return;
         }
+        crate::view::copy_walks::note(scene.items.len());
         self.key = key;
         self.id = orbit_items::next_generation();
         #[cfg(test)]
@@ -356,9 +357,9 @@ mod tests {
         type Edit = fn(&mut Operandi, u64, u64);
         let edits: [(&str, Edit, [usize; 3]); 6] = [
             (
-                "a move",
-                |a, _, rep| {
-                    a.editor.scene.item_mut(rep).unwrap().transform.translation = DVec3::Y;
+                "a moved prototype",
+                |a, mesh, _| {
+                    a.editor.scene.item_mut(mesh).unwrap().transform.translation = DVec3::Y;
                 },
                 [COPIES, 0, 0],
             ),
@@ -393,6 +394,36 @@ mod tests {
             shown.scene = evaluated(&app);
             shown.follows(&mut app, what, expected);
         }
+    }
+
+    /// Moving the Instancer carries the copies: no list is made again, and
+    /// every copy's matrix follows.
+    #[test]
+    fn a_moved_instancer_keeps_the_view_sets() {
+        // Evaluations are memoized per thread-shared slot, so another
+        // test's scene can come between two frames; the second look then
+        // finds the copies kept.
+        let (mut app, _, rep) = instancer();
+        let mut shown = Shown::new(&app);
+        let kept = (0..20).any(|step| {
+            shown.scene = evaluated(&app);
+            let built = shown.frame(&app);
+            let t = &mut app.editor.scene.item_mut(rep).unwrap().transform;
+            t.translation.y = f64::from(step) + 1.;
+            shown.scene = evaluated(&app);
+            let same = shown.frame(&app) == built;
+            for item in shown.scene.items.iter() {
+                let Some(m) = shown.orbit.matrix(&shown.scene, item.id) else {
+                    continue;
+                };
+                assert_eq!(Some(m), shown.scene.world_matrix(item.id).ok());
+                if copy_replicator(item.id).is_some() {
+                    assert_eq!(m.w_axis.y, f64::from(step) + 1.);
+                }
+            }
+            same
+        });
+        assert!(kept, "the copies are carried along");
     }
 
     /// The view's own choices: shading the copies, shading the selected

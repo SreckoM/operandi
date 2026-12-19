@@ -142,6 +142,51 @@ impl StampedItems {
         }
     }
 
+    /// The indexes at which this list may differ from `old`, from the two
+    /// lists' trails: also when both started from the same base (two
+    /// frames of one drag).
+    fn may_differ(&self, old: &Self) -> Option<Vec<u32>> {
+        let one = self
+            .changed_since(old)
+            .or_else(|| old.changed_since(self))
+            .map(<[u32]>::to_vec);
+        one.or_else(|| {
+            let (a, b) = (self.trail.as_deref()?, old.trail.as_deref()?);
+            (self.base == old.base).then(|| [a, b].concat())
+        })
+    }
+
+    /// The indexes of the items placed elsewhere than in `old`, when their
+    /// own transforms are all the two lists differ by; `None` when
+    /// anything else does. Looks only at the items on the trails when it
+    /// can, else at every item.
+    pub fn moved_since(&self, old: &Self) -> Option<Vec<u32>> {
+        if self.len() != old.len() {
+            return None;
+        }
+        let trail = self.may_differ(old);
+        let mut indexes = match trail {
+            Some(trail) => trail,
+            None => (0..u32::try_from(self.len()).ok()?).collect(),
+        };
+        indexes.sort_unstable();
+        indexes.dedup();
+        let mut moved = Vec::new();
+        for k in indexes {
+            let (now, then) = (&self.items[k as usize], &old.items[k as usize]);
+            if now == then {
+                continue;
+            }
+            let mut placed = then.clone();
+            placed.transform = now.transform.clone();
+            if placed != *now {
+                return None;
+            }
+            moved.push(k);
+        }
+        Some(moved)
+    }
+
     /// A fresh stamp and a list of this handle's own, for a mutable
     /// borrow of the items.
     fn own(&mut self) -> &mut Vec<Item> {

@@ -7,6 +7,8 @@ use operandi_core::kit_tool::{FaceFilter, FaceHit, WorldRay};
 
 type Hit = (u64, u32, f64);
 
+/// A curve or wire picks within this many points of the pointer.
+const LINE_REACH: f32 = 12.;
 #[derive(Clone, Copy)]
 struct Bounds {
     min: DVec3,
@@ -48,6 +50,29 @@ impl Bounds {
             }
         }
         Some(near)
+    }
+}
+impl Bounds {
+    /// Whether nothing in the box can lie within `LINE_REACH` of the
+    /// pointer whose ray is `o`, `d`: a quick way past far-away curves and
+    /// wires. Measured on the ball round the box, with the size of a pixel
+    /// where the box is farthest; false where that size isn't known.
+    fn misses(
+        self,
+        o: DVec3,
+        d: DVec3,
+        pixel: impl Fn(DVec3) -> Option<f64>,
+        forward: DVec3,
+    ) -> bool {
+        let centre = (self.min + self.max) / 2.;
+        let radius = (self.max - self.min).length() / 2.;
+        let Some(pixel) = pixel(centre + forward * radius) else {
+            return false;
+        };
+        let off = centre - o;
+        // A hair over, for the screen position's rounding to f32.
+        let reach = (radius + f64::from(LINE_REACH) * pixel) * 1.001;
+        (off - d * off.dot(d)).length() > reach
     }
 }
 /// One triangle of a part: its corners as indices into `Part::points`.
@@ -110,10 +135,12 @@ impl Corners {
         self.list.extend_from_slice(list);
     }
 }
+#[derive(Clone)]
 enum Children {
     Leaf(std::ops::Range<usize>),
     Branch(usize, usize),
 }
+#[derive(Clone)]
 struct Node {
     bounds: Bounds,
     children: Children,
@@ -191,14 +218,32 @@ impl Place {
     }
 }
 /// One item's part of a surface.
+#[derive(Clone)]
 struct Placed {
     item: u64,
     part: std::sync::Arc<Part>,
     mesh_stamp: u64,
     /// `None`: the part is in world space.
     place: Option<Place>,
+    /// Where the part is without `step` (`None`: in world space).
+    kept: Option<glam::DMat4>,
+    /// What a moved Instancer carries it by (`Scene::carried`).
+    step: Option<glam::DMat4>,
 }
 impl Placed {
+    /// Carried by `step` instead; whether that is another place.
+    fn carry(&mut self, step: Option<glam::DMat4>) -> bool {
+        if self.step == step {
+            return false;
+        }
+        self.step = step;
+        let at = match (step, self.kept) {
+            (Some(step), kept) => Some(step * kept.unwrap_or(glam::DMat4::IDENTITY)),
+            (None, kept) => kept,
+        };
+        self.place = at.map(Place::at);
+        true
+    }
     /// A world ray as the part's triangles see it, and the least
     /// determinant a hit on them needs.
     fn ray(&self, o: DVec3, d: DVec3) -> (DVec3, DVec3, f64) {
@@ -244,7 +289,10 @@ impl Placed {
 /// move (forum report, 2026-12-02). Mirrored items keep parts at their
 /// places, as they keep their drawing.
 fn own_space(item: &operandi_core::Item, matrix: glam::DMat4) -> bool {
-    item.mesh.polygon_count() >= crate::gpu_scene::OWN_SPACE_POLYGONS
+    // An Instancer's copies share theirs whatever the mesh's size: a part
+    // for each of 88,000 took 0.3 s to build.
+    (item.mesh.polygon_count() >= crate::gpu_scene::OWN_SPACE_POLYGONS
+        || operandi_core::replicator::copy_replicator(item.id).is_some())
         && matrix.is_finite()
         && matrix.determinant() > OWN_SPACE_FLAT
 }
@@ -288,17 +336,19 @@ impl SharedKey {
 /// last used it.
 type SharedPart = (SharedKey, std::sync::Arc<Part>, u64);
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Surface {
     /// Visible items' parts in scene order.
     parts: Vec<Placed>,
     /// Item id -> index in `parts`.
-    index: std::collections::HashMap<u64, usize>,
+    index: std::sync::Arc<std::collections::HashMap<u64, usize>>,
     /// A bounds tree over the parts (indices into `order`).
     nodes: Vec<Node>,
     /// Part indices, arranged for `nodes`' leaves.
     order: Vec<usize>,
     bounds: Vec<Bounds>,
+    /// The parts with polylines, which `pick_in` tries one by one.
+    lined: Vec<usize>,
 }
 /// What one item's part was built from: the item itself (mesh, hidden
 /// polygons, subdivision) and its world placement, which also carries its
@@ -390,6 +440,20 @@ impl SurfaceCache {
     pub fn part_builds(&self) -> u64 {
         self.part_builds.get()
     }
+    /// The kept surface of `scene`'s items, wherever its Instancers have
+    /// moved their copies since. Stamps first: comparing the items with the
+    /// other scene's surface goes over all of them, on every pointer move.
+    fn kept(entry: &mut [(Picked, std::sync::Arc<Surface>)], scene: &Scene) -> Option<usize> {
+        let stamp = scene.items.stamp();
+        entry
+            .iter()
+            .position(|(picked, _)| picked.stamp == stamp)
+            .or_else(|| {
+                entry
+                    .iter_mut()
+                    .position(|(picked, _)| picked.same_items(scene))
+            })
+    }
     /// Whether the rollover may pick this frame: the surface is current,
     /// or the scene's items are the same as on the rollover's last frame.
     /// While something changes the scene every frame without a pointer
@@ -397,13 +461,16 @@ impl SurfaceCache {
     /// waits instead of rebuilding the surface each frame; it picks
     /// again on the first frame the scene holds still.
     pub fn settled(&self, scene: &Scene) -> bool {
-        let current = self
-            .entry
-            .borrow_mut()
-            .iter_mut()
-            .any(|(picked, _)| picked.matches(scene));
         let mut seen = self.rollover_seen.borrow_mut();
-        let still = seen.as_mut().is_some_and(|picked| picked.matches(scene));
+        // The view can show other items than the kept surfaces' (copies at
+        // a lower level of detail), so its own stamp is asked before they
+        // are compared: that went over every copy on each pointer move.
+        let stamp = scene.items.stamp();
+        if seen.as_ref().is_some_and(|picked| picked.stamp == stamp) {
+            return true;
+        }
+        let current = Self::kept(&mut self.entry.borrow_mut(), scene).is_some();
+        let still = seen.as_mut().is_some_and(|picked| picked.same_items(scene));
         if !still {
             *seen = Some(Picked::of(scene));
         }
@@ -425,13 +492,16 @@ impl SurfaceCache {
         }
         {
             let mut entry = self.entry.borrow_mut();
-            if let Some(k) = entry
-                .iter_mut()
-                .position(|(picked, _)| picked.matches(scene))
-            {
-                let hit = entry.remove(k);
-                let surface = hit.1.clone();
-                entry.insert(0, hit);
+            if let Some(k) = Self::kept(&mut entry, scene) {
+                let (mut picked, mut surface) = entry.remove(k);
+                // An Instancer moved: its copies' parts go along. Building
+                // them all again made the first pointer move after every
+                // drag wait (Leo, 2026-12-18).
+                if !picked.carried.same_snapshot(&scene.carried) {
+                    std::sync::Arc::make_mut(&mut surface).carry(&scene.carried);
+                    picked.carried = scene.carried.clone();
+                }
+                entry.insert(0, (picked, surface.clone()));
                 return surface;
             }
         }
@@ -503,7 +573,7 @@ fn small_waiting<'a>(
         .iter()
         .filter(|item| item.visible && !display_hidden.contains(&item.id))
         .filter(|item| !operandi_core::subdivision::slot_has_smooth(&item.mesh))
-        .filter_map(|item| Some((item, scene.world_matrix(item.id).ok()?)))
+        .filter_map(|item| Some((item, scene.kept_world_matrix(item.id).ok()?)))
         .filter(|(item, matrix)| {
             !own_space(item, *matrix)
                 && !parts.get(&item.id).is_some_and(|had| {
@@ -871,20 +941,24 @@ fn picked_items(scene: &Scene) -> Vec<operandi_core::Item> {
 struct Picked {
     stamp: u64,
     items: Vec<operandi_core::Item>,
+    /// What a moved Instancer carried its copies by (`Scene::carried`).
+    carried: operandi_core::replica_carry::Carried,
 }
 impl Picked {
     fn of(scene: &Scene) -> Self {
         Self {
             stamp: scene.items.stamp(),
             items: picked_items(scene),
+            carried: scene.carried.clone(),
         }
     }
-    /// Whether `scene` still shows these items. The same stamp answers
-    /// at once (huge-scene B4: with 100,000 items, rebuilding the id map
-    /// and comparing every item took milliseconds on each pointer move).
+    /// Whether `scene` still shows these items, wherever a moved Instancer
+    /// carries its copies. The same stamp answers at once (huge-scene B4:
+    /// with 100,000 items, rebuilding the id map and comparing every item
+    /// took milliseconds on each pointer move).
     /// Another stamp only says the items were reachable for a change:
     /// they are compared, and a match keeps the new stamp.
-    fn matches(&mut self, scene: &Scene) -> bool {
+    fn same_items(&mut self, scene: &Scene) -> bool {
         if self.stamp == scene.items.stamp() {
             // Until workstream D's counters are trusted everywhere.
             debug_assert!(
@@ -893,6 +967,7 @@ impl Picked {
             );
             return true;
         }
+        super::copy_walks::note(scene.items.len());
         let same = same_picked(&self.items, scene);
         if same {
             self.stamp = scene.items.stamp();
@@ -1373,7 +1448,9 @@ impl Surface {
         scene: &Scene,
         mut part: impl FnMut(&operandi_core::Item, glam::DMat4) -> (std::sync::Arc<Part>, Option<Place>),
     ) -> Self {
+        super::copy_walks::note(scene.items.len());
         let mut out = Self::default();
+        let mut index = std::collections::HashMap::new();
         // CP-D01: items Display Visible hides aren't drawn, so they neither
         // pick nor hide what's behind them.
         let display_hidden = scene.display_hidden();
@@ -1382,7 +1459,7 @@ impl Surface {
             .iter()
             .filter(|item| item.visible && !display_hidden.contains(&item.id))
         {
-            let Ok(matrix) = scene.world_matrix(item.id) else {
+            let Ok(matrix) = scene.kept_world_matrix(item.id) else {
                 continue;
             };
             let (part, place) = part(item, matrix);
@@ -1393,10 +1470,15 @@ impl Surface {
                 item: item.id,
                 part,
                 mesh_stamp: item.mesh.stamp(),
+                kept: place.as_ref().map(|at| at.to_world),
                 place,
+                step: None,
             };
-            out.index.insert(item.id, out.parts.len());
+            index.insert(item.id, out.parts.len());
             out.bounds.push(placed.bounds());
+            if !placed.part.lines.is_empty() {
+                out.lined.push(out.parts.len());
+            }
             out.parts.push(placed);
         }
         // Only parts with triangles go in the tree; lines are read by
@@ -1407,7 +1489,34 @@ impl Surface {
         if !out.order.is_empty() {
             out.build_tree(0, out.order.len());
         }
+        out.index = std::sync::Arc::new(index);
+        out.carry(&scene.carried);
         out
+    }
+    /// Puts the parts of items a moved Instancer carries where `carried`
+    /// says. The tree keeps its shape and only its boxes are fitted again.
+    fn carry(&mut self, carried: &operandi_core::replica_carry::Carried) {
+        super::copy_walks::note(self.parts.len());
+        let mut moved = false;
+        for (placed, bounds) in self.parts.iter_mut().zip(&mut self.bounds) {
+            if placed.carry(carried.of(placed.item)) {
+                *bounds = placed.bounds();
+                moved = true;
+            }
+        }
+        if !moved {
+            return;
+        }
+        // Children come after their parents.
+        for k in (0..self.nodes.len()).rev() {
+            let bounds = match &self.nodes[k].children {
+                Children::Leaf(range) => self.order[range.clone()]
+                    .iter()
+                    .fold(Bounds::empty(), |b, &part| b.include(self.bounds[part])),
+                Children::Branch(a, b) => self.nodes[*a].bounds.include(self.nodes[*b].bounds),
+            };
+            self.nodes[k].bounds = bounds;
+        }
     }
     fn build_tree(&mut self, start: usize, end: usize) -> usize {
         let bounds = self.order[start..end]
@@ -1670,16 +1779,23 @@ impl Surface {
         let (o, d) = camera.ray(p, r);
         let hit = self.query_in(o, d, only).0;
         let mut line: Option<(f32, Hit)> = None;
-        for placed in &self.parts {
+        // The view basis once, not per line end.
+        let projector = camera.projector(r);
+        let (_, _, _, forward) = camera.basis();
+        super::copy_walks::note(self.lined.len());
+        for &k in &self.lined {
+            let (placed, bounds) = (&self.parts[k], &self.bounds[k]);
             let item = placed.item;
             let part = &placed.part;
-            if part.lines.is_empty() || only.is_some_and(|only| !only.contains(&item)) {
+            if only.is_some_and(|only| !only.contains(&item))
+                || bounds.misses(o, d, |far| camera.metres_per_pixel(far, r), forward)
+            {
                 continue;
             }
             for &(element, ends) in &part.lines {
                 let [a, b] = ends.map(|p| placed.world(p));
                 if let (Some((qa, za)), Some((qb, zb))) =
-                    (camera.project(a, r), camera.project(b, r))
+                    (projector.project(a), projector.project(b))
                 {
                     let delta = qb - qa;
                     let t = ((p - qa).dot(delta) / delta.length_sq().max(1e-8)).clamp(0., 1.);
@@ -1689,7 +1805,7 @@ impl Surface {
                     let world = a.lerp(b, t);
                     let depth = (world - o).dot(d);
                     let distance = crate::input::segment_distance(p, qa, qb);
-                    if distance < 12.
+                    if distance < LINE_REACH
                         && depth > 0.
                         && self.visible_in(camera, world, r, only)
                         && hit.is_none_or(|h| depth <= h.2 + 1e-5)
@@ -2354,6 +2470,39 @@ mod tests {
         assert_cached_matches_fresh(&mut cache, &editor.scene);
         editor.dispatch(Command::Redo).unwrap();
         assert_cached_matches_fresh(&mut cache, &editor.scene);
+    }
+
+    /// A part passed over by its ball (`Bounds::misses`) has no line end or
+    /// span within reach, in perspective and flat views alike.
+    #[test]
+    fn a_missed_box_has_no_point_within_line_reach() {
+        let r = Rect::from_min_size(Pos2::ZERO, crate::egui::vec2(900., 600.));
+        let mut camera = Camera::default();
+        let (mut missed, mut near) = (0, 0);
+        for view in [crate::View::Perspective, crate::View::Front] {
+            camera.view = view;
+            let (_, _, _, forward) = camera.basis();
+            for k in 0..4000u32 {
+                let at = |n: u32| f64::from(k.wrapping_mul(n) % 997) / 997. - 0.5;
+                let a = DVec3::new(at(7), at(31), at(101)) * 6.;
+                let b = a + DVec3::new(at(13), at(53), at(211)) * 2.;
+                let bounds = Bounds {
+                    min: a.min(b),
+                    max: a.max(b),
+                };
+                let p = Pos2::new(450. + at(17) as f32 * 800., 300. + at(71) as f32 * 500.);
+                let (o, d) = camera.ray(p, r);
+                let misses = bounds.misses(o, d, |w| camera.metres_per_pixel(w, r), forward);
+                let (Some(qa), Some(qb)) = (camera.project(a, r), camera.project(b, r)) else {
+                    continue;
+                };
+                let within = crate::input::segment_distance(p, qa.0, qb.0) < LINE_REACH;
+                assert!(!(misses && within), "{view:?} {k}");
+                missed += usize::from(misses);
+                near += usize::from(within);
+            }
+        }
+        assert!(missed > 1000 && near > 20, "{missed} missed, {near} near");
     }
 
     #[test]

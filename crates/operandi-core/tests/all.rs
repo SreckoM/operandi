@@ -1103,6 +1103,8 @@ mod render_passes;
 mod replicator;
 #[path = "replicator_any_item.rs"]
 mod replicator_any_item;
+#[path = "replicator_move.rs"]
+mod replicator_move;
 #[path = "rig_bake.rs"]
 mod rig_bake;
 #[path = "rig_expression.rs"]

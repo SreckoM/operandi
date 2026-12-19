@@ -450,8 +450,8 @@ pub struct WorldDraw {
     /// first dot vertex that is a selected point for the x-ray; selected
     /// dots come last, `u32::MAX` for none).
     pub dots: Vec<WorldDots>,
-    /// Instancer copies drawn as boxes: (list, key, strokes in world
-    /// space) per Instancer (viewport/replica_boxes.rs).
+    /// Instancer copies drawn as boxes, per Instancer
+    /// (viewport/replica_boxes.rs).
     pub replica_boxes: Vec<crate::viewport::replica_boxes::BoxList>,
     /// Instancer copies drawn by instancing (instance_draw.rs): per batch,
     /// its copies' placements. The batch's geometry is the item of the
@@ -1177,6 +1177,21 @@ impl WholeLooks {
             fill_colour: self.fill_colour,
             wire_colour: self.wire_colour,
             fill_strength: self.fill_strength,
+        }
+    }
+    /// An Instancer's boxes in Item mode: their strokes in the colour a
+    /// selected or rolled over item has.
+    fn marked(&self, mark: crate::viewport::replica_boxes::Mark) -> Selected {
+        use crate::viewport::replica_boxes::Mark;
+        let colours = match mark {
+            Mark::None => return Selected::NONE,
+            Mark::Selected => self.selected_as(false, true),
+            Mark::Rollover => self.rollover_as(false, true),
+        };
+        // A marker doesn't fade.
+        Selected {
+            mesh: false,
+            ..colours
         }
     }
     /// Item mode's rollover: the same look in the rollover colours.
@@ -2202,18 +2217,22 @@ impl ViewportGpu {
             sent += bytes;
             self.instance_lists.insert(list.id, now);
         }
-        for (id, generation, strokes) in &world.replica_boxes {
+        let whole = WholeLooks::now();
+        for boxes in &world.replica_boxes {
             let list = StrokeList {
-                id: *id,
-                generation: *generation,
-                count: strokes.len(),
-                matrix: glam::Mat4::IDENTITY,
+                id: boxes.id,
+                generation: boxes.generation,
+                count: boxes.strokes.len(),
+                matrix: boxes.matrix,
                 stride: EDGE_STRIDE,
                 label: "Operandi Instancer boxes",
             };
             sent += list.sync(device, queue, layout, &mut self.box_buffers, &|| {
-                edge_bytes(strokes)
+                edge_bytes(&boxes.strokes)
             });
+            if let Some(b) = self.box_buffers.get_mut(&boxes.id) {
+                b.placement.select(queue, whole.marked(boxes.mark));
+            }
         }
         for (id, generation, seams, matrix) in &world.seams {
             let list = StrokeList {
@@ -2413,17 +2432,26 @@ impl ViewportGpu {
             &'a crate::graphics::instance_draw::InstanceBuffer,
         ),
     > + 'a {
-        world
-            .instances
-            .iter()
-            .filter_map(|list| {
-                let b = self.resident.get(&list.id)?;
-                let copies = self.instance_lists.get(&list.id)?;
-                (copies.key == list.key).then_some((b, copies))
-            })
-            .flat_map(|(geometry, copies)| {
-                copies.buffers.iter().map(move |copies| (geometry, copies))
-            })
+        world.instances.iter().flat_map(|l| self.batch_buffers(l))
+    }
+    /// One batch's geometry with each of its copy buffers.
+    fn batch_buffers<'a>(
+        &'a self,
+        list: &crate::graphics::instance_draw::InstanceList,
+    ) -> impl Iterator<
+        Item = (
+            &'a ResidentBuffers,
+            &'a crate::graphics::instance_draw::InstanceBuffer,
+        ),
+    > + use<'a> {
+        let made = self.resident.get(&list.id).zip(
+            self.instance_lists
+                .get(&list.id)
+                .filter(|copies| copies.key == list.key),
+        );
+        made.into_iter().flat_map(|(geometry, copies)| {
+            copies.buffers.iter().map(move |copies| (geometry, copies))
+        })
     }
     /// Keep only these Instancer box lists (`ReplicaBoxes::ids`).
     pub fn retain_replica_boxes(&mut self, ids: &std::collections::BTreeSet<u64>) {
@@ -3859,8 +3887,8 @@ impl ViewportGpu {
             pass.set_bind_group(1, &self.looks[&view][0].1, &[]);
             pass.set_bind_group(2, &self.scene_group, &[]);
             pass.set_pipeline(&self.raster.world.edges);
-            for (id, ..) in &world.replica_boxes {
-                if let Some(b) = self.box_buffers.get(id)
+            for list in &world.replica_boxes {
+                if let Some(b) = self.box_buffers.get(&list.id)
                     && b.count > 0
                 {
                     pass.set_bind_group(3, &b.placement.group, &[]);
@@ -3874,13 +3902,21 @@ impl ViewportGpu {
         let looks = &self.looks[&view];
         // Instancer copies drawn by instancing: their plain wire in the
         // inactive look, one call per batch (instance_draw.rs).
-        if world.looks[1].wire() {
+        // Then a selected or rolled over batch's wire once more, as its
+        // highlight, as a whole item's is (`draw_wires`).
+        let plain = world.looks[1].wire().then_some(false);
+        for marked in plain.into_iter().chain(world.outline.then_some(true)) {
             for (b, copies) in self.instanced_batches(world) {
-                if b.edge_count == 0 {
+                if b.edge_count == 0 || (marked && !b.whole) {
                     continue;
                 }
+                let placement = if marked {
+                    self.shared_placement(b, b.outline_kind())
+                } else {
+                    self.wire_placement(b)
+                };
                 pass.set_bind_group(1, &looks[1].1, &[]);
-                pass.set_bind_group(3, self.wire_placement(b), &[]);
+                pass.set_bind_group(3, placement, &[]);
                 if b.per_stroke {
                     // (A batch is only made with a wire drawn from its
                     // points; viewport/instance_batches.rs.)
@@ -3898,7 +3934,7 @@ impl ViewportGpu {
                     &b.edges,
                     0..b.edge_count,
                     Some(&looks[1].1),
-                    self.wire_placement(b),
+                    placement,
                 );
                 pass.set_pipeline(&self.raster.world.instanced.edges);
                 pass.set_vertex_buffer(1, copies.buffer.slice(..));
@@ -4193,6 +4229,7 @@ impl ViewportGpu {
                 pass.set_pipeline(pipeline);
                 runs.draw(&mut pass, 1, 3);
             }
+            self.mask_instanced(&mut pass, world, items, channel, &looks[1].1);
             // Subdivision patches: the clusters culled for this view.
             if let Some(patches) = &self.patch_pipelines {
                 pass.set_pipeline(&patches.raster.outline_mask[channel]);
@@ -4203,6 +4240,42 @@ impl ViewportGpu {
                         p.draw_fill(&mut pass, 0);
                     }
                 }
+            }
+        }
+    }
+}
+
+impl ViewportGpu {
+    /// The outlined Instancers' batches in the silhouette mask.
+    fn mask_instanced(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        world: &WorldDraw,
+        outlined: &std::collections::BTreeSet<u64>,
+        channel: usize,
+        look: &wgpu::BindGroup,
+    ) {
+        let instanced = &self.raster.world.instanced;
+        for list in world.instances.iter().filter(|l| outlined.contains(&l.id)) {
+            for (b, copies) in self.batch_buffers(list) {
+                if b.fill_count == 0 {
+                    continue;
+                }
+                let mut runs = Runs::default();
+                runs.push(
+                    self.fill_arena_of(b),
+                    &b.fill,
+                    0..b.fill_count,
+                    Some(look),
+                    self.fill_placement(b),
+                );
+                pass.set_pipeline(if b.slim {
+                    &instanced.slim_outline_mask[channel]
+                } else {
+                    &instanced.outline_mask[channel]
+                });
+                pass.set_vertex_buffer(1, copies.buffer.slice(..));
+                runs.draw_instances(pass, 1, 3, 0..copies.count);
             }
         }
     }
@@ -6145,7 +6218,20 @@ fn instanced_pipelines(
     parts: &PipelineParts<'_>,
     edge_attributes: &[wgpu::VertexAttribute],
 ) -> InstancedPipelines {
+    let copies = crate::graphics::instance_draw::INSTANCE_LAYOUT;
+    let mask = |entry, corners| {
+        crate::item_outline_gpu::mask_pipelines(
+            parts.device,
+            parts.layout,
+            parts.samples,
+            parts.shader,
+            entry,
+            &[corners, copies.clone()],
+        )
+    };
     InstancedPipelines {
+        outline_mask: mask("vs_fill_inst", FULL_FILL),
+        slim_outline_mask: mask("vs_fill_slim_inst", SLIM_FILL),
         fill: fill_pipeline_with(
             parts.device,
             parts.layout,
@@ -6777,6 +6863,10 @@ struct WorldPipelines {
 /// shadow pass with `shadow_pass[2]` and `[3]`, image layers with
 /// `FillSet::fill_inst`.
 struct InstancedPipelines {
+    /// Item mode's silhouette mask (selected, rollover), for full and slim
+    /// fills.
+    outline_mask: [wgpu::RenderPipeline; 2],
+    slim_outline_mask: [wgpu::RenderPipeline; 2],
     fill: wgpu::RenderPipeline,
     slim_fill: wgpu::RenderPipeline,
     edges: wgpu::RenderPipeline,

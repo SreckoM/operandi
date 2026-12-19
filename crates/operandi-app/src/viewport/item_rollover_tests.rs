@@ -38,3 +38,40 @@ fn select_no_items_dont_roll_over() {
     });
     assert_eq!(a.whole_item_rollover(mesh), None);
 }
+
+/// Item and Polygon modes draw no hovered point or edge, and nothing
+/// pre-highlights during an orbit, so neither looks for one: the search cost
+/// up to 80 ms a frame over 88,667 copies (2026-12-18).
+#[test]
+fn only_point_and_edge_modes_look_for_a_hovered_element_and_not_in_an_orbit() {
+    let mut a = box_app();
+    let ctx = Context::default();
+    let size = vec2(1000., 800.);
+    for (mode, looks) in [
+        (Mode::Item, false),
+        (Mode::Polygon, false),
+        (Mode::Vertex, true),
+        (Mode::Edge, true),
+    ] {
+        a.run(Command::Mode(mode));
+        assert_eq!(a.hovers_points_or_edges(), looks, "{mode:?}");
+    }
+    crate::tests::draw(&mut a, &ctx, size, vec![]);
+    let at = a.viewport_rect.center();
+    let press = |pressed| Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::ALT,
+    };
+    let held = |a: &mut Operandi, events| {
+        crate::tests::draw_held(a, &ctx, size, events, Modifiers::ALT);
+    };
+    held(&mut a, vec![Event::PointerMoved(at)]);
+    held(&mut a, vec![press(true)]);
+    held(&mut a, vec![Event::PointerMoved(at + vec2(20., 5.))]);
+    assert!(a.navigation.is_some(), "orbiting");
+    assert!(!a.hovers_points_or_edges());
+    held(&mut a, vec![press(false)]);
+    assert!(a.hovers_points_or_edges(), "back after the release");
+}

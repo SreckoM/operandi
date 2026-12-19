@@ -175,6 +175,13 @@ fn root(scene: &Scene, source: u64) -> Option<&crate::Item> {
     None
 }
 
+/// The item whose space `source`'s points are in (`PointSet::world`): a
+/// mesh itself, a generator's source mesh, an operator's input's.
+pub(crate) fn origin(scene: &Scene, source: u64) -> Option<u64> {
+    let item = root(scene, source)?;
+    Some(item.generator.as_ref().map_or(item.id, |g| g.source))
+}
+
 /// Whether item `source`'s points carry stable instance ids: a generator's
 /// (from what made them), a mesh's [`crate::replicator::ID_MAP`], or an
 /// operator passing either on.

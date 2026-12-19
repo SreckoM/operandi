@@ -621,6 +621,11 @@ pub struct Scene {
     /// never compared.
     #[serde(skip)]
     pub physics_poses: crate::physics_items::PhysicsPoses,
+    /// In the view's evaluated scene: what a drag of an Instancer moves
+    /// its kept copies by (replica_carry.rs). `world_matrix` adds it. Never
+    /// saved and never compared.
+    #[serde(skip)]
+    pub carried: crate::replica_carry::Carried,
     /// The simulated particles at the current time, shown as each
     /// Particles item's points (physics_particles.rs). Never saved and
     /// never compared.
@@ -682,6 +687,7 @@ impl Default for Scene {
             last_mesh: Default::default(),
             index: Default::default(),
             physics_poses: Default::default(),
+            carried: Default::default(),
             particle_points: Default::default(),
             cloth_points: Default::default(),
             smoke_files: Default::default(),
@@ -1386,7 +1392,19 @@ impl Scene {
             None => (DVec3::ZERO, glam::DMat3::IDENTITY),
         }
     }
+    /// [`Self::world_matrix`] without what a drag carries the item by
+    /// (`carried`): where the kept items themselves say it is.
+    pub fn kept_world_matrix(&self, id: u64) -> Result<DMat4> {
+        self.placed_world(id, 0)
+    }
     pub(crate) fn world_matrix_aimed(&self, id: u64, aim_depth: u32) -> Result<DMat4> {
+        let world = self.placed_world(id, aim_depth)?;
+        Ok(match self.carried.of(id) {
+            Some(step) => step * world,
+            None => world,
+        })
+    }
+    fn placed_world(&self, id: u64, aim_depth: u32) -> Result<DMat4> {
         let mut chain: Vec<&Item> = Vec::new();
         let mut next = Some(id);
         while let Some(id) = next {
@@ -1429,13 +1447,20 @@ impl Scene {
     /// parent. Keeping the position decomposes the new local matrix into
     /// translation, rotation (in the item's rotation order) and scale; the
     /// lean a non-uniformly scaled parent leaves goes into the item's shear
-    /// (item_shear.rs).
+    /// (item_shear.rs). Keeping the position also keeps the copies of every
+    /// Instancer where they are (replica_carry.rs).
     pub fn set_parent(
         &mut self,
         item: u64,
         parent: Option<u64>,
         keep_position: bool,
     ) -> Result<()> {
+        if !keep_position {
+            return self.reparent(item, parent, false);
+        }
+        crate::replica_carry::copies_stay(self, |s| s.reparent(item, parent, true))
+    }
+    fn reparent(&mut self, item: u64, parent: Option<u64>, keep_position: bool) -> Result<()> {
         if !self.item(item).is_some() {
             return Err("Select an item to parent".into());
         }

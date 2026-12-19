@@ -21,6 +21,7 @@ pub mod mesh_instance;
 pub mod point_set;
 pub mod push_apart;
 pub mod radial;
+pub mod replica_carry;
 pub mod replicator;
 pub mod surface_generator;
 pub mod transform_duplicate;
