@@ -304,6 +304,10 @@ pub struct EdgeSlice {
     pub inside: bool,
     pub always_raycast: bool,
     pub multi_slice: bool,
+    /// The path was started by a Shift-click that ended the previous one
+    /// (#1671). Until a second point follows, it cuts nothing, even on
+    /// Drop (ESS-05). A tool session flag: cleared with the points.
+    pub new_chain: bool,
 }
 impl Default for EdgeSlice {
     fn default() -> Self {
@@ -319,6 +323,7 @@ impl Default for EdgeSlice {
             inside: true,
             always_raycast: true,
             multi_slice: false,
+            new_chain: false,
         }
     }
 }
@@ -511,6 +516,7 @@ impl SliceParameters {
         p.loop_slice.current = 0;
         p.edge_slice.points.clear();
         p.edge_slice.closed = false;
+        p.edge_slice.new_chain = false;
         // TPN-10: the last cut's line and plane are where the next
         // session starts, so Apply before a drag repeats that cut.
         if let Some(last) = p.polygon_slice.cuts.last().copied() {
@@ -2420,6 +2426,8 @@ pub(crate) fn preview(
                 }
             }
         }
+        // ESS-05: a chain started with Shift leaves no point on its own.
+        Tool::EdgeSlice if p.edge_slice.new_chain && p.edge_slice.points.len() < 2 => {}
         Tool::EdgeSlice => {
             let welded = p.edge_slice.with_ends_welded();
             let (mut mesh, _) = edge_slice_geometry(&item.mesh, &welded)?;
