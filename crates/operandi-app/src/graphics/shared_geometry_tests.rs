@@ -656,6 +656,10 @@ fn a_tiny_unselected_item_is_not_drawn_and_the_picture_is_the_same() {
     let draw = |reference: bool| {
         crate::gpu_scene::set_reference_drawing(reference);
         let made = app(3).map(|(mut a, ctx, _, made)| {
+            // A wire built this tiny has no lengths left to tell crowded
+            // strokes by (wire_crowd.rs), and keeps that until it is next
+            // built: not what this compares.
+            a.viewport_preferences.fade_small_wire = false;
             let tiny = DVec3::splat(1e-6);
             for &id in &made[..2] {
                 a.editor.scene.item_mut(id).unwrap().transform.scale = tiny;

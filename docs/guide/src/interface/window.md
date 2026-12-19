@@ -422,8 +422,14 @@ can use a compact wireframe representation that draws the same edges.
 
 With **Fade Wireframe on Small Polygons** on (Preferences > Display),
 wireframe edges only a few points long on screen fade out, so a dense mesh
-doesn't turn solid with lines. Its sharp edges and open borders stay, and
-a smooth mesh too small on screen to show its wireframe draws none at all.
+doesn't turn solid with lines. The fade is gradual and works edge by edge:
+paving keeps its lines near you and loses them toward the horizon, also
+where you look along a surface and its lines close up. Sharp edges and open
+borders stay, so a dense mesh keeps its outline, unless many of them stand
+close together, as on cobblestones or brickwork: those fade too. The wire
+boxes and shaded copies of Instancers fade the same way (boxes down to a
+faint grey). A smooth mesh too small on screen to show its wireframe draws
+none at all.
 
 **Wireframe Opacity** (Viewport Properties, the **Active Meshes** and
 **Inactive Meshes** tabs) sets how strongly the wire shows over the

@@ -139,6 +139,13 @@ fn wire_gone(camera: &[f32; 24], whole: glam::DMat4, bounds: Option<([f32; 3], [
     across.is_finite() && across < f64::from(WIRE_FADE_GONE)
 }
 pub const WIRE_FADE_FULL: f32 = 6.;
+/// How far apart crowded strokes (wire_crowd.rs) count as being, of their
+/// length: paving with bevelled gaps has about five lines a stone each way,
+/// of which some lie behind others (Operandi's choice, provisional).
+pub const CROWDED_APART: f32 = 0.4;
+/// The opacity Instancer boxes keep however small they are on screen: a far
+/// field of copies turns into an even grey, not into nothing.
+const BOX_FADE_LEAST: f32 = 0.12;
 /// Edges where the polygons turn more than this many degrees are sharp and
 /// keep their wire (Operandi's choice, provisional).
 pub const WIRE_FADE_SHARP: f32 = 40.;
@@ -654,6 +661,9 @@ struct Selected {
     /// Mesh wire, which Fade Wireframe on Small Polygons may fade (not the
     /// views' overlays, which share the edge shader).
     mesh: bool,
+    /// The least opacity the fade leaves (0 to fade away): Instancer boxes
+    /// have no fill to show instead.
+    least: f32,
     fill_colour: Color32,
     wire_colour: Color32,
     /// How much of `fill_colour` covers the polygons' own colour, 0-1
@@ -665,16 +675,23 @@ impl Selected {
         fill: false,
         wire: false,
         mesh: false,
+        least: 0.,
         fill_colour: Color32::TRANSPARENT,
         wire_colour: Color32::TRANSPARENT,
         fill_strength: 1.,
+    };
+    /// Instancer boxes: nothing selected, and their wire fades.
+    const FADING_BOXES: Selected = Selected {
+        mesh: true,
+        least: BOX_FADE_LEAST,
+        ..Selected::NONE
     };
     fn bytes(&self) -> Vec<u8> {
         let unit = |c: Color32| c.to_array().map(|v| f32::from(v) / 255.);
         [
             f32::from(u8::from(self.fill)),
             f32::from(u8::from(self.wire)),
-            f32::from(u8::from(self.mesh)),
+            f32::from(u8::from(self.mesh)) + self.least,
             self.fill_strength,
         ]
         .into_iter()
@@ -1174,6 +1191,7 @@ impl WholeLooks {
             fill: fill && self.fill_strength > 0.,
             wire,
             mesh: true,
+            least: 0.,
             fill_colour: self.fill_colour,
             wire_colour: self.wire_colour,
             fill_strength: self.fill_strength,
@@ -1184,7 +1202,7 @@ impl WholeLooks {
     fn marked(&self, mark: crate::viewport::replica_boxes::Mark) -> Selected {
         use crate::viewport::replica_boxes::Mark;
         let colours = match mark {
-            Mark::None => return Selected::NONE,
+            Mark::None => return Selected::FADING_BOXES,
             Mark::Selected => self.selected_as(false, true),
             Mark::Rollover => self.rollover_as(false, true),
         };
@@ -1200,6 +1218,7 @@ impl WholeLooks {
             fill,
             wire,
             mesh: true,
+            least: 0.,
             fill_colour: crate::theme::viewport::rollover_face(),
             wire_colour: crate::theme::viewport::rollover(),
             fill_strength: 1.,
@@ -5081,7 +5100,8 @@ fn wire_gpu(
 /// 40 bytes per stroke corner: both ends; a byte each for the end, the
 /// side, the uses and the width (`STROKE_WIDTH_STEPS`); RGBA8; then the
 /// two sides' normals as 8-bit signed normalized numbers (the first with
-/// the never-fade flag as its fourth). The wire is most of what a mesh
+/// the never-fade flag as its fourth, the second with how it fades: 1
+/// plainly, a half as one in a crowd, wire_crowd.rs). The wire is most of what a mesh
 /// takes on the card (420 MB of 570 for 486k quads at 60 bytes a corner,
 /// 2026-12-02); the normals only decide which edges a fade keeps.
 fn edge_bytes(vertices: &[crate::gpu_scene::EdgeVertex]) -> Vec<u8> {
@@ -5098,12 +5118,15 @@ fn edge_vertex(v: &crate::gpu_scene::EdgeVertex, b: &mut Bytes) {
         (v.width * STROKE_WIDTH_STEPS).round().clamp(0., 255.) as u8,
     ]);
     b.put(&v.color.to_array());
-    let [n1, n2] = v.sides;
+    // The sides as a point-table wire has them, so both draw alike.
+    let [n1, n2] = v.sides.map(crate::graphics::wire_pull::coarse_side);
+    let kept = crate::graphics::wire_pull::kept(v);
+    let fades = if v.crowded { 0.5 } else { 1. };
     for x in n1
         .into_iter()
-        .chain([if v.always { 1. } else { 0. }])
+        .chain([if kept { 1. } else { 0. }])
         .chain(n2)
-        .chain([0.])
+        .chain([if kept { 0. } else { fades }])
     {
         b.put(&snorm(x));
     }
@@ -5163,6 +5186,7 @@ fn world_shader(materials: &str) -> String {
         ("{glass_spec}", GLASS_SPEC),
         ("{head_strength}", crate::display_shading::advanced_key()),
         ("{refraction}", REFRACTION),
+        ("{crowded_apart}", CROWDED_APART),
         ("{no_uv}", crate::uv_checker::NO_UV[0]),
     ]
     .iter()
@@ -5678,7 +5702,7 @@ fn stroke_q(q: vec4<u32>, i: u32) -> vec4<u32> {
 // in 12 bits (`pull_side`).
 @group(2) @binding({pull_points}) var<storage, read> w_points: array<f32>;
 @group(2) @binding({pull_strokes}) var<storage, read> w_strokes: array<u32>;
-struct PullStroke { a: vec3<f32>, b: vec3<f32>, q: vec4<u32>, c: vec4<f32>, s1: vec4<f32>, s2: vec4<f32>, kept: bool };
+struct PullStroke { a: vec3<f32>, b: vec3<f32>, q: vec4<u32>, c: vec4<f32>, s1: vec4<f32>, s2: vec4<f32>, kept: bool, crowded: bool };
 fn pull_point(k: u32) -> vec3<f32> {
   return vec3<f32>(w_points[k * 3u], w_points[k * 3u + 1u], w_points[k * 3u + 2u]);
 }
@@ -5692,31 +5716,34 @@ fn pull_side(bits: u32) -> vec3<f32> {
     let s = select(vec2<f32>(-1.0), vec2<f32>(1.0), n.xy >= vec2<f32>(0.0));
     n = vec3<f32>((1.0 - abs(n.yx)) * s, n.z);
   }
-  return normalize(n);
+  // As a byte a number, the form six stored corners send.
+  return round(normalize(n) * 127.0) / 127.0;
 }
 fn pull_stroke(i: u32) -> PullStroke {
   let r = (i / 6u) * 3u;
   let w = w_strokes[r + 2u];
   let style = 1u + (w & 63u) * 2u;
+  let wide = bitcast<u32>(w_points[style + 1u]);
   var p: PullStroke;
   p.a = pull_point(w_strokes[r]);
   p.b = pull_point(w_strokes[r + 1u]);
-  p.q = stroke_q(vec4<u32>(0u, 0u, 1u + ((w >> 7u) & 1u), bitcast<u32>(w_points[style + 1u])), i % 6u);
+  p.q = stroke_q(vec4<u32>(0u, 0u, 1u + ((w >> 7u) & 1u), wide & 255u), i % 6u);
   // Decoded as x / 255, as the vertex stage reads an Unorm8x4 colour:
   // Metal's unpack4x8unorm can land one step of 255 away from that, and a
   // pulled stroke must blend exactly as the same stroke's six corners.
   let cw = bitcast<u32>(w_points[style]);
   p.c = vec4<f32>(f32(cw & 255u), f32((cw >> 8u) & 255u), f32((cw >> 16u) & 255u), f32(cw >> 24u)) / 255.0;
   p.kept = ((w >> 6u) & 1u) == 1u;
+  p.crowded = (wide >> 8u) == 1u;
   p.s1 = vec4<f32>(pull_side((w >> 8u) & 4095u), 0.0);
   p.s2 = vec4<f32>(pull_side(w >> 20u), 0.0);
   return p;
 }
 // What `kept` reads, for a stroke whose record already says: marked never
-// to fade when kept, else two equal sides (nothing sharp).
+// to fade when kept, else as one in a crowd, its sides only for `facing`.
 fn pull_fade_sides(p: PullStroke) -> array<vec4<f32>, 2> {
   if (p.kept) { return array<vec4<f32>, 2>(vec4<f32>(0.0, 0.0, 0.0, 1.0), vec4<f32>(0.0)); }
-  return array<vec4<f32>, 2>(vec4<f32>(0.0, 0.0, 1.0, 0.0), vec4<f32>(0.0, 0.0, 1.0, 0.0));
+  return array<vec4<f32>, 2>(p.s1, vec4<f32>(p.s2.xyz, select(1.0, 0.5, p.crowded)));
 }
 @vertex fn vs_pull(@builtin(vertex_index) i: u32) -> Out { let p = pull_stroke(i); let f = pull_fade_sides(p); return edge_main(p.a, p.b, p.q, p.c, f[0], f[1]); }
 @vertex fn vs_pull_topo(@builtin(vertex_index) i: u32) -> Out { let p = pull_stroke(i); return edge_topo_main(p.a, p.b, p.q, p.c, p.s1, p.s2); }
@@ -5734,7 +5761,7 @@ fn highlight_c(c: vec4<f32>) -> vec4<f32> {
 fn edge_main(a: vec3<f32>, b: vec3<f32>, q: vec4<u32>, c_in: vec4<f32>, s1: vec4<f32>, s2: vec4<f32>) -> Out {
   let k_in = stroke_k(q); let uses = f32(q.z);
   let k = highlight_k(k_in); let c = highlight_c(c_in);
-  var out = edge_out_fading(a, b, k, c, k_in.z == 0.0 && !kept(a, b, s1, s2));
+  var out = edge_out_fading(a, b, k, c, k_in.z == 0.0 && !kept(a, b, s1, s2), s1, s2);
   out.color.a = twice(out.color.a, uses);
   return out;
 }
@@ -5747,7 +5774,7 @@ fn edge_main(a: vec3<f32>, b: vec3<f32>, q: vec4<u32>, c_in: vec4<f32>, s1: vec4
 fn edge_topo_main(a: vec3<f32>, b: vec3<f32>, q: vec4<u32>, c_in: vec4<f32>, s1: vec4<f32>, s2: vec4<f32>) -> Out {
   let k_in = stroke_k(q); let uses = f32(q.z);
   let k = highlight_k(k_in); let c = highlight_c(c_in);
-  var out = edge_out_fading(a, b, k, c, false);
+  var out = edge_out_fading(a, b, k, c, false, s1, s2);
   if (k.z == 0.0) {
     var to_eye = -cam.forward.xyz;
     if (cam.params.z > 0.5) { to_eye = cam.eye.xyz - placed((a + b) * 0.5); }
@@ -5773,7 +5800,7 @@ fn twice(alpha: f32, uses: f32) -> f32 {
   return alpha;
 }
 fn edge_out(a: vec3<f32>, b: vec3<f32>, k: vec3<f32>, c: vec4<f32>) -> Out {
-  return edge_out_fading(a, b, k, c, false);
+  return edge_out_fading(a, b, k, c, false, vec4<f32>(0.0), vec4<f32>(0.0));
 }
 // Edges Fade Wireframe on Small Polygons keeps however short, so a dense
 // mesh still reads as its shape: strokes marked never to fade (s1.w), open
@@ -5784,15 +5811,45 @@ fn edge_out(a: vec3<f32>, b: vec3<f32>, k: vec3<f32>, c: vec4<f32>) -> Out {
 // a frame's work on big meshes, and none of these depend on the view, so
 // big meshes send only them (gpu_scene.rs `WireCull`).
 fn kept(a: vec3<f32>, b: vec3<f32>, s1: vec4<f32>, s2: vec4<f32>) -> bool {
+  // A copy drawn by instancing is scenery: all its wire fades.
+  if (is_copy) { return false; }
+  // Mesh wires say which fade (wire_pull.rs `kept`); a patch surface's
+  // cage edges only bring their sides.
+  if (s2.w > 0.25 && s1.w <= 0.5) { return false; }
   if (s1.w > 0.5 || dot(s1.xyz, s1.xyz) < 0.25 || dot(s2.xyz, s2.xyz) < 0.25) { return true; }
   let n1 = normalize((place.n * inst_n * vec4<f32>(s1.xyz, 0.0)).xyz);
   let n2 = normalize((place.n * inst_n * vec4<f32>(s2.xyz, 0.0)).xyz);
   return dot(n1, n2) < look.wire_fade.w;
 }
+// How far apart on screen, in points, the wires beside edge a-b are: about
+// its own length, as the polygons there are about as long as wide, seen as
+// slanted as the surface is. On a street seen along it the edges running
+// across keep their length but close up on each other, and without this the
+// far end went black (Leo, 2026-12-18). Never less than a tenth, so a
+// shape's rim keeps the wires that show it turning away.
+fn apart_on_screen(a: vec3<f32>, b: vec3<f32>, s1: vec4<f32>, s2: vec4<f32>, half_height: f32) -> f32 {
+  let pa = placed(a); let pb = placed(b);
+  let mid = (pa + pb) * 0.5;
+  var scale = cam.params.y * half_height;
+  var to_eye = -cam.forward.xyz;
+  if (cam.params.z > 0.5) {
+    scale = scale / max(dot(mid - cam.eye.xyz, cam.forward.xyz), 1e-6);
+    to_eye = cam.eye.xyz - mid;
+  }
+  let n = (place.n * inst_n * vec4<f32>(s1.xyz + s2.xyz, 0.0)).xyz;
+  var slant = 1.0;
+  if (dot(n, n) > 0.0 && dot(to_eye, to_eye) > 0.0) {
+    slant = max(abs(dot(normalize(n), normalize(to_eye))), 0.1);
+  }
+  // A sharp edge or border among many (wire_crowd.rs): blocks side by side
+  // draw each gap as several lines.
+  let crowd = select(1.0, {crowded_apart}, s2.w > 0.25 && s2.w < 0.75);
+  return length(pb - pa) * scale * slant * crowd;
+}
 // `fades`: Fade Wireframe on Small Polygons applies (gpu.rs WIRE_FADE_*):
 // the plain wire and a whole selected item's outline, never the
 // highlights of selected polygons or edges.
-fn edge_out_fading(a: vec3<f32>, b: vec3<f32>, k: vec3<f32>, c: vec4<f32>, fades: bool) -> Out {
+fn edge_out_fading(a: vec3<f32>, b: vec3<f32>, k: vec3<f32>, c: vec4<f32>, fades: bool, s1: vec4<f32>, s2: vec4<f32>) -> Out {
   var out: Out; out.color = c;
   // The plain wire takes the group's overlay color and opacity; selected,
   // rollover, crease and seam strokes (k.z > 0) keep theirs.
@@ -5826,7 +5883,8 @@ fn edge_out_fading(a: vec3<f32>, b: vec3<f32>, k: vec3<f32>, c: vec4<f32>, fades
   let len = length(pb - pa);
   if (len < 1e-5) { out.position = culled; return out; }
   if (fades && place.sel.z > 0.5 && look.wire_fade.x > 0.5) {
-    let f = clamp((len - look.wire_fade.y) / (look.wire_fade.z - look.wire_fade.y), 0.0, 1.0);
+    let apart = min(len, apart_on_screen(a, b, s1, s2, half.y));
+    let f = clamp((apart - look.wire_fade.y) / (look.wire_fade.z - look.wire_fade.y), max(place.sel.z - 1.0, 0.0), 1.0);
     // Gone: not drawn at all, which is what makes dense meshes cheap.
     if (f <= 0.0) { out.position = culled; return out; }
     out.color.a = out.color.a * f;
@@ -5871,7 +5929,7 @@ fn wire_distance(width: f32, side: f32) -> vec2<f32> {
 fn edge_xray_main(a: vec3<f32>, b: vec3<f32>, q: vec4<u32>, c_in: vec4<f32>, s1: vec4<f32>, s2: vec4<f32>) -> Out {
   let k_in = stroke_k(q); let uses = f32(q.z);
   let k = highlight_k(k_in); let c = highlight_c(c_in);
-  var out = edge_out_fading(a, b, k, c, k_in.z == 0.0 && !kept(a, b, s1, s2));
+  var out = edge_out_fading(a, b, k, c, k_in.z == 0.0 && !kept(a, b, s1, s2), s1, s2);
   if (k.z == 0.0) { out.position = vec4<f32>(0.0, 0.0, 2.0, 1.0); }
   out.color.a = twice(out.color.a * cam.view.w, uses);
   return out;
@@ -7001,6 +7059,7 @@ mod tests {
                     uses: (1 + k % 2) as f32,
                     sides: [[f(k, 8), f(k, 9), 0.5], [f(k, 10), -0.25, f(k, 11)]],
                     always: k % 3 == 0,
+                    crowded: false,
                 })
                 .collect();
             let snorm = |x: f32| [crate::graphics::wire_pull::snorm8(x)];
@@ -7016,12 +7075,13 @@ mod tests {
                     (v.width * 16.).round() as u8,
                 ]);
                 old.extend_from_slice(&v.color.to_array());
-                let [n1, n2] = v.sides;
+                let [n1, n2] = v.sides.map(crate::graphics::wire_pull::coarse_side);
+                let kept = crate::graphics::wire_pull::kept(v);
                 for x in n1
                     .into_iter()
-                    .chain([if v.always { 1. } else { 0. }])
+                    .chain([if kept { 1. } else { 0. }])
                     .chain(n2)
-                    .chain([0.])
+                    .chain([if kept { 0. } else { 1. }])
                 {
                     old.extend_from_slice(&snorm(x));
                 }

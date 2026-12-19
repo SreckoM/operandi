@@ -116,20 +116,42 @@ fn unsnorm8(x: f32) -> f32 {
 }
 
 /// Whether Fade Wireframe on Small Polygons keeps stroke `v` however short:
-/// the world shader's `kept`, on the normals the six-corner wire sends
-/// (bytes), so both forms keep the same strokes. Worked out without the
+/// both forms of the wire take it from here. Worked out without the
 /// item's placement: a placement that stretches unevenly turns the
 /// polygons' angle a little, as `WireCull::features` already allows for.
-fn kept(v: &EdgeVertex) -> bool {
+pub fn kept(v: &EdgeVertex) -> bool {
     let [n1, n2] = v.sides.map(|n| n.map(unsnorm8));
     let length2 = |n: [f32; 3]| n.iter().map(|x| x * x).sum::<f32>();
     /// A side shorter than this (squared) has no polygon (the shader's 0.25).
     const PRESENT: f32 = 0.25;
+    if v.crowded && !v.always {
+        return false;
+    }
     if v.always || length2(n1) < PRESENT || length2(n2) < PRESENT {
         return true;
     }
     let dot = n1.iter().zip(&n2).map(|(a, b)| a * b).sum::<f32>();
     dot / (length2(n1) * length2(n2)).sqrt() < crate::gpu::WIRE_FADE_SHARP.to_radians().cos()
+}
+
+/// A side normal as a point-table wire's record gives it back, so the
+/// six-corner wire can send the same one and fade exactly alike.
+pub fn coarse_side(n: [f32; 3]) -> [f32; 3] {
+    read_side(side_bits(n))
+}
+/// The shader's `pull_side`.
+fn read_side(bits: u32) -> [f32; 3] {
+    if bits == 0 {
+        return [0.; 3];
+    }
+    let o = [bits & 63, (bits >> 6) & 63].map(|v| v as f32 / 63. * 2. - 1.);
+    let mut n = [o[0], o[1], 1. - o[0].abs() - o[1].abs()];
+    if n[2] < 0. {
+        let s = |v: f32| if v >= 0. { 1. } else { -1. };
+        (n[0], n[1]) = ((1. - o[1].abs()) * s(o[0]), (1. - o[0].abs()) * s(o[1]));
+    }
+    let l = n.iter().map(|x| x * x).sum::<f32>().sqrt();
+    n.map(|x| x / l)
 }
 
 /// A side normal in `SIDE_BITS`: its octahedral numbers (6 bits each), 0
@@ -162,13 +184,17 @@ pub struct Packed {
     pub records: Vec<u8>,
 }
 
-/// A stroke's style: its colour and its width in `STROKE_WIDTH_STEPS`.
-type Style = ([u8; 4], u8);
+/// A stroke's style: its colour and its width in `STROKE_WIDTH_STEPS`,
+/// with `CROWDED` beside the width.
+type Style = ([u8; 4], u32);
+/// The stroke fades as one of many close together (wire_crowd.rs).
+const CROWDED: u32 = 1 << 8;
 fn style(v: &EdgeVertex) -> Style {
     let width = (v.width * crate::gpu::STROKE_WIDTH_STEPS)
         .round()
         .clamp(0., 255.) as u8;
-    (v.color.to_array(), width)
+    let crowded = if v.crowded { CROWDED } else { 0 };
+    (v.color.to_array(), u32::from(width) | crowded)
 }
 /// The styles of `strokes` in first-seen order; `None` past `STYLES_MOST`.
 fn styles(strokes: &[EdgeVertex]) -> Option<Vec<Style>> {
@@ -240,7 +266,7 @@ pub fn pack(strokes: &[EdgeVertex]) -> Option<Packed> {
     points.extend((styles.len() as u32).to_le_bytes());
     for (colour, width) in &styles {
         points.extend(colour);
-        points.extend(u32::from(*width).to_le_bytes());
+        points.extend(width.to_le_bytes());
     }
     // Points start on a whole point after the styles, so a point's number
     // finds its three floats (the shader's `pull_point`).
@@ -478,6 +504,7 @@ mod tests {
             uses: 1.,
             sides: [[0., 0., 1.], [0., 1., 0.]],
             always: false,
+            crowded: false,
         }
     }
     fn u32_at(bytes: &[u8], at: usize) -> u32 {
@@ -489,21 +516,6 @@ mod tests {
     fn word(packed: &Packed, i: usize) -> u32 {
         u32_at(&packed.records, i * RECORD_BYTES + 8)
     }
-    /// The shader's `pull_side`.
-    fn read_side(bits: u32) -> [f32; 3] {
-        if bits == 0 {
-            return [0.; 3];
-        }
-        let o = [bits & 63, (bits >> 6) & 63].map(|v| v as f32 / 63. * 2. - 1.);
-        let mut n = [o[0], o[1], 1. - o[0].abs() - o[1].abs()];
-        if n[2] < 0. {
-            let s = |v: f32| if v >= 0. { 1. } else { -1. };
-            (n[0], n[1]) = ((1. - o[1].abs()) * s(o[0]), (1. - o[0].abs()) * s(o[1]));
-        }
-        let l = n.iter().map(|x| x * x).sum::<f32>().sqrt();
-        n.map(|x| x / l)
-    }
-
     #[test]
     fn shared_ends_go_into_the_table_once() {
         // A square's four sides: four points, not eight.

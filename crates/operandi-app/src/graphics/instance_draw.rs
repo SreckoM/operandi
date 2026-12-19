@@ -38,7 +38,9 @@ pub const INSTANCE_WGSL: &str = r#"
 const INST_ONE = mat4x4<f32>(vec4<f32>(1.0, 0.0, 0.0, 0.0), vec4<f32>(0.0, 1.0, 0.0, 0.0), vec4<f32>(0.0, 0.0, 1.0, 0.0), vec4<f32>(0.0, 0.0, 0.0, 1.0));
 var<private> inst_m: mat4x4<f32> = INST_ONE;
 var<private> inst_n: mat4x4<f32> = INST_ONE;
+var<private> is_copy: bool = false;
 fn take_instance(m0: vec4<f32>, m1: vec4<f32>, m2: vec4<f32>, m3: vec4<f32>, n0: vec4<f32>, n1: vec4<f32>, n2: vec4<f32>) {
+  is_copy = true;
   inst_m = mat4x4<f32>(m0, m1, m2, m3);
   inst_n = mat4x4<f32>(n0, n1, n2, vec4<f32>(0.0, 0.0, 0.0, 1.0));
 }
