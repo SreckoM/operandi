@@ -10,8 +10,9 @@
 //! - Result: Freeze All (bake the top step, so the whole stack);
 //! - a linked mesh: Go In (its own stack level), Unlink;
 //! - a selection or falloff row: Unlink;
-//! - Base Mesh or the background: a hint, so the menu is never empty
-//!   (UIC-07).
+//! - the background, the Base Mesh and a step: Add Step… / Add Step
+//!   After… first (plan 4.6, NG-170); the Base Mesh also has a hint, so
+//!   no menu is empty (UIC-07).
 
 use crate::*;
 use eframe::egui::Ui;
@@ -37,12 +38,36 @@ impl Operandi {
         let node = key.as_deref().and_then(|k| g.node(k));
         let stash = node.and_then(|n| self.stash_state(item, &n.key));
         let mut close = false;
+        // Plan 4.6: a chain step or the Base Mesh offers Add Step After…
+        // (NG-170); empty canvas opens the browser itself (NG-457).
+        let add_after = match node {
+            Some(n) if matches!(n.role, "step" | "base") && !n.unplugged => {
+                Some(Some(n.key.clone()))
+            }
+            None => Some(None),
+            _ => None,
+        };
+        let mut add = false;
         egui::Area::new(egui::Id::new("stack_level_menu"))
             .fixed_pos(at)
             .order(egui::Order::Foreground)
             .show(ui.ctx(), |ui| {
                 egui::Frame::menu(ui.style()).show(ui, |ui| {
-                    close = stash
+                    if add_after.is_some() {
+                        add = ui
+                            .button(if node.is_some() {
+                                "Add Step After…"
+                            } else {
+                                "Add Step…"
+                            })
+                            .on_hover_text(
+                                "A new mesh operation, from the Add Operator list (Tab)\noperandi.graph.add",
+                            )
+                            .clicked();
+                        ui.separator();
+                    }
+                    close = add
+                        || stash
                         .is_some_and(|stored| stash_entries(ui, item, node, stored, &mut lines))
                         || menu_entries(ui, g, node, level, item, &mut lines);
                     if ui.button("Cancel").clicked() {
@@ -52,6 +77,9 @@ impl Operandi {
             });
         if close || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.schematic.stack.menu = None;
+        }
+        if add && let Some(after) = add_after {
+            self.stack_add_open(super::stack_add::AddTo::After(after), at);
         }
         if !lines.is_empty() {
             self.schematic.stack.selected.clear();
@@ -203,9 +231,10 @@ fn menu_entries(
                 return true;
             }
         }
-        _ => {
+        Some(("base", _)) => {
             ui.weak("Right-click a step to Freeze it");
         }
+        _ => {}
     }
     false
 }

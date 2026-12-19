@@ -114,6 +114,7 @@ fn working_values(def: &Arc<dyn OpDef>) -> serde_json::Value {
 fn timed(def: &Arc<dyn OpDef>, values: &serde_json::Value, side: u32, runs: usize) -> Result<f64> {
     let base = Shared::new(grid(side));
     let stack = MeshStack {
+        layout: Default::default(),
         ops: vec![MeshOp {
             name: None,
             id: 1,
@@ -122,6 +123,7 @@ fn timed(def: &Arc<dyn OpDef>, values: &serde_json::Value, side: u32, runs: usiz
             selection: Vec::new(),
             falloffs: Vec::new(),
             stash: None,
+            unplugged: false,
         }],
         next_id: 2,
     };

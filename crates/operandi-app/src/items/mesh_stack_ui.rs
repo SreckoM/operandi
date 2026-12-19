@@ -1342,62 +1342,17 @@ impl Operandi {
         let row_sel = self.editor.meshop_row.filter(|r| r.item == item.id);
         let mut rows = Vec::new();
         let labels = operandi_core::mesh_stack::op_labels(ops);
-        for (i, op) in ops.iter().enumerate().rev() {
-            let (name, suffix) = op_row_name(op, &labels[i]);
-            let mut row = TreeRow::new(OpKey::Op(item.id, op.id), 0, name, 2);
-            row.suffix = suffix;
-            // Renaming edits the op's own label, not the shown short name.
-            row.rename_text = Some(labels[i].clone());
-            row.icon = RowIcon::Icon(crate::icons::Icon::TreeMesh);
-            row.draggable = true;
-            row.renamable = true;
-            row.double_click_renames = true;
-            row.selected = if row_sel
-                == Some(OpRow {
-                    item: item.id,
-                    op: Some(op.id),
-                }) {
-                Selected::Primary
-            } else {
-                Selected::No
-            };
-            row.style.dimmed = !op.enabled;
-            let status = evaluated.and_then(|e| e.statuses.get(i));
-            if let Some(OpStatus::Failed(reason)) = status {
-                row.tint = Some(theme::error());
-                row.tip = Some(format!("Failed, passed through: {reason}"));
-            } else if let Some(OpStatus::Noted(notes)) = status {
-                if notes.iter().any(|n| n.problem) {
-                    row.tint = Some(theme::error());
-                }
-                row.tip = Some(
-                    notes
-                        .iter()
-                        .map(|n| n.text.as_str())
-                        .collect::<Vec<_>>()
-                        .join("\n"),
-                );
-            } else if op.kind.takes_selection() && !op.selection.is_empty() {
-                row.tip = Some("Works on its Select by Index".into());
-            }
-            row.cells[0] = Cell::Toggle {
-                on: op.enabled,
-                tip: "On or off".into(),
-                dimmed: false,
-            };
-            // MSS-02, MSF-02: its Selection and Falloffs inputs nested
-            // under it.
-            row.disclosure = self.op_inputs_open(item.id, op);
-            rows.push(row);
-            if row_open(&rows) {
-                if op.kind.takes_selection() {
-                    self.selection_slot_rows(item.id, op, &mut rows);
-                }
-                self.effector_slot_rows(item.id, op, &mut rows);
-                if operandi_core::meshop_tool_chain::takes_falloff(op.kind.type_id()) {
-                    self.tool_chain_rows(item.id, op, &mut rows);
-                }
-            }
+        // NG-462: unplugged steps sit at the end of the op list; they're
+        // listed below Base Mesh, not on top of the stack.
+        for (i, op) in ops.iter().enumerate().rev().filter(|(_, o)| !o.unplugged) {
+            self.op_rows(
+                item,
+                op,
+                &labels[i],
+                evaluated.and_then(|e| e.statuses.get(i)),
+                row_sel,
+                &mut rows,
+            );
         }
         let mut base = TreeRow::new(OpKey::Base(item.id), 0, "Base Mesh", 2);
         base.icon = RowIcon::Icon(icons::Icon::ListMesh);
@@ -1418,6 +1373,9 @@ impl Operandi {
             if editing_base { " · being edited" } else { "" }
         ));
         rows.push(base);
+        for (i, op) in ops.iter().enumerate().filter(|(_, o)| o.unplugged) {
+            self.op_rows(item, op, &labels[i], None, row_sel, &mut rows);
+        }
         // MOL-01, UIC-151: the mesh item's own row on top, its operators
         // and Base Mesh one level in.
         let open = !self.mesh_stack_toggled.closed_meshes.contains(&item.id);
@@ -1429,6 +1387,83 @@ impl Operandi {
             }));
         }
         out
+    }
+
+    /// One op's row, and its input rows when it's open.
+    fn op_rows(
+        &self,
+        item: &operandi_core::scene::Item,
+        op: &operandi_core::mesh_stack::MeshOp,
+        label: &str,
+        status: Option<&OpStatus>,
+        row_sel: Option<OpRow>,
+        rows: &mut Vec<TreeRow<OpKey>>,
+    ) {
+        let (name, suffix) = op_row_name(op, label);
+        // NG-462: off the chain, kept but not evaluated.
+        let name = if op.unplugged {
+            format!("Unplugged · {name}")
+        } else {
+            name
+        };
+        let mut row = TreeRow::new(OpKey::Op(item.id, op.id), 0, name, 2);
+        row.suffix = suffix;
+        // Renaming edits the op's own label, not the shown short name.
+        row.rename_text = Some(label.to_owned());
+        row.icon = RowIcon::Icon(crate::icons::Icon::TreeMesh);
+        row.draggable = true;
+        row.renamable = true;
+        row.double_click_renames = true;
+        row.selected = if row_sel
+            == Some(OpRow {
+                item: item.id,
+                op: Some(op.id),
+            }) {
+            Selected::Primary
+        } else {
+            Selected::No
+        };
+        row.style.dimmed = !op.enabled || op.unplugged;
+        if let Some(OpStatus::Failed(reason)) = status {
+            row.tint = Some(theme::error());
+            row.tip = Some(format!("Failed, passed through: {reason}"));
+        } else if let Some(OpStatus::Noted(notes)) = status {
+            if notes.iter().any(|n| n.problem) {
+                row.tint = Some(theme::error());
+            }
+            row.tip = Some(
+                notes
+                    .iter()
+                    .map(|n| n.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            );
+        } else if op.unplugged {
+            row.tip = Some(
+                "Unplugged: kept, not evaluated. Wire it into the chain on the Mesh Stack graph"
+                    .into(),
+            );
+        } else if op.kind.takes_selection() && !op.selection.is_empty() {
+            row.tip = Some("Works on its Select by Index".into());
+        }
+        row.cells[0] = Cell::Toggle {
+            on: op.enabled,
+            tip: "On or off".into(),
+            dimmed: false,
+        };
+        // MSS-02, MSF-02: its Selection and Falloffs inputs nested
+        // under it.
+        row.disclosure = self.op_inputs_open(item.id, op);
+        rows.push(row);
+        if row_open(rows) {
+            if op.kind.takes_selection() {
+                self.selection_slot_rows(item.id, op, rows);
+            }
+            self.effector_slot_rows(item.id, op, rows);
+            if operandi_core::meshop_tool_chain::takes_falloff(op.kind.type_id()) {
+                self.tool_chain_rows(item.id, op, rows);
+            }
+        }
     }
 
     /// The mesh item's row at the top of its stack (MOL-01, MOL-05): its

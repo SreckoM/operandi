@@ -287,6 +287,18 @@ impl Editor {
         if let Command::MeshOpStash { op, stored } = cmd {
             return self.meshop_stash(op, stored);
         }
+        // NG-459, NG-462: layout and the chain, never the Base Mesh.
+        if let Command::MeshStackPlace {
+            item,
+            place,
+            forget,
+        } = cmd
+        {
+            return self.mesh_stack_place(item, place, forget);
+        }
+        if let Command::MeshStackUnplug { op, on } = cmd {
+            return self.meshop_unplug(op, on);
+        }
         if let Command::Physics(c) = cmd {
             return self.physics(c);
         }

@@ -1,6 +1,6 @@
 # Node graphs: canvas and drawing
 
-**Draft 26, 2026-12-13** (read-only layout saved per user; group C settled: families, type colours, live values, notes, elbows, pinned sides; port links; nodegraph port instances; unused mapped ports get a ✕; hover "+" on compact nodes; array inputs as pills; locked rig wires; connected channels not editable; channel rows are Properties rows; one expanded node at a time; expanded nodes on top with a shadow; pin mark; group frames keep room for port labels; ✕ on unused group ports; minimap move and resize; minimap, Q13 settled; double-click expands a node, Q43 settled; node dims behind its port fan; pill port labels; reference nodes; values centred in their rows; selected nodes expand; port fan; wire arrows; gesture overlays; closing in place; drop feedback; looks for the domain types; groups; targets; channel mapping; orientation, compact nodes, free port sides). Part of the node graph specification. It says how
+**Draft 27, 2026-12-19** (tabs for open pages and stacks, one following tab, one toolbar for every domain, one panel kind with several windows, links light up under the pointer: NG-450..454; read-only layout saved per user; group C settled: families, type colours, live values, notes, elbows, pinned sides; port links; nodegraph port instances; unused mapped ports get a ✕; hover "+" on compact nodes; array inputs as pills; locked rig wires; connected channels not editable; channel rows are Properties rows; one expanded node at a time; expanded nodes on top with a shadow; pin mark; group frames keep room for port labels; ✕ on unused group ports; minimap move and resize; minimap, Q13 settled; double-click expands a node, Q43 settled; node dims behind its port fan; pill port labels; reference nodes; values centred in their rows; selected nodes expand; port fan; wire arrows; gesture overlays; closing in place; drop feedback; looks for the domain types; groups; targets; channel mapping; orientation, compact nodes, free port sides). Part of the node graph specification. It says how
 every node graph is drawn: the panel, levels and pages, nodes, ports,
 wires, stubs and their states. What gestures do comes in the interaction
 page. The words come from `02-glossary-data-model.md`; rules continue its
@@ -136,9 +136,11 @@ sizes are *provisional* and belong to the theme, not to this page.
      (`Scene › Wood Material › Noise Graph`); each part is a button that
      goes back to that level;
   2. the **page picker** of the current level (when it has more than one
-     page), with New Page…;
+     page), with New Page…; it now lives in the tab strip (NG-450);
   3. the level's own **toolbar** buttons (Add ▾, Arrange, Fit…), supplied
      by its domain, using the same icon-button look as the rest of the app.
+     *Changed (Sylvain, 2026-12-19): one general toolbar serves every
+     domain (NG-452); a domain only adds its own buttons at its end.*
 - **NG-81** A node that **opens another level** (NG-50) shows a small
   "go in" mark in its header corner. The breadcrumb always shows where you
   are, even on the top level (`Scene`).
@@ -147,6 +149,49 @@ sizes are *provisional* and belong to the theme, not to this page.
 - **NG-83** A level that's **read only** (an imported graph, "As
   rendered") says so in the top bar ("Read only") and draws every node and
   wire as locked (NG-105).
+- **NG-450** **Tabs: one per open page or graph** (Sylvain, 2026-12-19).
+  Above the canvas, a strip of tabs, one per page or graph you opened:
+  each rig page (Workspace, your own pages) and each Mesh Stack you open
+  (Cube Stack, Sphere Stack…), so several can sit side by side. A tab
+  names its domain. Rig page tabs stay; any other tab closes with ×,
+  which only closes the view, never the graph. A ▾ at the end of the
+  strip lists every page and graph that can be opened (the page picker,
+  with New Page…). **Going into a group stays in the same tab** (NG-153),
+  with the breadcrumb to come back out; a group never opens a tab.
+- **NG-451** **One tab follows the selection** (Sylvain, 2026-12-19). With
+  **Follow selection** on (📌 in the toolbar), one stack tab, marked 📌,
+  always shows the stack of the selected mesh, and comes to the front
+  when the selection changes to a mesh with a stack; selecting anything
+  else leaves the graph where it is. **⇱** on that tab keeps the stack it
+  shows in a tab of its own, and double-clicking a mesh node or a linked
+  mesh (page 05, NG-281) also opens a tab of its own; the 📌 tab goes on
+  following. Turning Follow selection off removes the following tab.
+  `graph.followSelection` already runs it.
+- **NG-452** **One toolbar for every domain** (Sylvain, 2026-12-19). One
+  toolbar above the tabs holds every display control of the workspace,
+  the same on every tab and domain, as switch bars and icon buttons;
+  pages have no toolbar of their own. From left to right: Undo, Redo;
+  **Flow** (→, ↓, or the domain default) and the domain default itself
+  (NG-156); **Nodes** Compact / Expanded (NG-157); **Sides** Free / Fixed
+  (NG-77); **Dots** by type or by direction; **Select** Box / Lasso
+  (NG-162); Show values (NG-137), nodegraph port links, minimap
+  (NG-135a); Arrange, the safe zone (NG-212f) and Pin (NG-212e); Fit All,
+  Fit Selected and the zoom readout (NG-151, NG-152); Follow selection
+  (NG-451). It always shows the active tab's settings. Flow and Nodes
+  belong to each graph (saved with it, one undo step); Show values is
+  per page; the rest are user preferences. Icons come from the icon
+  studio (UIC rules); the mockup uses labelled placeholders.
+- **NG-452a** **A narrow toolbar folds into ⋯** (Sylvain, 2026-12-19). The
+  toolbar stays on one line. When the panel is too narrow, whole groups
+  move into a ⋯ button at its end, least used first: Sides, Dots,
+  Select, Arrange and safe zone, the view toggles and framing, Nodes,
+  Flow. Undo, Redo and Follow selection never fold.
+- **NG-453** **One kind of panel, several windows** (Sylvain, 2026-12-19).
+  Every domain lives in the one node graph panel (today's Schematic),
+  with its tabs, toolbar and Follow selection; there is no separate
+  stack graph panel. More than one can be open (`graph.newWindow`), each
+  docked where the user likes, for example one beside the Mesh Stack list
+  following the selection. Each window has its own tabs and view.
 - **NG-83a** **Layout on a read-only level** (Sylvain, 2026-12-13, Q18). The data
   can't be edited, but the user may still move nodes, open or close
   groups and composed ports, and pin or arrange, to read the graph
@@ -470,6 +515,12 @@ sizes are *provisional* and belong to the theme, not to this page.
   to the input, in the wire's colour, so the direction reads even where
   free sides (NG-77) make a wire run upward or backward on screen. The
   wire being dragged has one too.
+- **NG-454** **A link lights up under the pointer** (Sylvain, 2026-12-19).
+  A wire within a few pixels of the pointer is drawn lighter and thicker
+  until the pointer leaves it, so it's clear which one a click or
+  right-click will reach. A **selected** wire (NG-160) is drawn in the
+  accent colour with a soft halo, and stays so until something else is
+  clicked or the graph changes.
 - **NG-131** A wire is drawn in the **colour of its source port's type**,
   at a softer strength than the dot, so a graph reads by type at a glance.
   *(New: today the rig draws wires in the text colour and the board in

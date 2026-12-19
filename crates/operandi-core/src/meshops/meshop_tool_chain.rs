@@ -857,7 +857,7 @@ pub(crate) fn retire_falloff_steps(scene: &mut Scene) -> Result<()> {
         let mut kept: Vec<MeshOp> = Vec::with_capacity(ops.len());
         for mut op in ops {
             if op.kind.type_id() == FALLOFF_ID {
-                if !op.enabled {
+                if !op.live() {
                     continue;
                 }
                 let layers = match &op.kind {

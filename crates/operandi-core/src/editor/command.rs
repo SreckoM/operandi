@@ -1026,6 +1026,19 @@ pub enum Command {
         op: crate::mesh_stack_editor::OpRef,
         stored: Option<crate::Shared<crate::Mesh>>,
     },
+    /// Move nodes on a stack's graph level and forget others' places
+    /// (`operandi.meshStack.place`, NG-459; meshops/stack_layout.rs).
+    MeshStackPlace {
+        item: u64,
+        place: Vec<(String, [f32; 2])>,
+        forget: Vec<String>,
+    },
+    /// Take a step off the chain or put it back
+    /// (`operandi.meshStack.unplug`, NG-462).
+    MeshStackUnplug {
+        op: crate::mesh_stack_editor::OpRef,
+        on: bool,
+    },
     /// Edit Base Mesh on or off (`deformer.selectBaseMesh`).
     MeshOpEditBase {
         item: u64,

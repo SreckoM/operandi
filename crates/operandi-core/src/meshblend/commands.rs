@@ -392,6 +392,7 @@ impl Editor {
         let values = serde_json::to_value(&recipe).map_err(|e| e.to_string())?;
         let item = self.scene.item_mut(id).expect("just made");
         item.mesh_stack = Some(MeshStack {
+            layout: Default::default(),
             ops: vec![MeshOp {
                 name: None,
                 id: 1,
@@ -403,6 +404,7 @@ impl Editor {
                 selection: Vec::new(),
                 falloffs: Vec::new(),
                 stash: None,
+                unplugged: false,
             }],
             next_id: 2,
         });

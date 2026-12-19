@@ -504,6 +504,31 @@ pub(super) const COMMANDS: &[Entry] = &[
         ],
         )
         .example("deformer.stash deformer:op:2:5"),
+    // A Mesh Stack graph level's layout and unplugged steps (node graph
+    // plan 4.6, NG-459, NG-462; meshops/stack_layout.rs); Operandi's own names.
+    script("operandi.meshStack.place", Modeling, "Moves nodes on a Mesh Stack's graph level (key@x/y), or forgets their places.")
+        .operandi()
+        .undo()
+        .headless(
+            "Place nodes on a mesh item's Mesh Stack graph level (stack:<item>), saved with the stack: base, result, op:<id>, sel:<id>, falloff:<id> or item:<id>, each key@x/y as drawn. forget drops nodes' places (a selection or falloff node no step uses leaves the level). Layout only, never the result. One undo step.",
+            &[
+                jreq("item", "integer", "The mesh item whose stack it is."),
+                jopt("place", "string", "Places, key@x/y,... (op:3@120/40)."),
+                jopt("forget", "string", "Keys whose places to forget, key,..."),
+            ],
+        )
+        .example("operandi.meshStack.place item:2 place:{op:5@220/120,base@20/120}"),
+    script("operandi.meshStack.unplug", Modeling, "Takes a Mesh Stack step off the chain (kept, not evaluated), or puts it back.")
+        .operandi()
+        .undo()
+        .headless(
+            "Take a step off its Mesh Stack's chain: it keeps its settings but isn't evaluated, so the mesh passes through, and it moves to the top of the op list, shown under Unplugged. unplugged:false puts it back where it stands now (move it with item.parent first). One undo step.",
+            &[
+                jopt("deformer", "string", "The step, op:<item>:<op>; default the selected one."),
+                jopt("unplugged", "boolean", "Off the chain (default true) or back on it."),
+            ],
+        )
+        .example("operandi.meshStack.unplug deformer:op:2:5"),
     // Effector items (meshop_effector.rs, MFP-05), Operandi's own names.
     script("operandi.effector.mode", Modeling, "Sets an effector item's Deformation Mode: world, local, localYZ, localXZ or localXY.")
         .on_editor(

@@ -64,7 +64,7 @@ pub(crate) fn entries() -> Vec<Arc<dyn OpDef>> {
 /// What a turned-on Stash step passes on instead of running, and its
 /// row's status; `None` for every other step, or with nothing stored.
 pub(crate) fn stored(op: &MeshOp) -> Option<(Shared<Mesh>, OpStatus)> {
-    if !op.enabled || op.kind.type_id() != STASH_ID {
+    if !op.live() || op.kind.type_id() != STASH_ID {
         return None;
     }
     let mesh = op.stash.clone()?;
@@ -140,6 +140,7 @@ fn mesh_coming_in(
         mesh_stack: Some(MeshStack {
             ops: stack.ops[..i].to_vec(),
             next_id: stack.next_id,
+            layout: Default::default(),
         }),
         ..crate::ItemData::clone(item)
     };

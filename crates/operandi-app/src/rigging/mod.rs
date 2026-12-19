@@ -84,6 +84,7 @@ pub(crate) mod schematic_values_ui;
 #[cfg(test)]
 pub(crate) mod skeleton_tool_tests;
 pub(crate) mod skeleton_tool_ui;
+mod stack_add;
 pub(crate) mod stack_canvas;
 #[cfg(test)]
 pub(crate) mod stack_canvas_tests;

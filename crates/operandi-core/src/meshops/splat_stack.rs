@@ -180,7 +180,7 @@ pub fn run_stack(
     let mut statuses: Vec<OpStatus> = ops
         .iter()
         .map(|op| {
-            if !op.enabled {
+            if !op.live() {
                 OpStatus::Off
             } else if !takes_op(op.kind.type_id()) {
                 OpStatus::Failed(NOT_A_DEFORMER.into())
@@ -376,7 +376,7 @@ impl SplatDrive {
 
     /// Nothing moves the splats.
     pub fn is_empty(&self) -> bool {
-        self.proxy.is_none() && self.ops.iter().all(|o| !o.enabled)
+        self.proxy.is_none() && self.ops.iter().all(|o| !o.live())
     }
 
     /// The splats' deformation and how each step ended. `binding` is the

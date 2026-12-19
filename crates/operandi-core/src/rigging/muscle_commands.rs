@@ -71,6 +71,7 @@ fn new_op(stack: &mut MeshStack, at: usize, type_id: &str, values: Value) -> u64
             selection: Vec::new(),
             falloffs: Vec::new(),
             stash: None,
+            unplugged: false,
         },
     );
     id

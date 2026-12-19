@@ -5,20 +5,28 @@
 //! every edit runs a `graph.*` line, which runs the Mesh Stack's own
 //! commands, so undo and the Mesh Stack list agree.
 //!
-//! - Base Mesh → steps → Result, left to right in stack order, with the
-//!   other meshes a step reads above it (NG-280, NG-281);
+//! - Base Mesh → steps → Result, the order the chain's wires give
+//!   (NG-460), with the other meshes a step reads above it (NG-280,
+//!   NG-281) and unplugged steps off the chain (NG-462);
 //! - drag a wire to rewire the chain (moves the step) or to link another
 //!   mesh into a step's item input; drag a linked wire off to unlink;
+//!   pull a step's chain wire off to unplug it, wire an unplugged step to
+//!   plug it back in;
+//! - click a wire to select it (NG-456); a hovered wire lights up;
 //! - click a step to select its row: the 3D view shows the mesh at that
 //!   step, as in the list (NG-287); click Base Mesh for its row;
-//! - Delete deletes the selected steps, or unlinks the selected items;
+//! - right-click on empty canvas or a wire, Tab, or a chain wire let go
+//!   on empty space adds a step from the Add Operator list; any box
+//!   moves freely and stays put (plan 4.6, `stack_add.rs`);
+//! - Delete deletes the selected steps, or unlinks the selected items,
+//!   or takes the selected wire away;
 //! - double-click a linked item that has a stack to go into its level
 //!   (NG-153); the breadcrumb or the go-out key comes back;
 //! - right-click a step to Freeze it into the Base Mesh (NG-288,
 //!   `stack_menu.rs`); a stack frozen or deleted away goes back out.
 //!
-//! Layout is worked out, not saved (*provisional*: page 05 keeps the stack
-//! order as the only order; saved places come with the layout work).
+//! Places are saved with the stack (NG-459); a node without one is laid
+//! out from the chain.
 
 use super::schematic_canvas::{PresetNav, rig_style};
 use crate::node_canvas::canvas::{CanvasInput, show_fitting};
@@ -36,13 +44,15 @@ use operandi_core::nodes::graph_model::PortType;
 use operandi_core::stack_level::{self, MESH, StackGraph, StackNode, StackPort, StackWire};
 use std::collections::BTreeSet;
 
+use super::stack_add::{AddTo, wire_id};
+
 /// A box's width, in page units.
 const BOX_W: f32 = 150.;
 /// The header's height, and each port row's, in page units.
 const HEADER_H: f32 = 24.;
 const ROW_H: f32 = 18.;
 /// From one chain node's left edge to the next one's.
-const STEP_X: f32 = 210.;
+pub(super) const STEP_X: f32 = 210.;
 /// How far above the chain linked items sit, one row each.
 const LINK_Y: f32 = 90.;
 /// Below the chain: the gap to the first selection or falloff row, and
@@ -68,6 +78,20 @@ pub(crate) struct StackLevel {
     /// The open right-click menu: the node under it (None on the
     /// background) and where it opened, on screen (NG-288).
     pub(super) menu: Option<(Option<String>, Pos2)>,
+    /// The box being dragged and its top-left corner, in page units.
+    pub(super) drag: Option<(String, Pos2)>,
+    /// The chain wire a dragged step is over: lit, and where it goes in
+    /// when let go (NG-461).
+    pub(super) drop_wire: Option<String>,
+    /// The selected wire, by `stack_add::wire_id` (NG-456).
+    pub(super) selected_wire: Option<String>,
+    /// The open Add browser: where the picked step goes (NG-170, NG-457,
+    /// NG-458).
+    pub(super) add_to: Option<AddTo>,
+    /// The pointer on screen this frame: where a menu opens.
+    pub(super) pointer: Pos2,
+    /// The pointer on the page this frame: where Tab adds (NG-457).
+    pub(super) pointer_page: Pos2,
 }
 
 impl StackLevel {
@@ -86,15 +110,27 @@ impl StackLevel {
 /// first step that reads them, and each step's selection and falloff
 /// chains below it, top row first, each lower row a box further down and
 /// left.
-fn places(g: &StackGraph) -> Vec<Pos2> {
+pub(super) fn places(g: &StackGraph) -> Vec<Pos2> {
+    laid_out(g)
+        .into_iter()
+        .zip(&g.nodes)
+        .map(|(p, n)| g.layout.get(&n.key).map_or(p, |[x, y]| Pos2::new(*x, *y)))
+        .collect()
+}
+
+/// Where each node sits when it has no saved place.
+fn laid_out(g: &StackGraph) -> Vec<Pos2> {
+    let on_chain = |n: &&StackNode| matches!(n.role, "base" | "step" | "result") && !n.unplugged;
+    let chain_len = g.nodes.iter().filter(on_chain).count();
     let chain_x = |key: &str| {
         g.nodes
             .iter()
-            .filter(|n| matches!(n.role, "base" | "step" | "result"))
+            .filter(on_chain)
             .position(|n| n.key == key)
             .unwrap_or(0) as f32
             * STEP_X
     };
+    let mut off_chain = 0;
     let below = g
         .nodes
         .iter()
@@ -134,6 +170,11 @@ fn places(g: &StackGraph) -> Vec<Pos2> {
     g.nodes
         .iter()
         .map(|n| match n.role {
+            // Unplugged steps past Result, a row up (NG-462).
+            "step" if n.unplugged => {
+                off_chain += 1;
+                Pos2::new((chain_len + off_chain - 1) as f32 * STEP_X, -LINK_Y)
+            }
             "base" | "step" | "result" => Pos2::new(chain_x(&n.key), 0.),
             "item" => {
                 let reader = g
@@ -179,6 +220,9 @@ fn box_height(n: &StackNode) -> f32 {
 }
 
 fn stack_box(ui: &Ui, g: &StackGraph, n: &StackNode, at: Pos2, selected: bool) -> CanvasBox {
+    let number = stack_level::chain_steps(g)
+        .iter()
+        .position(|op| n.key == stack_level::op_key(*op));
     let visuals = ui.visuals();
     let mut ports: Vec<Port> = n
         .inputs
@@ -215,7 +259,7 @@ fn stack_box(ui: &Ui, g: &StackGraph, n: &StackNode, at: Pos2, selected: bool) -
     if n.broken.is_some() {
         fill = crate::theme::error().gamma_multiply(0.35);
     }
-    if !n.enabled {
+    if !n.enabled || n.unplugged {
         text = text.gamma_multiply(OFF_TINT);
     }
     let mut title = match (&n.broken, n.enabled) {
@@ -223,6 +267,12 @@ fn stack_box(ui: &Ui, g: &StackGraph, n: &StackNode, at: Pos2, selected: bool) -
         (None, false) => format!("{} (off)", n.label),
         _ => n.label.clone(),
     };
+    // Each step's place in the chain; "–" off it (NG-460, NG-462).
+    match number {
+        Some(i) => title = format!("{} · {title}", i + 1),
+        None if n.unplugged => title = format!("– · {title}"),
+        None => {}
+    }
     // What a Symmetry or Work Plane step below sets for it (NG-285).
     for note in &n.notes {
         title.push_str(&format!(" · {note}"));
@@ -250,7 +300,8 @@ fn stack_box(ui: &Ui, g: &StackGraph, n: &StackNode, at: Pos2, selected: bool) -
             })),
         },
         selected,
-        movable: false,
+        // Every node moves freely; where it sits isn't the order (NG-459).
+        movable: true,
         opens,
         display: Display::Expanded,
         raised: false,
@@ -265,8 +316,16 @@ pub(crate) fn stack_model(
     g: &StackGraph,
     selected: &BTreeSet<String>,
     row: Option<&str>,
+    drag: Option<&(String, Pos2)>,
+    lit: &[&str],
 ) -> CanvasModel {
-    let at = places(g);
+    let mut at = places(g);
+    // The dragged step follows the pointer until it's let go.
+    if let Some((key, to)) = drag
+        && let Some(i) = g.nodes.iter().position(|n| n.key == *key)
+    {
+        at[i] = *to;
+    }
     let boxes = g
         .nodes
         .iter()
@@ -284,13 +343,16 @@ pub(crate) fn stack_model(
     let wires = g
         .wires
         .iter()
-        .enumerate()
-        .map(|(i, w)| Wire {
-            id: i.to_string(),
-            from: PortRef::new(&w.from, &w.from_port, Side::Output),
-            to: PortRef::new(&w.to, &w.to_port, Side::Input),
-            colour: wire_colour(&wire_type(g, w)),
-            ..Wire::default()
+        .map(|w| {
+            let id = wire_id(w);
+            Wire {
+                selected: lit.contains(&id.as_str()),
+                id,
+                from: PortRef::new(&w.from, &w.from_port, Side::Output),
+                to: PortRef::new(&w.to, &w.to_port, Side::Input),
+                colour: wire_colour(&wire_type(g, w)),
+                ..Wire::default()
+            }
         })
         .collect();
     CanvasModel {
@@ -329,8 +391,23 @@ impl Operandi {
         };
         let level = stack_level::address(item);
         let row = self.stack_selected_row(item);
-        let model = stack_model(ui, &g, &self.schematic.stack.selected, row.as_deref());
-        let style = rig_style(ui);
+        let state = &self.schematic.stack;
+        let lit: Vec<&str> = [&state.selected_wire, &state.drop_wire]
+            .into_iter()
+            .flatten()
+            .map(String::as_str)
+            .collect();
+        let model = stack_model(
+            ui,
+            &g,
+            &state.selected,
+            row.as_deref(),
+            state.drag.as_ref(),
+            &lit,
+        );
+        let mut style = rig_style(ui);
+        // Only the box under the pointer moves: its place is what's saved.
+        style.group_moves = false;
         let accepts = |from: &PortRef, to: &PortRef| {
             let (a, b) = if from.side == Side::Input {
                 (to, from)
@@ -359,12 +436,38 @@ impl Operandi {
                 .clone()
                 .on_hover_text(format!("Failed, passed through: {reason}"));
         }
+        let over = ui.rect_contains_pointer(out.response.rect);
+        if let Some(p) = ui.ctx().pointer_latest_pos() {
+            self.schematic.stack.pointer = p;
+            self.schematic.stack.pointer_page = out.transform.to_page(p);
+        }
+        // The chain wire under a dragged step lights up (NG-461).
+        self.schematic.stack.drop_wire = self
+            .schematic
+            .stack
+            .drag
+            .as_ref()
+            .and(out.hover.wire.clone())
+            .filter(|w| super::stack_add::chain_wire(&g, w));
+        let at = places(&g);
         for event in out.events {
             let mut lines = Vec::new();
             self.stack_event(&g, &level, item, event, &mut lines);
             self.stack_run(lines);
         }
+        // NG-170, NG-456: Tab over the canvas opens the Add browser, into
+        // the selected wire or at the pointer. Taken before egui's focus
+        // moves with it.
+        if over
+            && self.schematic.stack.add_to.is_none()
+            && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Tab))
+        {
+            let to = self.schematic.stack.tab_target(&g);
+            self.stack_add_open(to, self.schematic.stack.pointer);
+        }
         let lines = self.stack_menu(ui, &g, &level, item);
+        self.stack_run(lines);
+        let lines = self.stack_add_browser(ui.ctx(), &g, &at, &level);
         self.stack_run(lines);
     }
 
@@ -439,14 +542,40 @@ impl Operandi {
                     address(&from),
                     address(&at)
                 )),
+                // NG-173: a chain wire let go on empty space adds a step
+                // there.
+                (WireDrop::Empty, None) => {
+                    if let Some(after) = super::stack_add::after_for_wire(g, &from) {
+                        self.stack_add_open(AddTo::After(after), self.schematic.stack.pointer);
+                    }
+                }
                 _ => {}
             },
+            CanvasEvent::BoxMoved { id, to } => {
+                self.schematic.stack.drag = Some((id.0, Pos2::new(to[0], to[1])));
+            }
+            CanvasEvent::MoveEnded { id, to, end, .. } => {
+                self.schematic.stack.drag = None;
+                let onto = self.schematic.stack.drop_wire.take();
+                if end == crate::node_canvas::events::MoveEnd::Finished {
+                    lines.extend(super::stack_add::drop_lines(
+                        g,
+                        level,
+                        &id.0,
+                        Pos2::new(to[0], to[1]),
+                        onto.as_deref(),
+                    ));
+                }
+            }
             CanvasEvent::Clicked(hits) => {
-                let selected = &mut self.schematic.stack.selected;
-                selected.clear();
+                let state = &mut self.schematic.stack;
+                state.selected.clear();
+                // A wire alone under the click selects it (NG-456).
+                state.selected_wire = hits.wire.filter(|_| hits.node.is_none());
                 let Some(node) = hits.node else {
                     return;
                 };
+                let selected = &mut state.selected;
                 selected.insert(node.0.clone());
                 // NG-287: a step's row shows the mesh at that step.
                 let row = match g.node(&node.0).map(|n| n.role) {
@@ -471,6 +600,18 @@ impl Operandi {
                 }
             }
             CanvasEvent::DeleteKey { .. } => {
+                if let Some(w) = self
+                    .schematic
+                    .stack
+                    .selected_wire
+                    .take()
+                    .and_then(|id| super::stack_add::wire(g, &id))
+                {
+                    lines.push(format!(
+                        "operandi.graph.disconnect level:{level} from:{}.{} to:{}.{}",
+                        w.from, w.from_port, w.to, w.to_port
+                    ));
+                }
                 let keys: Vec<String> = self.schematic.stack.selected.iter().cloned().collect();
                 if !keys.is_empty() {
                     lines.push(format!(
@@ -480,9 +621,15 @@ impl Operandi {
                     self.schematic.stack.selected.clear();
                 }
             }
-            CanvasEvent::ContextMenu { hits, screen, .. } => {
-                self.schematic.stack.menu = Some((hits.node.map(|n| n.0), screen));
-            }
+            // A node's menu on a node; on a chain wire or empty canvas the
+            // Add browser opens straight away (NG-457, NG-458).
+            CanvasEvent::ContextMenu { hits, page, screen } => match (hits.node, hits.wire) {
+                (Some(n), _) => self.schematic.stack.menu = Some((Some(n.0), screen)),
+                (None, Some(w)) if super::stack_add::chain_wire(g, &w) => {
+                    self.stack_add_open(AddTo::Into(w), screen);
+                }
+                _ => self.stack_add_open(AddTo::At(page), screen),
+            },
             _ => {}
         }
     }

@@ -39,7 +39,8 @@ use crate::Editor;
 use crate::meshops::mesh_stack::{MeshOp, OpStatus, op_labels};
 use crate::meshops::meshop_types::FieldKind;
 use crate::nodes::graph_model::PortType;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
 
 type Args = serde_json::Map<String, Value>;
 
@@ -148,6 +149,8 @@ pub struct StackNode {
     pub locked: bool,
     /// False for a step turned off (NG-286).
     pub enabled: bool,
+    /// A step off the chain: kept, not evaluated, no chain wires (NG-462).
+    pub unplugged: bool,
     /// A failed step's reason (passed through).
     pub broken: Option<String>,
     /// What a tool pipe step below sets for this step ("mirrored X",
@@ -183,6 +186,7 @@ impl StackNode {
             kind: None,
             locked: false,
             enabled: true,
+            unplugged: false,
             broken: None,
             notes: Vec::new(),
             inputs,
@@ -209,6 +213,11 @@ pub struct StackGraph {
     pub wires: Vec<StackWire>,
     /// Each step's selection and falloff chains (NG-283, NG-284).
     pub chains: Vec<StackChain>,
+    /// Where nodes were put, as drawn (NG-459); a node without a place
+    /// is laid out by the canvas.
+    pub layout: BTreeMap<String, [f32; 2]>,
+    /// The id the stack's next step gets.
+    pub next_id: u64,
 }
 
 /// The items mesh items with a Mesh Stack: the stack levels.
@@ -281,6 +290,7 @@ fn chain_node(key: &str, label: &str, role: &'static str, input: bool, output: b
         kind: None,
         locked: true,
         enabled: true,
+        unplugged: false,
         broken: None,
         notes: Vec::new(),
         inputs: mesh(input),
@@ -303,8 +313,11 @@ pub fn build(e: &Editor, item: u64) -> Result<StackGraph, String> {
     let labels = op_labels(&stack.ops);
     let mut g = StackGraph {
         item,
+        layout: stack.layout.clone(),
+        next_id: stack.next_id,
         ..Default::default()
     };
+    let mut unplugged = Vec::new();
     g.nodes
         .push(chain_node(BASE, "Base Mesh", "base", false, true));
     let mut refs = Refs::default();
@@ -312,13 +325,14 @@ pub fn build(e: &Editor, item: u64) -> Result<StackGraph, String> {
     for (i, op) in stack.ops.iter().enumerate() {
         let key = op_key(op.id);
         let inputs = step_inputs(&mut g, &mut refs, op, &key);
-        g.nodes.push(StackNode {
+        let node = StackNode {
             key: key.clone(),
             label: labels[i].clone(),
             role: "step",
             kind: Some(op.kind.type_id().to_owned()),
             locked: false,
             enabled: op.enabled,
+            unplugged: op.unplugged,
             broken: match statuses.get(i) {
                 Some(OpStatus::Failed(reason)) => Some(reason.clone()),
                 _ => None,
@@ -326,13 +340,22 @@ pub fn build(e: &Editor, item: u64) -> Result<StackGraph, String> {
             notes: Vec::new(),
             inputs,
             outputs: vec![StackPort::one(MESH, PortType::Mesh)],
-        });
+        };
+        // Unplugged steps sit at the end of the op list (stack_layout.rs),
+        // so drawing them after Result keeps the steps in op order.
+        if op.unplugged {
+            unplugged.push(node);
+            continue;
+        }
+        g.nodes.push(node);
         g.wires.push(chain_wire(&previous, &key));
         previous = key;
     }
     g.nodes
         .push(chain_node(RESULT, "Result", "result", true, false));
     g.wires.push(chain_wire(&previous, RESULT));
+    g.nodes.extend(unplugged);
+    refs.add_loose(e, &g.layout);
     refs.add_nodes(e, &mut g);
     for (node, notes) in g
         .nodes
@@ -392,6 +415,24 @@ fn note(list: &mut Vec<u64>, id: u64) {
 }
 
 impl Refs {
+    /// The reference nodes no step reads that keep a place on the level
+    /// (a selection or falloff added on the canvas, NG-457).
+    fn add_loose(&mut self, e: &Editor, layout: &BTreeMap<String, [f32; 2]>) {
+        for key in layout.keys() {
+            if let Some(id) = key_id(key, "item").filter(|&id| e.scene.item(id).is_some()) {
+                note(&mut self.items, id);
+            } else if let Some(id) =
+                key_id(key, "sel").filter(|&id| e.scene.selection_items.get(id).is_some())
+            {
+                note(&mut self.selections, id);
+            } else if let Some(id) = key_id(key, "falloff")
+                .filter(|&id| e.scene.item(id).is_some_and(|i| i.is_falloff()))
+            {
+                note(&mut self.falloffs, id);
+            }
+        }
+    }
+
     fn add_nodes(self, e: &Editor, g: &mut StackGraph) {
         for id in self.items {
             g.nodes.push(item_node(e, id));
@@ -566,6 +607,7 @@ impl StackGraph {
                     "kind": n.kind,
                     "locked": n.locked,
                     "enabled": n.enabled,
+                    "unplugged": n.unplugged,
                     "broken": n.broken,
                     "notes": n.notes,
                     "inputs": ports(&n.inputs),
@@ -578,7 +620,12 @@ impl StackGraph {
             .iter()
             .map(|w| json!({ "from": format!("{}.{}", w.from, w.from_port), "to": format!("{}.{}", w.to, w.to_port) }))
             .collect();
-        json!({ "level": address(self.item), "nodes": nodes, "wires": wires })
+        let layout: Map<String, Value> = self
+            .layout
+            .iter()
+            .map(|(k, [x, y])| (k.clone(), json!([x, y])))
+            .collect();
+        json!({ "level": address(self.item), "nodes": nodes, "wires": wires, "layout": layout })
     }
 }
 
@@ -659,41 +706,136 @@ pub fn connect(g: &StackGraph, from: &str, to: &str) -> Edit {
     }
 }
 
-/// Rewiring the main chain moves a step (NG-280).
-fn reorder(g: &StackGraph, source: &StackNode, target: &StackNode) -> Edit {
-    let steps: Vec<u64> = g.nodes.iter().filter_map(|n| op_id(&n.key)).collect();
-    let line = |op: u64, position: usize| {
-        format!(
-            "item.parent item:{} position:{position}",
-            op_ref(g.item, op)
-        )
+/// The steps on the chain, bottom first (unplugged ones left out).
+pub fn chain_steps(g: &StackGraph) -> Vec<u64> {
+    g.nodes
+        .iter()
+        .filter(|n| !n.unplugged)
+        .filter_map(|n| op_id(&n.key))
+        .collect()
+}
+
+/// The line that takes step `op` off the chain, or puts it back.
+pub fn unplug_line(item: u64, op: u64, unplugged: bool) -> String {
+    format!(
+        "operandi.meshStack.unplug deformer:{} unplugged:{unplugged}",
+        op_ref(item, op)
+    )
+}
+
+/// Wiring into or out of an unplugged step plugs it in: right above the
+/// source when the source is on the chain, right below the target when
+/// the step feeds it (NG-462).
+fn plug(g: &StackGraph, source: &StackNode, target: &StackNode) -> Option<Edit> {
+    let steps = chain_steps(g);
+    let (op, position) = if target.unplugged && !source.unplugged {
+        let op = op_id(&target.key)?;
+        let position = match op_id(&source.key) {
+            Some(s) => steps.iter().position(|&x| x == s)? + 1,
+            None if source.role == "base" => 0,
+            None => return None,
+        };
+        (op, position)
+    } else if source.unplugged && !target.unplugged {
+        let op = op_id(&source.key)?;
+        let position = match op_id(&target.key) {
+            Some(t) => steps.iter().position(|&x| x == t)?,
+            None if target.role == "result" => steps.len(),
+            None => return None,
+        };
+        (op, position)
+    } else {
+        return Some(Err(
+            "Two unplugged steps don't make a chain: wire one into the Mesh Stack first".into(),
+        ));
     };
-    let label = "Move Mesh Operation".to_owned();
-    match (source.role, target.role) {
-        // The Base Mesh into a step: that step goes first.
-        ("base", "step") => {
-            let op = op_id(&target.key).expect("a step");
-            Ok((label, vec![line(op, 0)]))
-        }
-        // A step into another step, or into Result: it goes right below.
-        ("step", "step" | "result") => {
-            let op = op_id(&source.key).expect("a step");
-            let rest: Vec<u64> = steps.iter().copied().filter(|&s| s != op).collect();
-            let position = match op_id(&target.key) {
-                Some(t) => rest.iter().position(|&s| s == t).expect("on the chain"),
-                None => rest.len(),
-            };
-            Ok((label, vec![line(op, position)]))
-        }
-        ("item", _) => Err(format!(
+    Some(Ok((
+        "Plug In Mesh Operation".into(),
+        vec![
+            format!(
+                "item.parent item:{} position:{position}",
+                op_ref(g.item, op)
+            ),
+            unplug_line(g.item, op, false),
+        ],
+    )))
+}
+
+/// A chain node's place along the chain: Base Mesh 0, the steps from 1,
+/// Result last; `None` off the chain.
+fn chain_place(g: &StackGraph, node: &StackNode) -> Option<usize> {
+    let steps = chain_steps(g);
+    match node.role {
+        "base" => Some(0),
+        "result" => Some(steps.len() + 1),
+        _ if node.unplugged => None,
+        _ => steps
+            .iter()
+            .position(|&s| Some(s) == op_id(&node.key))
+            .map(|i| i + 1),
+    }
+}
+
+/// Rewiring the main chain (NG-280, NG-462): a wire that skips steps
+/// leaves them unplugged where they are (A→B→C→D, wired B→D: C is
+/// unplugged, A→B→D); a wire back down the chain moves the source step
+/// right below the target.
+fn reorder(g: &StackGraph, source: &StackNode, target: &StackNode) -> Edit {
+    if (source.unplugged || target.unplugged)
+        && let Some(edit) = plug(g, source, target)
+    {
+        return edit;
+    }
+    if source.role == "item" {
+        return Err(format!(
             "{} feeds a step's item input, not the chain: wire it into one of the step's other inputs",
             source.label
-        )),
-        ("base", "result") => Err(
-            "Base Mesh reaches Result through the steps: delete the steps to show it as is".into(),
-        ),
-        _ => Err(CHAIN_STAYS.into()),
+        ));
     }
+    let (Some(from), Some(to)) = (chain_place(g, source), chain_place(g, target)) else {
+        return Err(CHAIN_STAYS.into());
+    };
+    let steps = chain_steps(g);
+    if from < to {
+        // Skipped steps come off the chain; already next: nothing.
+        let lines = steps[from..to - 1]
+            .iter()
+            .map(|&op| unplug_line(g.item, op, true))
+            .collect();
+        return Ok(("Bypass Mesh Operations".into(), lines));
+    }
+    match op_id(&source.key) {
+        Some(_) => move_before(g, &source.key, &target.key),
+        None => Err(CHAIN_STAYS.into()),
+    }
+}
+
+/// Moving step `key` into the chain right below `before` (a step or
+/// Result), its old neighbours joining up; an unplugged step is plugged
+/// in there (NG-461).
+pub fn move_before(g: &StackGraph, key: &str, before: &str) -> Edit {
+    let node = g.node(key).ok_or(format!("No node {key}"))?;
+    let target = g.node(before).ok_or(format!("No node {before}"))?;
+    let op = op_id(key).ok_or(format!("Only a step moves along the chain, not {key}"))?;
+    if node.unplugged {
+        return plug(g, node, target).unwrap_or_else(|| Err(CHAIN_STAYS.into()));
+    }
+    let rest: Vec<u64> = chain_steps(g).into_iter().filter(|&s| s != op).collect();
+    let position = match op_id(before) {
+        Some(t) => rest
+            .iter()
+            .position(|&s| s == t)
+            .ok_or(format!("{before} isn't on the chain"))?,
+        None if target.role == "result" => rest.len(),
+        None => return Err(CHAIN_STAYS.into()),
+    };
+    Ok((
+        "Move Mesh Operation".into(),
+        vec![format!(
+            "item.parent item:{} position:{position}",
+            op_ref(g.item, op)
+        )],
+    ))
 }
 
 /// The ids wired into step `target`'s item field `field`.
@@ -744,8 +886,15 @@ pub fn disconnect(g: &StackGraph, from: Option<&str>, to: &str) -> Edit {
     let target = g
         .node(&to_node)
         .ok_or(format!("No node {to_node} on {}", address(g.item)))?;
+    // Pulling a step's chain wire takes it off the chain (NG-462).
     if to_port == MESH {
-        return Err(CHAIN_STAYS.into());
+        return match op_id(&to_node).filter(|_| !target.unplugged) {
+            Some(op) => Ok((
+                "Unplug Mesh Operation".into(),
+                vec![unplug_line(g.item, op, true)],
+            )),
+            None => Err(CHAIN_STAYS.into()),
+        };
     }
     let into = g.into(&to_node, &to_port);
     let from_node = match from {
@@ -817,6 +966,19 @@ pub fn delete(g: &StackGraph, keys: &[String]) -> Edit {
             .iter()
             .map(|op| format!("item.delete item:{}", op_ref(g.item, *op))),
     );
+    // Deleted nodes lose their places, so a loose selection leaves too.
+    let placed: Vec<&str> = keys
+        .iter()
+        .map(String::as_str)
+        .filter(|k| g.layout.contains_key(*k))
+        .collect();
+    if !placed.is_empty() {
+        lines.push(format!(
+            "operandi.meshStack.place item:{} forget:{{{}}}",
+            g.item,
+            placed.join(",")
+        ));
+    }
     Ok(("Delete Mesh Operations".into(), lines))
 }
 

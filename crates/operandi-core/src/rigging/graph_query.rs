@@ -527,6 +527,7 @@ fn stack_answer(
         "operandi.graph.levels" => Ok(levels(e)),
         "operandi.graph.query" => Ok(stack_level::build(e, item)?.to_json()),
         "operandi.graph.types" => types(&Args::new()),
+        "operandi.graph.kinds" => Ok(crate::stack_steps::kinds()),
         "operandi.graph.canConnect" => {
             let text = |k: &str| {
                 a.get(k)

@@ -21,7 +21,21 @@ pub(super) const MAX_LOAD_BYTES: u64 = 256 << 30;
 // branches merge in another order. The physics stack (#698 to #862) took
 // 97 to 106 on its branch and became 101 to 109 when it merged after
 // main's 97 (stack rows), 99 (generators) and 100.
-const CURRENT_VERSION: u32 = PUSH_BODIES_VERSION;
+const CURRENT_VERSION: u32 = STACK_GRAPH_VERSION;
+
+/// Version 157: a Mesh Stack's node graph layout and its unplugged steps
+/// (`MeshStack::layout`, `MeshOp::unplugged`, meshops/stack_layout.rs,
+/// NG-459, NG-462). Older builds refuse the unknown fields; a scene
+/// without either keeps its older number.
+const STACK_GRAPH_VERSION: u32 = 157;
+
+fn has_stack_graph(scene: &Scene) -> bool {
+    scene.items.iter().any(|i| {
+        i.mesh_stack
+            .as_ref()
+            .is_some_and(|s| !s.layout.is_empty() || s.ops.iter().any(|o| o.unplugged))
+    })
+}
 
 /// Version 156: a Material Body's Push Bodies (physics_continua.rs). A
 /// v155 build would drop it and leave the rigid bodies alone.
@@ -1743,7 +1757,8 @@ type VersionCheck = fn(&Scene) -> bool;
 
 /// The newest version `scene` needs among these features (96 and later).
 fn native_version_from_96(scene: &Scene) -> Option<u32> {
-    let checks: [(VersionCheck, u32); 58] = [
+    let checks: [(VersionCheck, u32); 59] = [
+        (has_stack_graph, STACK_GRAPH_VERSION),
         (has_push_bodies, PUSH_BODIES_VERSION),
         (has_growing_domain, GROWING_DOMAIN_VERSION),
         (has_stash, STASH_VERSION),
@@ -2631,14 +2646,9 @@ fn check_simulation_methods(doc: &Document) -> Result<()> {
     Ok(())
 }
 
-/// [`check_newer_features`] for versions 120 and later.
-fn check_features_from_120(doc: &Document) -> Result<()> {
-    if doc.version < STASH_VERSION && has_stash(&doc.scene) {
-        return Err(format!(
-            "Stash steps' stored meshes require native version {STASH_VERSION}"
-        ));
-    }
-    check_simulation_methods(doc)?;
+/// Material board and Schematic page features (versions 145 to 151), in the
+/// order [`check_features_from_120`] has always checked them.
+fn check_graph_page_features(doc: &Document) -> Result<()> {
     if doc.version < KIT_LAYER_WIRES_VERSION
         && crate::kit_links::has_layer_wires(&doc.scene.shader_tree)
     {
@@ -2676,6 +2686,23 @@ fn check_features_from_120(doc: &Document) -> Result<()> {
             "Group ports wired on one side require native version {GROUP_PORT_SIDES_VERSION}"
         ));
     }
+    Ok(())
+}
+
+/// [`check_newer_features`] for versions 120 and later.
+fn check_features_from_120(doc: &Document) -> Result<()> {
+    if doc.version < STACK_GRAPH_VERSION && has_stack_graph(&doc.scene) {
+        return Err(format!(
+            "Mesh Stack graph layouts and unplugged steps require native version {STACK_GRAPH_VERSION}"
+        ));
+    }
+    if doc.version < STASH_VERSION && has_stash(&doc.scene) {
+        return Err(format!(
+            "Stash steps' stored meshes require native version {STASH_VERSION}"
+        ));
+    }
+    check_simulation_methods(doc)?;
+    check_graph_page_features(doc)?;
     if doc.version < MAP_ORDER_VERSION && has_map_order(&doc.scene) {
         return Err(format!(
             "Vertex map order requires native version {MAP_ORDER_VERSION}"

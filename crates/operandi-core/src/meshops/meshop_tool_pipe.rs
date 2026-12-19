@@ -148,7 +148,7 @@ pub struct Pipe {
 impl Pipe {
     /// The pipe for the ops above `op`.
     pub fn after(&mut self, op: &MeshOp) {
-        if !op.enabled {
+        if !op.live() {
             return;
         }
         let OpKind::Op { type_id, values } = &op.kind else {

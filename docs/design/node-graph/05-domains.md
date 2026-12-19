@@ -1,6 +1,6 @@
 # Node graphs: domains
 
-**Draft 5, 2026-12-13** (group E settled: no inner branches yet, reach bands, shared value nodes, tool form first, bake, stash step, rig to mesh wires; reference nodes; groups per domain; accepted targets). Part of the node graph specification. Pages 02 to
+**Draft 6, 2026-12-19** (Mesh Stack graph settled with Sylvain: free layout, order from wires only, drop a step on a chain wire, unplugged steps, delete joins, linked meshes, a stack unfolds and edits on the rig: NG-459..466; group E settled: no inner branches yet, reach bands, shared value nodes, tool form first, bake, stash step, rig to mesh wires; reference nodes; groups per domain; accepted targets). Part of the node graph specification. Pages 02 to
 04 say what every node graph shares. This page says what each **domain**
 adds on top: its levels, node kinds, types, what a wire is in its data,
 when it evaluates, and what it refuses. Rules continue the numbering,
@@ -146,6 +146,62 @@ second view of that stack.
   stack is its own level (double-click goes in, NG-153). Branches
   **inside** one level, which the list can't show, are refused **for
   now** (Sylvain, 2026-12-13, Q21; NG-251): one chain per mesh item.
+- **NG-459** **Free layout** (Sylvain, 2026-12-19). Every node on a stack
+  level, **Base Mesh and Result included**, can be dragged anywhere. The
+  places are saved with the stack as its layout (NG-40) and a move is one
+  undo step, as on the rig (NG-141, NG-210). The level opens with the
+  layout it was left in; a stack never laid out before is arranged once
+  (NG-212c).
+- **NG-460** **The order comes from the wires only** (Sylvain, 2026-12-19;
+  extends NG-280). The stack order is the chain of `mesh` wires from Base
+  Mesh to Result and nothing else: where a node sits never changes it.
+  Each step on the chain shows its place as a number on its corner; the
+  Mesh Stack list follows the wires.
+- **NG-461** **Drop a step on a chain wire** (Sylvain, 2026-12-19).
+  Dragging a step over a `mesh` wire of the chain lights that wire;
+  letting go there moves the step to that place in the chain (its old
+  neighbours join). A selection or falloff node dropped on a wire of its
+  own type joins that chain there. One undo step.
+- **NG-462** **Unplugged steps** (Sylvain, 2026-12-19). A step can sit off
+  the chain: it keeps its settings, **isn't evaluated**, shows "–" where
+  the number goes, and is listed in the Mesh Stack list under
+  **Unplugged**, below Base Mesh. A step added on empty space starts
+  unplugged (NG-457). **Pulling a chain step's `mesh` input** unplugs it:
+  its neighbours join, and the wire follows the pointer; let go on a
+  step's or Base Mesh's output to plug it in right after that node, or on
+  empty space to leave it unplugged. Wiring a chain node's output into
+  an unplugged step plugs it in after that node. An unplugged step is not
+  a branch (NG-281): it feeds nothing. Saved with the stack; one undo
+  step per change.
+  A wire forward along the chain that skips steps leaves the skipped
+  steps unplugged where they are: A → B → C → D, wired B → D, gives
+  A → B → D with C unplugged (Sylvain, 2026-12-19).
+- **NG-463** **Delete joins** (Sylvain, 2026-12-19). Deleting a step joins
+  the steps on either side; deleting a selection or falloff node joins
+  the rows around it. Base Mesh and Result can't be deleted.
+- **NG-464** **Linked meshes on the level** (Sylvain, 2026-12-19; see
+  NG-281). Another mesh's Result comes in as a linked mesh node wired
+  into the step that reads it (Merge Meshes' sources, Boolean's driver).
+  A linked mesh node feeds only those inputs, never the chain, and the
+  wire from it takes **no node in between** (NG-458), with the reason
+  shown. Double-clicking it opens that mesh's stack in its own tab
+  (NG-451).
+- **NG-465** **A stack unfolds and edits on the rig** (Sylvain,
+  2026-12-19). On a rig page, a mesh with a Mesh Stack is a node carrying
+  its stack, with a ▸ mark. ▸ **unfolds** it in place, in a frame that
+  edits exactly like the stack's tab: add, wire, move, delete, insert
+  into a link, arrange the nodes picked in it. Clicking inside a frame
+  makes that stack the one being edited, and the breadcrumb says so. ▾
+  folds it back into the node. A mesh read by another stack is wired, on
+  the rig page, from its node (or frame) into the linked mesh node that
+  reads it, so several stacks show together. Double-clicking the mesh
+  node or the frame's title opens the stack in its own tab. Unfolding and
+  folding are layout of the rig page, one undo step each; edits inside
+  the frame belong to the stack, as in its tab.
+- **NG-466** **Stack levels use the shared canvas** (Sylvain, 2026-12-19).
+  The toolbar (page 03, NG-452), the Add menu (page 04, NG-170, NG-457,
+  NG-458), link hover and selection (NG-454, NG-456) and the right
+  button (NG-455) work on a stack level exactly as on the rig.
 - **NG-282** **Values become ports.** Each step value is an input of the
   matching value type (distances, angles and percentages are `number`
   with their unit; choices `integer`; switches `boolean`), with its own

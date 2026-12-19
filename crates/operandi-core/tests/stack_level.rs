@@ -126,33 +126,33 @@ fn ng280_rewiring_the_chain_reorders_the_stack_in_one_undo_step() {
     );
     assert_eq!(op_ids(&e, id), [ops[2], ops[0], ops[1]]);
     assert_eq!(e.history.undo.len(), undo + 1, "one undo step");
-    // The Base Mesh into B: B goes first.
-    ok(
-        &mut e,
-        &format!(
-            "operandi.graph.connect level:{level} from:base.mesh to:op:{}.mesh",
-            ops[1]
-        ),
-    );
-    assert_eq!(op_ids(&e, id), [ops[1], ops[2], ops[0]]);
-    // B into Result: B goes last.
+    // Forward, past A: A is skipped and comes off the chain (NG-462).
     ok(
         &mut e,
         &format!(
             "operandi.graph.connect level:{level} from:op:{}.mesh to:result.mesh",
-            ops[1]
+            ops[2]
         ),
     );
+    let unplugged: Vec<bool> = e
+        .scene
+        .item(id)
+        .unwrap()
+        .mesh_stack
+        .as_ref()
+        .unwrap()
+        .ops
+        .iter()
+        .map(|o| o.unplugged)
+        .collect();
     assert_eq!(op_ids(&e, id), [ops[2], ops[0], ops[1]]);
+    assert_eq!(unplugged, [false, true, true]);
     e.dispatch(Command::Undo).unwrap();
-    assert_eq!(op_ids(&e, id), [ops[1], ops[2], ops[0]]);
-    // The chain can't just be cut.
+    assert_eq!(op_ids(&e, id), [ops[2], ops[0], ops[1]]);
+    // Result's chain wire can't just be cut (a step's unplugs it, NG-462).
     let err = refused(
         &mut e,
-        &format!(
-            "operandi.graph.disconnect level:{level} from:base.mesh to:op:{}.mesh",
-            ops[1]
-        ),
+        &format!("operandi.graph.disconnect level:{level} to:result.mesh"),
     );
     assert!(err.contains("stack order"), "{err}");
 }
@@ -270,7 +270,8 @@ fn ng279_deleting_steps_and_locked_nodes() {
         &mut e,
         &format!("operandi.graph.canConnect level:{level} from:base.mesh to:result.mesh"),
     );
-    assert_eq!(can["ok"], false);
+    // Base Mesh straight into Result skips the step: it comes off.
+    assert_eq!(can["ok"], true);
     let err = refused(
         &mut e,
         &format!("operandi.graph.pageAdd level:{level} name:Two"),

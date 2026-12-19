@@ -36,7 +36,7 @@ pub fn colliders(scene: &Scene, skip: u64) -> Vec<Shape> {
                 .as_ref()?
                 .ops
                 .iter()
-                .find(|o| o.enabled && o.kind.type_id() == MUSCLE_OP)?;
+                .find(|o| o.live() && o.kind.type_id() == MUSCLE_OP)?;
             let v = muscle::parse_muscle(&op.kind.values()).ok()?;
             if !v.collide {
                 return None;

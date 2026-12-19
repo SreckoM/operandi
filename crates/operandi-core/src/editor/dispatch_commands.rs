@@ -540,31 +540,7 @@ impl Editor {
                 hit,
                 replace,
                 remove,
-            } => {
-                self.require_idle()?;
-                let before = self.selection_start.is_none().then(|| self.scene.clone());
-                let copies = self.scene.selection.take_uv_copies();
-                self.scene.select_component(item, hit, replace, remove)?;
-                // SYM-B2-10: with Symmetry on, a pick also selects the mirror
-                // counterpart (measured for polygons; points and edges, and
-                // removing, follow the same rule provisionally).
-                if let Some(mirror) =
-                    self.scene
-                        .symmetric_counterpart(item, hit, self.active_symmetry())
-                    && mirror != hit
-                {
-                    self.scene.select_component(item, mirror, false, remove)?;
-                    if self.selection_start.is_some() && !remove {
-                        self.session.gesture_partners.push((item, mirror));
-                    }
-                }
-                self.scene.selection.carry_uv_copies(copies, hit);
-                if let Some(before) = before
-                    && self.scene != before
-                {
-                    self.record_selection("Selection".into(), before);
-                }
-            }
+            } => self.select_with_symmetry(item, hit, replace, remove)?,
             Command::SelectPolygonSet(name) => self.handle_select_polygon_set(name)?,
             Command::AssignSelectionSet(name) => self.assign_selection_set(name)?,
             Command::UseSelectionSet { name, mode } => self.use_selection_set(name, mode)?,
@@ -622,6 +598,8 @@ impl Editor {
             | Command::MeshOpFreeze { .. }
             | Command::MeshOpFreezeAll
             | Command::MeshOpStash { .. }
+            | Command::MeshStackPlace { .. }
+            | Command::MeshStackUnplug { .. }
             | Command::MeshOpEditBase { .. }
             | Command::SolidDrill(_)
             | Command::AxisDrill(_)
@@ -664,6 +642,41 @@ impl Editor {
             cmd => return self.run_selection_command(cmd),
         }
         self.revision = self.revision.wrapping_add(1);
+        Ok(())
+    }
+
+    /// One component pick (`Command::Select`), with its mirror when
+    /// Symmetry is on. Records an undo step unless a gesture is open.
+    fn select_with_symmetry(
+        &mut self,
+        item: u64,
+        hit: crate::Component,
+        replace: bool,
+        remove: bool,
+    ) -> Result<()> {
+        self.require_idle()?;
+        let before = self.selection_start.is_none().then(|| self.scene.clone());
+        let copies = self.scene.selection.take_uv_copies();
+        self.scene.select_component(item, hit, replace, remove)?;
+        // SYM-B2-10: with Symmetry on, a pick also selects the mirror
+        // counterpart (measured for polygons; points and edges, and
+        // removing, follow the same rule provisionally).
+        if let Some(mirror) = self
+            .scene
+            .symmetric_counterpart(item, hit, self.active_symmetry())
+            && mirror != hit
+        {
+            self.scene.select_component(item, mirror, false, remove)?;
+            if self.selection_start.is_some() && !remove {
+                self.session.gesture_partners.push((item, mirror));
+            }
+        }
+        self.scene.selection.carry_uv_copies(copies, hit);
+        if let Some(before) = before
+            && self.scene != before
+        {
+            self.record_selection("Selection".into(), before);
+        }
         Ok(())
     }
 

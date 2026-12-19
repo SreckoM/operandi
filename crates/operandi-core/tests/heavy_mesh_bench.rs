@@ -218,6 +218,7 @@ fn skinned_arm(side: u32) -> (Editor, u64, u64) {
     let item = e.scene.item_mut(mesh).unwrap();
     item.mesh = m.into();
     item.mesh_stack = Some(MeshStack {
+        layout: Default::default(),
         ops: vec![MeshOp {
             name: None,
             id: 0,
@@ -229,6 +230,7 @@ fn skinned_arm(side: u32) -> (Editor, u64, u64) {
             selection: Vec::new(),
             falloffs: Vec::new(),
             stash: None,
+            unplugged: false,
         }],
         next_id: 1,
     });

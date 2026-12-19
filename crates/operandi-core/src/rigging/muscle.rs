@@ -729,7 +729,7 @@ pub fn any_jiggle(scene: &Scene) -> bool {
     scene.items.iter().any(|i| {
         i.mesh_stack.as_ref().is_some_and(|s| {
             s.ops.iter().any(|o| {
-                o.enabled
+                o.live()
                     && o.kind.type_id() == MUSCLE_OP
                     && o.kind.values()["jiggle"].as_f64().is_some_and(|j| j > 0.)
             })
@@ -757,9 +757,9 @@ pub fn is_muscle(item: &crate::Item) -> bool {
 /// is what you see).
 pub fn hidden_in_render(item: &crate::Item) -> bool {
     item.mesh_stack.as_ref().is_some_and(|s| {
-        s.ops.iter().any(|o| {
-            o.enabled && o.kind.type_id() == MUSCLE_OP && o.kind.values()["render"] != true
-        })
+        s.ops
+            .iter()
+            .any(|o| o.live() && o.kind.type_id() == MUSCLE_OP && o.kind.values()["render"] != true)
     })
 }
 

@@ -1256,8 +1256,12 @@ mod stab02_ownership;
 mod stab02c_activation;
 #[path = "stack_falloff_drag_probe.rs"]
 mod stack_falloff_drag_probe;
+#[path = "stack_graph_layout.rs"]
+mod stack_graph_layout;
 #[path = "stack_level.rs"]
 mod stack_level;
+#[path = "stack_steps.rs"]
+mod stack_steps;
 #[path = "static_mesh.rs"]
 mod static_mesh;
 #[path = "statistics.rs"]

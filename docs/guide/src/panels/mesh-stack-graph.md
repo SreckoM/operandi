@@ -19,11 +19,17 @@ back to the rig.
 
 ## What it shows
 
-- **Base Mesh** on the left, then each step in stack order, then
-  **Result**: the mesh the 3D view, render and export show. Base Mesh and
-  Result can't be deleted.
+- **Base Mesh**, then each step in stack order, then **Result**: the
+  mesh the 3D view, render and export show. Base Mesh and Result can't be
+  deleted.
 - The wires between them are the stack order: the mesh goes from the Base
-  Mesh through each step to the Result.
+  Mesh through each step to the Result. Only the wires set the order;
+  where a box sits doesn't. Each step on the chain has its place as a
+  number in its title ("2 · Bevel").
+- An **unplugged** step sits off the chain: it keeps its settings but
+  isn't worked out, so the mesh goes past it. It's drawn faded with "–"
+  instead of a number, and the Mesh Stack panel lists it below Base Mesh
+  as "Unplugged · …".
 - A step that's turned off (its eye in the list) is drawn faded with
   "(off)"; it passes the mesh through.
 - A step that failed is drawn red with "(failed)"; point at it to read
@@ -64,9 +70,37 @@ joins two ports of the same type:
 
 ## Changing it
 
-- **Move a step:** drag the wire coming into a step and let it go on
-  another step's mesh input, or drag from a step's output to where it
-  should go. The step moves in the list too.
+- **Add a step:** right-click empty space (a click, not a drag), or
+  press **Tab** with the pointer over the graph. The **Add Mesh
+  Operation** browser opens, the same list as the Mesh Stack's **Add
+  Operator**, with its search field ready: type part of a name and pick
+  one. The new step appears where you clicked, **unplugged**: wire it in
+  when it's ready. Right-click a step or the Base Mesh and choose **Add
+  Step After…** to put it straight on the chain right after that one.
+- **Add a step into a wire:** point at a wire (it lights up), then
+  right-click it, or click it to select it and press **Tab**. The step
+  you pick goes between the wire's two boxes; if there isn't room, the
+  boxes from there on move along to make some. It's one undo step.
+- **Add a step from a wire:** drag from a step's mesh output (or the Base
+  Mesh's) and let go on empty space: the browser opens, and the step you
+  pick goes right after that one. Dragging from a step's mesh input puts
+  the new step right before it; from Result's input, at the top.
+- **Move a box:** drag any box, Base Mesh and Result too: it stays where
+  you let it go, and the places are saved with the scene. Moving a box
+  is an undo step, and doesn't change the stack order.
+- **Move a step in the stack:** drag its box onto a wire of the chain
+  (the wire lights up) and let go: it goes into the chain there, and its
+  old neighbours join up. Wiring a step's output back into an earlier
+  step's input also moves it there. The step moves in the list too.
+- **Skip steps:** wire a step's (or the Base Mesh's) output into a later
+  step's input, or into Result. The steps in between come off the chain
+  and stay where they are, unplugged: with A → B → C → D, wiring B into
+  D leaves C unplugged and gives A → B → D.
+- **Unplug a step:** drag the wire coming into it off into empty space,
+  or click that wire and press Delete. The steps on either side join up.
+  To plug it back in, drag a wire from a step's (or the Base Mesh's)
+  mesh output to its input, or from its output to the next step's input
+  or Result.
 - **Link another mesh:** drag from that mesh's node to the step's input
   (`driver`, `sources`). Drag the wire off into empty space to unlink it.
 - **Share a selection or a falloff:** drag from its node to another
@@ -76,6 +110,7 @@ joins two ports of the same type:
   item, as when you link an existing one in the list. Drag a wire off
   into empty space to unlink the row it comes from; the rows around it
   join up.
+- **Select a wire:** click it; it's drawn in the highlight colour.
 - **Select a step:** click it. Its row is selected in the Mesh Stack
   panel, and the 3D view shows the mesh at that step, as clicking the row
   does. Click Base Mesh to select its row.
@@ -118,7 +153,9 @@ says which types they are.
 New selections and falloffs are added in the Mesh Stack panel; the graph
 shows them once a step uses them.
 
-The places of the boxes follow the stack order and can't be moved yet.
+A box you haven't moved is laid out from the stack order: the chain in a
+row, linked meshes above it, selections and falloffs below, unplugged
+steps past Result.
 
 Scripts reach the same graph with the `operandi.graph.*` commands on the
 level `stack:<item id>`: see [the Schematic](../rigging/schematic.md).

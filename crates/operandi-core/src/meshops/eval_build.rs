@@ -94,7 +94,7 @@ pub fn build(scene: &Scene) -> SceneGraph {
         let shown = g.node(NodeKey::ShownMesh(item.id));
         let own = g.node(NodeKey::Transform(item.id));
         let _ = g.connect(own, shown);
-        for op in stack.ops.iter().filter(|op| op.enabled) {
+        for op in stack.ops.iter().filter(|op| op.live()) {
             if op.kind.uses_time() {
                 let _ = g.connect(time, shown);
             }
@@ -136,7 +136,7 @@ pub fn structure(scene: &Scene) -> u64 {
     for item in &scene.items {
         if let Some(stack) = &item.mesh_stack {
             item.id.hash(&mut h);
-            for op in stack.ops.iter().filter(|op| op.enabled) {
+            for op in stack.ops.iter().filter(|op| op.live()) {
                 op.kind.uses_time().hash(&mut h);
                 op.kind.links(scene).hash(&mut h);
             }

@@ -146,7 +146,7 @@ impl Editor {
     }
     /// MO-23, SAFE-07: an edit whose op links would make a loop is undone
     /// (the scene goes back to `before`) and refused.
-    fn refuse_loop(&mut self, before: &crate::Scene) -> Result<()> {
+    pub(crate) fn refuse_loop(&mut self, before: &crate::Scene) -> Result<()> {
         let Some((item, _)) = crate::mesh_stack::find_loop(&self.scene) else {
             return Ok(());
         };
@@ -284,6 +284,7 @@ impl Editor {
                 selection,
                 falloffs: Vec::new(),
                 stash: None,
+                unplugged: false,
             },
         );
         // A kit op's defaults could already name items (SAFE-07).
@@ -774,6 +775,7 @@ impl Editor {
         let item = self.stack_item(r.item)?.clone();
         let stack = item.mesh_stack.as_ref().expect("checked");
         let below = MeshStack {
+            layout: Default::default(),
             ops: stack.ops[..=i].to_vec(),
             next_id: stack.next_id,
         };
@@ -803,6 +805,7 @@ impl Editor {
         let above: Vec<MeshOp> = stack.ops[i + 1..].to_vec();
         let next_id = stack.next_id;
         let rest = (!above.is_empty()).then_some(MeshStack {
+            layout: Default::default(),
             ops: above,
             next_id,
         });
@@ -1102,6 +1105,13 @@ pub(crate) fn script_command(
         "deformer.freeze" => Command::MeshOpFreeze {
             op: op_or_selected("deformer")?,
             duplicate: opt_bool(a, "duplicate")?.unwrap_or(false),
+        },
+        // Node graph plan 4.6 (NG-459, NG-462): the stack graph's layout
+        // and its unplugged steps.
+        "operandi.meshStack.place" => crate::meshops::stack_layout::place_command(e, a)?,
+        "operandi.meshStack.unplug" => Command::MeshStackUnplug {
+            op: op_or_selected("deformer")?,
+            on: opt_bool(a, "unplugged")?.unwrap_or(true),
         },
         "deformer.stash" => crate::meshop_stash::stash_command(
             e,

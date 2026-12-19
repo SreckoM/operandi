@@ -833,6 +833,13 @@ used in the app; `primitive_add` always starts from the Reset values.
 - **`deformer.stash`** — Store the mesh coming into a Stash step now (its Stash and Update Stash buttons): the step then passes that stored copy on, so the steps below can change without the steps above recomputing. With clear, forget it and pass the live mesh. Refuses when the op isn't a Stash step or a step below it failed. One undo step.
   - `deformer` (string): The Stash step, op:<item>:<op>; default the selected one.
   - `clear` (boolean): Forget the stored mesh; default false.
+- **`operandi.meshStack.place`** — Place nodes on a mesh item's Mesh Stack graph level (stack:<item>), saved with the stack: base, result, op:<id>, sel:<id>, falloff:<id> or item:<id>, each key@x/y as drawn. forget drops nodes' places (a selection or falloff node no step uses leaves the level). Layout only, never the result. One undo step.
+  - `item` (integer, required): The mesh item whose stack it is.
+  - `place` (string): Places, key@x/y,... (op:3@120/40).
+  - `forget` (string): Keys whose places to forget, key,...
+- **`operandi.meshStack.unplug`** — Take a step off its Mesh Stack's chain: it keeps its settings but isn't evaluated, so the mesh passes through, and it moves to the top of the op list, shown under Unplugged. unplugged:false puts it back where it stands now (move it with item.parent first). One undo step.
+  - `deformer` (string): The step, op:<item>:<op>; default the selected one.
+  - `unplugged` (boolean): Off the chain (default true) or back on it.
 - **`operandi.effector.mode`** — Set an effector item's Deformation Mode: world reads the effector's move in the world; local reads it against each deformed mesh's setup placement, as if the mesh were still at rest; the three local rotation modes apply only the effector's turn. One undo step.
   - `mode` (string, required): world, local, localYZ, localXZ or localXY.
   - `item` (integer): The effector item (default the active item).
@@ -1245,7 +1252,9 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `port` (integer, required): The port id.
 - **`operandi.graph.add`** — Add a node, one undo step: kind makes a new piece (its key is the scene's next id, piece:<id>); target:item:<id> puts that item's node on page. along/across place it on page (x and y). Runs operandi.rig.modifierAdd and operandi.rig.schematicPlace as sub-commands.
   - `level` (string): The level: rig (the default), or stack:<mesh item id> for a Mesh Stack.
-  - `kind` (string): A node kind (graph.kinds): math, expression, blend, clamp, switch.
+  - `kind` (string): A node kind (graph.kinds): math, expression, blend, clamp, switch; on a Mesh Stack level, an op type (poly.bevel.item).
+  - `after` (string): On a Mesh Stack level: the node the new step goes right after (base or op:<id>); left out, the step stays unplugged at along/across, or goes on top of the stack without them.
+  - `place` (string): On a Mesh Stack level: other nodes' new places in the same step, key@x/y,... (the room an insert makes).
   - `target` (string): The item a reference node shows: item:<id>.
   - `page` (string): The page to put it on: its name, rig/<name> or its id.
   - `along` (number): Its x on the page.
@@ -1280,9 +1289,9 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `level` (string): The level: rig (the default), or stack:<mesh item id> for a Mesh Stack.
   - `page` (string, required): The page: its name, rig/<name> or its id.
   - `name` (string, required): The new name.
-- **`operandi.graph.place`** — Place nodes on page, one undo step (runs operandi.rig.schematicPlace): one along (x) and one across (y) per node, in order; nodes not on the page come onto it.
+- **`operandi.graph.place`** — Place nodes on page, one undo step (runs operandi.rig.schematicPlace): one along (x) and one across (y) per node, in order; nodes not on the page come onto it. On a Mesh Stack level the places are saved with the stack (operandi.meshStack.place) and no page is given.
   - `level` (string): The level: rig (the default), or stack:<mesh item id> for a Mesh Stack.
-  - `page` (string, required): The page: its name, rig/<name> or its id.
+  - `page` (string): On the rig: the page, its name, rig/<name> or its id.
   - `nodes` (string, required): Node keys: {item:3,piece:7}.
   - `along` (string, required): One x per node: {320,480}.
   - `across` (string, required): One y per node: {80,80}.
@@ -1304,7 +1313,7 @@ used in the app; `primitive_add` always starts from the Reset values.
   - `from` (string, required): The output port, <node>.<port>: item:3.pos.X, piece:7.out.
   - `to` (string, required): The input port, <node>.<port>: piece:7.a, item:12.rot.Y.
 - **`operandi.graph.kinds`** — Read the kinds of node the Add menu makes on the level: kind, name, and the inputs and outputs a new one has, with their types.
-  - `level` (string): The level: rig (the only one so far).
+  - `level` (string): The level: rig, or stack:<mesh item id> (its op types, with label and folder).
 - **`operandi.graph.levels`** — Read the levels on the node graph model (rig so far) with their pages, as rig/<page name>. No arguments.
 - **`operandi.graph.query`** — Read the level: nodes (key, kind, name, target, state, inputs and outputs with type and channel, parent group, and with a page its layout), wires (from and to ports, locked), groups, nodegraph ports, and with a page its stubs. Without a page, every node of the level and no layout.
   - `level` (string): The level: rig (the default), or stack:<mesh item id> for a Mesh Stack.

@@ -308,6 +308,7 @@ fn an_op_of_an_unknown_type_runs_once_its_kit_registers() {
     let stack = operandi_core::mesh_stack::MeshStack {
         ops: vec![op.clone()],
         next_id: 1,
+        layout: Default::default(),
     };
     let base = operandi_core::Shared::new(Mesh::default());
     let before = operandi_core::mesh_stack::evaluate_stack(&base, &stack);

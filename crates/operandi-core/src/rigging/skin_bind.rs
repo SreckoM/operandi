@@ -891,6 +891,7 @@ pub fn insert_skin(scene: &mut Scene, m: u64, values: &SkinValues) -> Result<()>
             selection: Vec::new(),
             falloffs: Vec::new(),
             stash: None,
+            unplugged: false,
         },
     );
     Ok(())

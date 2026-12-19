@@ -398,6 +398,7 @@ fn mdd_export_refuses_failed_or_topology_changing_stacks_before_publication() {
     let (mut e, id) = editor();
     let ref_op = |type_id| OpKind::new(type_id).unwrap();
     e.scene.items[0].mesh_stack = Some(crate::mesh_stack::MeshStack {
+        layout: Default::default(),
         next_id: 2,
         ops: vec![MeshOp {
             id: 1,
@@ -407,6 +408,7 @@ fn mdd_export_refuses_failed_or_topology_changing_stacks_before_publication() {
             selection: vec![],
             falloffs: vec![],
             stash: None,
+            unplugged: false,
         }],
     });
     assert!(

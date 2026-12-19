@@ -1,6 +1,6 @@
 # Node graphs: interaction
 
-**Draft 31, 2026-12-13** (group A decided by Jason: Q4, Q14, Q19; Q47 settled: group to group in one drag; Q16, Q17, Q18, Q20 settled; Arrange packs nodes down to a safe zone; orientation per domain with a nodegraph override; wire elbows; notes; Q46 settled: Cmd on macOS; groups reached by Shift+drag move as one block; Ctrl+Shift+drag moves upstream; box and lasso select groups and nodegraph ports; Shift+drag a group; Ctrl+drag into and out of groups; Shift+drag moves downstream; attached nodegraph port instances; drop menu with nodegraph ports; paste makes another node of the same target (Q38); wire to add connector opens a searchable channel menu (Q40); zoom like the viewport; X cut tool; channel editing as in Properties; pinned nodes; Arrange: fewer crossings, groups as blocks; every button is a command; minimap gestures; double-click expands; Delete on reference nodes, Q15 settled; Alt+Shift+drag cuts; pan, box/lasso, cut line, port fan; Ctrl/Cmd+G; moving nodes in and out with a modifier; groups; targets; the user-built channel mapping; orientation and compact nodes). Part of the node graph specification. It covers
+**Draft 32, 2026-12-19** (right button: click opens the Add menu, drag pans, needs Jason's OK; adding on empty space places an unwired node; adding into a link: NG-455..458; group A decided by Jason: Q4, Q14, Q19; Q47 settled: group to group in one drag; Q16, Q17, Q18, Q20 settled; Arrange packs nodes down to a safe zone; orientation per domain with a nodegraph override; wire elbows; notes; Q46 settled: Cmd on macOS; groups reached by Shift+drag move as one block; Ctrl+Shift+drag moves upstream; box and lasso select groups and nodegraph ports; Shift+drag a group; Ctrl+drag into and out of groups; Shift+drag moves downstream; attached nodegraph port instances; drop menu with nodegraph ports; paste makes another node of the same target (Q38); wire to add connector opens a searchable channel menu (Q40); zoom like the viewport; X cut tool; channel editing as in Properties; pinned nodes; Arrange: fewer crossings, groups as blocks; every button is a command; minimap gestures; double-click expands; Delete on reference nodes, Q15 settled; Alt+Shift+drag cuts; pan, box/lasso, cut line, port fan; Ctrl/Cmd+G; moving nodes in and out with a modifier; groups; targets; the user-built channel mapping; orientation and compact nodes). Part of the node graph specification. It covers
 what the user does with a node graph: moving around, selecting, adding
 nodes, connecting, splitting a composed port, deleting, arranging, editing
 values, and how the graph links to the rest of Operandi. The words come
@@ -46,6 +46,15 @@ Default keys are *provisional*: every one lives in the editable Input Map.
   middle button free; otherwise X then drag cuts. The mockup pans with
   Alt+drag and right-drag as a stand-in for a preset. Panning is never an undo step.
   The right-click menu opens on a right-click that doesn't move.
+- **NG-455** **Right mouse button** (Sylvain, 2026-12-19; *needs Jason's
+  OK*, it adds to his Q14 answer in NG-150). A right click, released
+  **without moving**, opens the Add menu where it was clicked (NG-170),
+  or on a link, the Add menu into that link (NG-458); the menu opens on
+  the button's release, never on its press. A **right-drag pans** the
+  whole graph, like Alt+drag or middle-drag, starting on empty space, a
+  link or a node, and never opens the menu. If Jason keeps panning on
+  the navigation preset only, the right click still opens the menu on
+  release.
 - **NG-151** **Zoom** (Sylvain, 2026-12-13): the same controls as the
   3D viewport: the **mouse wheel**, **Alt+Shift+drag** (right or up zooms
   in), or pinch on a trackpad. Zooming is always **about the pointer**
@@ -88,6 +97,10 @@ Default keys are *provisional*: every one lives in the editable Input Map.
   gesture is a Shift+drag instead (NG-210a) and the node stays selected.
   The same holds for Cmd: a Cmd-click toggles, a Cmd+drag moves nodes
   out of their group.
+- **NG-456** **Selecting a link** (Sylvain, 2026-12-19). Clicking a wire
+  selects it and clears the node selection; it's drawn as NG-454 says.
+  With a wire selected, **Tab** (the Add key) opens the Add menu into it
+  (NG-458), as a right-click on it would.
 - **NG-161** Nodes and wires can be **selected together**. Ports aren't
   selected; a port is a place to start or end a wire.
 - **NG-162** **Box or lasso** (Sylvain, 2026-12-13): left-drag on empty
@@ -140,6 +153,22 @@ Default keys are *provisional*: every one lives in the editable Input Map.
 - **NG-172** **The new node appears where the menu opened** (the pointer,
   or the middle of the view for the toolbar), is the only thing selected,
   and is one undo step.
+- **NG-457** **Added on empty space, a node is not wired** (Sylvain,
+  2026-12-19). From a right-click on empty space or Tab with no wire
+  selected, the new node lands where the click was (for Tab, under the
+  pointer), wired to nothing. On a Mesh Stack level a step added this way
+  stays **unplugged** until it's wired (page 05, NG-462).
+- **NG-458** **Add into a link** (Sylvain, 2026-12-19). A right-click on a
+  wire, or Tab with a wire selected, opens the Add menu showing only the
+  kinds that fit that wire: an input and an output of its type. The new
+  node goes **between the wire's two nodes**: the wire now ends at the
+  new node's input, and a new wire leaves its output for the old end.
+  It's placed between them; if the gap is too small, the old end node and
+  every node from there onwards along the flow move along by the room
+  needed, so nothing overlaps. One undo step, which also covers the
+  moves. A wire that runs backwards on screen gets the node with nothing
+  moved. A domain may refuse a node in some wires and says why (page 05,
+  NG-464).
 - **NG-173** **Add from a wire.** Dropping a dragged wire on empty space
   opens the **drop menu** at the pointer, with a search field
   (Sylvain, 2026-12-13):

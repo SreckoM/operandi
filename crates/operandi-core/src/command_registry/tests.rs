@@ -278,7 +278,8 @@ fn headless_entries_carry_their_arguments() {
     // operandi.uv.straighten (Straighten UV edges).
     // operandi.nodes.addToPage / removeFromPage (material board pages, #1398).
     // deformer.stash (node graph 4.5, the Stash step).
-    assert_eq!(crate::command_exec::specs().count(), 642);
+    // operandi.meshStack.place / unplug (node graph 4.6, stack graph layout).
+    assert_eq!(crate::command_exec::specs().count(), 644);
 }
 
 #[test]
