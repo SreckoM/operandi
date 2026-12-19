@@ -24,7 +24,7 @@ pub(super) struct ComponentOverlay<'a> {
     /// The picking surface, built on first use.
     pub surface: &'a dyn Fn() -> std::sync::Arc<picking::Surface>,
     /// Items the graphics card draws: it drew their points and edges too.
-    pub resident: &'a std::collections::BTreeSet<u64>,
+    pub resident: &'a operandi_core::fxhash::FxHashSet<u64>,
     /// The symmetry half of the selected points, drawn dimmer.
     pub mirror_vertices: &'a std::collections::BTreeSet<u32>,
     pub hover_pos: Option<Pos2>,

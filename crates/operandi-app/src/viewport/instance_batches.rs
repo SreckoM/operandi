@@ -27,6 +27,11 @@ thread_local! {
     pub(crate) static OFF: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// Whether a test turned instancing off.
+pub(crate) fn off() -> bool {
+    OFF.with(std::cell::Cell::get)
+}
+
 /// One batch: the item standing for its prototype and its copies.
 pub(crate) struct Batch {
     /// The prototype's geometry: the first copy at the origin, with the
@@ -69,7 +74,7 @@ pub(crate) struct InstanceBatches {
 impl InstanceBatches {
     /// The batches of `scene`'s copies that `draws` lets through.
     pub(crate) fn gather(&mut self, scene: &Scene, draws: impl Fn(&Item) -> bool) -> Gathered {
-        if OFF.with(std::cell::Cell::get) {
+        if off() {
             return Gathered::default();
         }
         let stamp = scene.items.stamp();

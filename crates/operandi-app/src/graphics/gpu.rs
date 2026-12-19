@@ -2373,7 +2373,7 @@ impl ViewportGpu {
     }
     /// Keep only these items' buffers (the scene's visible items), and
     /// the parked ones' (`park`).
-    pub fn retain_resident(&mut self, items: &std::collections::BTreeSet<u64>) {
+    pub fn retain_resident(&mut self, items: &operandi_core::fxhash::FxHashSet<u64>) {
         let gone: Vec<u64> = self
             .resident
             .keys()

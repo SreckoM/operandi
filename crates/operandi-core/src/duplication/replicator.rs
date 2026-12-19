@@ -1281,24 +1281,24 @@ pub(super) fn box_mesh(m: &Mesh) -> Mesh {
 /// `shaded` turns down drawn as wire boxes of their prototype; `None` when
 /// nothing changes.
 pub fn boxed(scene: &Scene, shaded: impl Fn(u64) -> bool) -> Option<Scene> {
-    let boxes: Vec<usize> = scene
-        .items
+    let stamp = scene.items.stamp();
+    let copies = mesh_copies(scene, stamp);
+    let boxed: Vec<u64> = copies
+        .owners
         .iter()
-        .enumerate()
-        .filter(|(_, i)| copy_replicator(i.id).is_some_and(|r| !shaded(r)) && i.is_mesh())
-        .map(|(n, _)| n)
+        .copied()
+        .filter(|&r| !shaded(r))
         .collect();
-    if boxes.is_empty() {
+    if boxed.is_empty() {
         return None;
     }
     // The last answer is given again while the items are the same list
-    // (an unchanged `expand` keeps its stamp) and the same copies are
+    // (an unchanged `expand` keeps its stamp) and the same Replicators are
     // boxed: making 20,000 boxes copied the whole item list every frame.
-    let stamp = scene.items.stamp();
     if let Ok(memo) = BOXED_MEMO.lock()
         && let Some((s, b, items)) = memo.as_ref()
         && *s == stamp
-        && *b == boxes
+        && *b == boxed
     {
         let mut out = scene.clone();
         out.items = items.clone();
@@ -1307,7 +1307,10 @@ pub fn boxed(scene: &Scene, shaded: impl Fn(u64) -> bool) -> Option<Scene> {
     let mut out = scene.clone();
     // Copies of one prototype share one box.
     let mut made: crate::fxhash::FxHashMap<usize, crate::MeshSlot> = Default::default();
-    for &n in &boxes {
+    for &(n, owner) in &copies.items {
+        if boxed.binary_search(&owner).is_err() {
+            continue;
+        }
         let item = &mut out.items[n];
         item.mesh = made
             .entry(item.mesh.cache_id())
@@ -1317,15 +1320,52 @@ pub fn boxed(scene: &Scene, shaded: impl Fn(u64) -> bool) -> Option<Scene> {
         item.instance_of = None;
     }
     if let Ok(mut memo) = BOXED_MEMO.lock() {
-        *memo = Some((stamp, boxes, out.items.clone()));
+        *memo = Some((stamp, boxed, out.items.clone()));
     }
     Some(out)
 }
 
-/// The last [`boxed`]: the items' stamp, the boxed indexes, the result.
+/// The Replicator copies among a scene's items that are meshes.
+struct MeshCopies {
+    /// Their indexes and Replicators.
+    items: Vec<(usize, u64)>,
+    /// Those Replicators, sorted, each once.
+    owners: Vec<u64>,
+}
+
+/// `scene`'s mesh copies, found once per item list (`stamp`): walking
+/// 88,000 items for them took most of a frame's scene preparation.
+fn mesh_copies(scene: &Scene, stamp: u64) -> std::sync::Arc<MeshCopies> {
+    static MEMO: std::sync::Mutex<Option<(u64, std::sync::Arc<MeshCopies>)>> =
+        std::sync::Mutex::new(None);
+    if let Ok(memo) = MEMO.lock()
+        && let Some((s, copies)) = memo.as_ref()
+        && *s == stamp
+    {
+        return copies.clone();
+    }
+    let items: Vec<(usize, u64)> = scene
+        .items
+        .iter()
+        .enumerate()
+        .filter_map(|(n, i)| {
+            let owner = copy_replicator(i.id)?;
+            i.is_mesh().then_some((n, owner))
+        })
+        .collect();
+    let owners: std::collections::BTreeSet<u64> = items.iter().map(|c| c.1).collect();
+    let owners = owners.into_iter().collect();
+    let copies = std::sync::Arc::new(MeshCopies { items, owners });
+    if let Ok(mut memo) = MEMO.lock() {
+        *memo = Some((stamp, copies.clone()));
+    }
+    copies
+}
+
+/// The last [`boxed`]: the items' stamp, the boxed Replicators, the result.
 type BoxedMemo = (
     u64,
-    Vec<usize>,
+    Vec<u64>,
     crate::scene_items::stamped_items::StampedItems,
 );
 static BOXED_MEMO: std::sync::Mutex<Option<BoxedMemo>> = std::sync::Mutex::new(None);

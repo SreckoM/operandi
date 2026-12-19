@@ -7,6 +7,14 @@ use operandi_core::fxhash::{FxHashMap, FxHashSet};
 use operandi_core::{PolygonRepresentation, Scene};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// A number no other call returned: what the views work out from the items
+/// carries one, so a later frame can tell it is still the same.
+pub(super) fn next_generation() -> u64 {
+    static LAST: AtomicU64 = AtomicU64::new(0);
+    LAST.fetch_add(1, Ordering::Relaxed) + 1
+}
 
 #[derive(PartialEq)]
 struct ViewKey {
@@ -25,6 +33,10 @@ struct ViewKey {
 #[derive(Default)]
 pub(crate) struct OrbitItems {
     key: Option<ViewKey>,
+    /// New whenever the lists below or an item's placement may have
+    /// changed; the view's sets built from them follow it
+    /// (view_item_sets.rs `ViewSets`).
+    pub(super) generation: u64,
     poses: Option<operandi_core::physics_items::PhysicsPoses>,
     pivots: BTreeMap<u64, operandi_core::rig::Pivot>,
     #[cfg(test)]
@@ -36,7 +48,17 @@ pub(crate) struct OrbitItems {
     pub hidden: BTreeSet<u64>,
     pub lines: Vec<(usize, Vec<usize>)>,
     pub smooth: Vec<usize>,
-    pub resident: BTreeSet<u64>,
+    pub resident: FxHashSet<u64>,
+    /// Resident meshes big enough for a space of their own
+    /// (gpu_scene.rs `OWN_SPACE_POLYGONS`).
+    pub big: Vec<usize>,
+    /// Shown items with a look that the graphics card doesn't hold: the
+    /// projected path's. With thousands of copies on the card, asking each
+    /// of them every frame was a sixth of an orbit frame.
+    pub projected: Vec<usize>,
+    pub muscles: Vec<usize>,
+    /// The views' sets, made from these lists (taken while a view draws).
+    pub(super) sets: super::view_item_sets::ViewSets,
     pub park_candidates: Vec<usize>,
 }
 
@@ -74,6 +96,7 @@ impl OrbitItems {
             || self.pivots != scene.animation.rig.pivots
         {
             self.matrices.get_mut().clear();
+            self.generation = next_generation();
             self.poses = Some(scene.physics_poses.clone());
             self.pivots.clone_from(&scene.animation.rig.pivots);
         }
@@ -81,6 +104,7 @@ impl OrbitItems {
             return;
         }
         self.key = Some(key);
+        self.generation = next_generation();
         self.matrices.get_mut().clear();
         self.active = document.active_item_set();
         self.hidden = scene.display_hidden();
@@ -94,6 +118,9 @@ impl OrbitItems {
         self.park_candidates.clear();
         self.lines.clear();
         self.smooth.clear();
+        self.big.clear();
+        self.projected.clear();
+        self.muscles.clear();
         for (index, item) in scene.items.iter().enumerate() {
             let held = resident
                 && item.visible
@@ -105,9 +132,15 @@ impl OrbitItems {
                 if operandi_core::subdivision::slot_has_smooth(&item.mesh) {
                     self.smooth.push(index);
                 }
+                if item.mesh.polygon_count() >= gpu_scene::OWN_SPACE_POLYGONS {
+                    self.big.push(index);
+                }
             }
             if resident && (!held || gpu_scene::hidden_whole(item)) {
                 self.park_candidates.push(index);
+            }
+            if operandi_core::muscle::is_muscle(item) {
+                self.muscles.push(index);
             }
             // The projected path uses the document's look. Generated copies
             // have none, including copies that draw through an instance batch.
@@ -116,6 +149,9 @@ impl OrbitItems {
                 || !self.look_groups.contains_key(&item.id)
             {
                 continue;
+            }
+            if !held && !app.show_meshes_hides(item) {
+                self.projected.push(index);
             }
             let mesh = item.mesh.read();
             let lines: Vec<_> = mesh
@@ -234,9 +270,14 @@ mod tests {
         assert!(saved.matrices.borrow().is_empty());
         // Simulation can also replace poses without touching items or time.
         let moved = DMat4::from_translation(DVec3::Y);
+        let before = saved.generation;
         app.editor.scene.physics_poses = PhysicsPoses::new([(parent, moved)].into());
         saved.prepare(&app, &app.editor.scene, None, true);
         assert_eq!(saved.matrix(&app.editor.scene, child), Some(moved));
+        assert_ne!(saved.generation, before, "the box lists follow a pose");
+        let posed = saved.generation;
+        saved.prepare(&app, &app.editor.scene, None, true);
+        assert_eq!(saved.generation, posed);
         app.editor.scene.physics_poses = Default::default();
         saved.prepare(&app, &app.editor.scene, None, true);
         assert_eq!(
@@ -265,6 +306,13 @@ mod tests {
         saved.prepare(&app, &app.editor.scene, None, true);
         assert!(saved.look(id).is_some());
         assert!(saved.lines.is_empty());
+        assert!(saved.projected.is_empty(), "the card draws it");
+        saved.prepare(&app, &app.editor.scene, Some(id), true);
+        let index = app.editor.scene.item_index(id).unwrap();
+        assert_eq!(saved.projected, [index], "a primitive tool draws it");
+        saved.prepare(&app, &app.editor.scene, None, false);
+        assert!(saved.projected.contains(&index), "no card");
+        saved.prepare(&app, &app.editor.scene, None, true);
         let mut evaluated = app.editor.scene.clone();
         let mut mesh = Mesh::box_mesh(DVec3::ZERO, DVec3::ONE, 0).unwrap();
         mesh.attributes

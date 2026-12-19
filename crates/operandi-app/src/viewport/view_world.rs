@@ -26,9 +26,9 @@ pub(super) struct WorldFrame<'a> {
     pub resident_cache: &'a mut gpu_scene::Resident,
     /// Instancer copies drawn as boxes, built once per change.
     pub replica_boxes: &'a mut super::replica_boxes::ReplicaBoxes,
-    /// Instancer copies drawn by instancing (instance_batches.rs): the
-    /// batches, and the copies they draw, which the item walk leaves out.
-    pub instanced: &'a super::instance_batches::Gathered,
+    /// What this view does with each item: drawn one by one, in a batch or
+    /// as a box, and kept on the card.
+    pub sets: &'a super::view_item_sets::ViewSets,
     /// Batches found unfit for instancing (their copies draw one by one
     /// from the next frame on).
     pub instance_refused: &'a mut operandi_core::fxhash::FxHashSet<u64>,
@@ -58,13 +58,9 @@ pub(super) struct WorldFrame<'a> {
     /// A whole-mesh drag: the mesh before the drag and the drag's map.
     pub whole: &'a Option<(operandi_core::Item, glam::DMat4)>,
     /// Items drawn from geometry kept on the graphics card.
-    pub resident: &'a std::collections::BTreeSet<u64>,
-    /// `resident` without the memory stand-ins.
-    pub held: &'a std::collections::BTreeSet<u64>,
-    /// Items that draw as their bounding box.
-    pub boxed: &'a std::collections::BTreeSet<u64>,
-    /// Boxed items' wire colour.
-    pub box_wire: &'a std::collections::BTreeMap<u64, Color32>,
+    pub resident: &'a operandi_core::fxhash::FxHashSet<u64>,
+    /// Boxed items' colour (`box_colour`): inactive ones', active ones'.
+    pub box_wire: [Color32; 2],
     /// The wire of an item waiting to be built.
     pub waiting_wire: Color32,
     /// Muscles' wire colour (they draw as wire only).
@@ -95,8 +91,9 @@ struct ItemPass {
     /// A tool, a drag or playback is running: an item whose placement
     /// alone changed reuses its geometry through a matrix.
     live: bool,
-    /// Every shown active mesh (multi_active.rs).
-    active_ids: std::collections::HashSet<u64>,
+    /// Every shown active mesh (multi_active.rs): their indexes in the
+    /// shown scene, in its order.
+    active_items: Vec<usize>,
     /// Those kept ready to edit (`Scene::ready_to_edit_meshes`): all of
     /// them unless a great deal is selected.
     ready_ids: std::collections::HashSet<u64>,
@@ -154,14 +151,16 @@ impl<'a> WorldFrame<'a> {
         let mut draw = self.start_draw(selection.mode);
         let pass = self.begin_items(&draw);
         self.add_items(&mut draw, selection, &pass);
+        self.add_hovered_member(&mut draw);
+        self.add_box_copies();
         self.add_instanced(&mut draw, &pass);
         // Image layers the items' polygons asked for, drawn per pixel.
         draw.materials = self.resident_cache.gpu_materials();
-        draw.replica_boxes = self.replica_boxes.finish();
+        draw.replica_boxes = self.replica_boxes.finish(self.box_lists_key());
         self.add_point_dots(&mut draw, selection, &pass);
         self.add_edge_mode_edges(&mut draw, selection, &pass);
         self.add_tag_outline(&mut draw, selection);
-        self.resident_cache.retain(self.held);
+        self.resident_cache.retain(&self.sets.held);
         self.gpu_memory
             .restoring
             .retain(|id| !self.resident_cache.holds(*id));
@@ -356,8 +355,7 @@ impl<'a> WorldFrame<'a> {
     fn begin_items(&mut self, draw: &crate::gpu::WorldDraw) -> ItemPass {
         let display_scene = self.display_scene;
         let ctx = self.ctx;
-        let resident = self.resident;
-        let boxed = self.boxed;
+        let boxed = &self.sets.boxed;
         let muscle_wire = self.muscle_wire;
         // Selection Fill Opacity / Selection Style, before any
         // geometry is built: a change rebuilds the fill colours.
@@ -405,13 +403,10 @@ impl<'a> WorldFrame<'a> {
         // (gpu_scene.rs `OWN_SPACE_POLYGONS`): which mesh each item
         // shows, and whose Mesh Instance it is.
         self.resident_cache.begin_items(
-            display_scene
-                .items
+            self.orbit_items
+                .big
                 .iter()
-                .filter(|i| {
-                    i.mesh.polygon_count() >= crate::gpu_scene::OWN_SPACE_POLYGONS
-                        && resident.contains(&i.id)
-                })
+                .map(|&i| &display_scene.items[i])
                 .map(|i| {
                     let source = display_scene.instance_source(i.id).unwrap_or(i.id);
                     (i.id, i.mesh.cache_id(), source)
@@ -444,12 +439,9 @@ impl<'a> WorldFrame<'a> {
             && let Some((count, until)) = ahead
         {
             self.subdivision_cache.prepare(
-                display_scene
-                    .items
-                    .iter()
+                self.walked()
                     .filter(|i| {
-                        resident.contains(&i.id)
-                            && !boxed.contains(&i.id)
+                        !boxed.contains(&i.id)
                             && !muscle_wire.contains_key(&i.id)
                             && !active_ids.contains(&i.id)
                             && remembered != Some(i.id)
@@ -459,9 +451,14 @@ impl<'a> WorldFrame<'a> {
                 until,
             );
         }
+        let mut active_items: Vec<usize> = active_ids
+            .iter()
+            .filter_map(|&id| display_scene.item_index(id))
+            .collect();
+        active_items.sort_unstable();
         ItemPass {
             live,
-            active_ids,
+            active_items,
             ready_ids,
             remembered,
             item_picked: self.editor.scene.selected_items().into_iter().collect(),
@@ -489,8 +486,7 @@ impl<'a> WorldFrame<'a> {
         self.resident_cache
             .carry_looks_of(display_scene.items.iter());
         let small = |i: &operandi_core::Item| {
-            self.resident.contains(&i.id)
-                && !self.boxed.contains(&i.id)
+            !self.sets.boxed.contains(&i.id)
                 && !self.muscle_wire.contains_key(&i.id)
                 && !active_ids.contains(&i.id)
                 && remembered != Some(i.id)
@@ -504,7 +500,7 @@ impl<'a> WorldFrame<'a> {
         let changed = |i: &operandi_core::Item| {
             self.resident_cache.mesh_changed(i) || self.resident_cache.looks_changed(i)
         };
-        if !unbuilt && !display_scene.items.iter().any(changed) {
+        if !unbuilt && !self.walked().any(changed) {
             self.resident_cache.prebuild(&[], &display_scene.smoothing);
             return;
         }
@@ -515,9 +511,8 @@ impl<'a> WorldFrame<'a> {
         // the rest keep their old colours for the frames after it.
         let relooks_all = self.resident_cache.relooks_all();
         let mut relooked = 0;
-        let waiting: Vec<(&operandi_core::Item, glam::DMat4)> = display_scene
-            .items
-            .iter()
+        let waiting: Vec<(&operandi_core::Item, glam::DMat4)> = self
+            .walked()
             .filter(|i| !selected.contains(&i.id) && small(i))
             .filter(|i| {
                 if self.resident_cache.holds(i.id) {
@@ -544,7 +539,67 @@ impl<'a> WorldFrame<'a> {
         }
     }
 
-    /// Every resident item's geometry, selection tint and rollover.
+    /// The resident items drawn one by one (view_item_sets.rs `walk`).
+    fn walked(&self) -> impl Iterator<Item = &'a operandi_core::Item> + use<'a> {
+        let scene = self.display_scene;
+        self.sets.walk.iter().map(move |&i| &scene.items[i])
+    }
+
+    /// What this frame's Instancer box lists are made from: the copies,
+    /// their wire colours, and whether unloaded ones are left out.
+    fn box_lists_key(&self) -> super::replica_boxes::ReplayKey {
+        (self.sets.id, self.box_wire, self.hides_stand_ins())
+    }
+
+    /// Items left off the card to save its memory show nothing, not a box.
+    fn hides_stand_ins(&self) -> bool {
+        self.viewport_preferences.items_over_card_memory
+            == crate::viewport_preferences::ItemsOverMemory::DontShow
+    }
+
+    /// The boxed Instancer copies, unless their lists are still those of
+    /// an earlier frame (replica_boxes.rs `replays`).
+    fn add_box_copies(&mut self) {
+        if self.replica_boxes.replays(&self.box_lists_key()) {
+            return;
+        }
+        let scene = self.display_scene;
+        for item in self.sets.box_copies.iter().map(|&i| &scene.items[i]) {
+            let Some(rep) = operandi_core::replicator::copy_replicator(item.id) else {
+                continue;
+            };
+            if self.hides_stand_ins() && self.gpu_memory.stand_ins.contains(&item.id) {
+                continue;
+            }
+            if let Some(matrix) = self.orbit_items.matrix(scene, item.id) {
+                let color = self.box_colour_of(item.id);
+                self.replica_boxes
+                    .add(rep, item.mesh.bounds(), matrix, color);
+            }
+        }
+    }
+
+    /// Boxed item `id`'s colour.
+    fn box_colour_of(&self, id: u64) -> Color32 {
+        self.box_wire[usize::from(self.orbit_items.active.contains(&id))]
+    }
+
+    /// The rollover over a copy its batch draws (`add_instanced`): the only
+    /// part of such a copy drawn here.
+    fn add_hovered_member(&self, draw: &mut crate::gpu::WorldDraw) {
+        let scene = self.display_scene;
+        if let Some((id, ..)) = self.hover
+            && self.sets.instanced.members.contains(&id)
+            && let Some(item) = scene.item(id)
+            && let Some(matrix) = self.orbit_items.matrix(scene, id)
+        {
+            let group = crate::gpu::LookGroup::Inactive;
+            self.add_item_rollovers(draw, group, item, matrix, &None);
+        }
+    }
+
+    /// Every resident item's geometry, selection tint and rollover, but for
+    /// the Instancer copies a batch or a box list draws.
     fn add_items(
         &mut self,
         draw: &mut crate::gpu::WorldDraw,
@@ -554,7 +609,6 @@ impl<'a> WorldFrame<'a> {
         let display_scene = self.display_scene;
         let ctx = self.ctx;
         let view_started = self.view_started;
-        let resident = self.resident;
         let item_outline = self.item_outline;
         let &ItemPass {
             live,
@@ -570,30 +624,7 @@ impl<'a> WorldFrame<'a> {
         // so with everything selected a frame cost the square of the item
         // count (huge-scene B2).
         let selected = selected_set(selection);
-        // A mesh with every polygon hidden draws nothing and builds
-        // nothing: what it had built stays parked for Unhide
-        // (gpu_scene.rs `Resident::park`).
-        for item in display_scene
-            .items
-            .iter()
-            .filter(|i| resident.contains(&i.id) && !crate::gpu_scene::hidden_whole(i))
-        {
-            if self.instanced.members.contains(&item.id) {
-                // Drawn by its batch (`add_instanced`); only a polygon
-                // rollover over it is drawn here.
-                if self.hover.is_some_and(|h| h.0 == item.id)
-                    && let Some(matrix) = self.orbit_items.matrix(display_scene, item.id)
-                {
-                    self.add_item_rollovers(
-                        draw,
-                        crate::gpu::LookGroup::Inactive,
-                        item,
-                        matrix,
-                        &None,
-                    );
-                }
-                continue;
-            }
+        for item in self.walked() {
             let Some(matrix) = self.orbit_items.matrix(display_scene, item.id) else {
                 continue;
             };
@@ -726,7 +757,7 @@ impl<'a> WorldFrame<'a> {
             .viewport_gpu
             .as_ref()
             .is_some_and(|gpu| gpu.pulls_wire());
-        for batch in &self.instanced.batches {
+        for batch in &self.sets.instanced.batches {
             let item = &batch.item;
             if let Some(generation) = self.resident_cache.released(item.id)
                 && !self
@@ -860,28 +891,17 @@ impl<'a> WorldFrame<'a> {
         matrix: glam::DMat4,
         pass: &ItemPass,
     ) -> bool {
-        let boxed = self.boxed;
-        let box_wire = self.box_wire;
         let waiting_wire = self.waiting_wire;
         let muscle_wire = self.muscle_wire;
         let &ItemPass { remembered, .. } = pass;
-        if boxed.contains(&item.id) {
-            if self.viewport_preferences.items_over_card_memory
-                == crate::viewport_preferences::ItemsOverMemory::DontShow
-                && self.gpu_memory.stand_ins.contains(&item.id)
-            {
-                return true;
-            }
-            if let Some(rep) = operandi_core::replicator::copy_replicator(item.id) {
-                let color = box_colour(box_wire[&item.id]);
-                self.replica_boxes
-                    .add(rep, item.mesh.bounds(), matrix, color);
+        if self.sets.boxed.contains(&item.id) {
+            if self.hides_stand_ins() && self.gpu_memory.stand_ins.contains(&item.id) {
                 return true;
             }
             box_strokes(
                 item.mesh.bounds(),
                 matrix,
-                box_colour(box_wire[&item.id]),
+                self.box_colour_of(item.id),
                 &mut draw.overlay.edges,
             );
             return true;
@@ -1145,21 +1165,18 @@ impl<'a> WorldFrame<'a> {
         let radii = self.radii;
         let &ItemPass {
             live,
-            ref active_ids,
+            ref active_items,
             ..
         } = pass;
         let topology = draw.topology;
         let shows_vertex_selection = selection.mode == Mode::Vertex && self.selections_drawn;
-        for item in display_scene
-            .items
+        for item in active_items
             .iter()
+            .map(|&i| &display_scene.items[i])
             // A Static Mesh has no points to show or select (HS-13), and
             // reading them would open its packed form every frame.
             .filter(|i| {
-                active_ids.contains(&i.id)
-                    && resident.contains(&i.id)
-                    && !self.gpu_memory.unloaded(i.id)
-                    && !i.is_static_mesh()
+                resident.contains(&i.id) && !self.gpu_memory.unloaded(i.id) && !i.is_static_mesh()
             })
         {
             let Some(matrix) = self.orbit_items.matrix(display_scene, item.id) else {
@@ -1235,16 +1252,15 @@ impl<'a> WorldFrame<'a> {
         let display_scene = self.display_scene;
         let resident = self.resident;
         let selections_drawn = self.selections_drawn;
-        let active_ids = &pass.active_ids;
         let shows_selections = selections_drawn;
         // Edge mode: the active item's creased and selected edges,
         // depth-tested on the graphics card like the points (a CPU
         // hidden-line test needs the picking surface, which a drag
         // changes every frame). The pre-highlighted edge stays on
         // the CPU path below.
-        for item in display_scene.items.iter().filter(|i| {
+        let active = pass.active_items.iter().map(|&i| &display_scene.items[i]);
+        for item in active.filter(|i| {
             selection.mode == Mode::Edge
-                && active_ids.contains(&i.id)
                 && resident.contains(&i.id)
                 && !self.gpu_memory.unloaded(i.id)
         }) {

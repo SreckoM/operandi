@@ -15,7 +15,7 @@ pub(super) struct ProjectedItems<'a> {
     /// The picking surface, built on first use.
     pub surface_cell: &'a std::cell::OnceCell<std::sync::Arc<picking::Surface>>,
     /// Items the graphics card draws; they are left out here.
-    pub resident: &'a std::collections::BTreeSet<u64>,
+    pub resident: &'a operandi_core::fxhash::FxHashSet<u64>,
     /// Items whose Display Visible hides them (CP-D01).
     pub display_hidden: &'a std::collections::BTreeSet<u64>,
     /// Items that draw with the active look.
@@ -208,6 +208,21 @@ impl Operandi {
             .filter(|(id, _, _)| self.drop_drag.is_none_or(|d| d.source != *id))
     }
 
+    /// The shown items the graphics card doesn't draw (orbit_items.rs
+    /// `projected`), but for those unloaded to save its memory.
+    fn projected_items<'a>(
+        &self,
+        items: &ProjectedItems<'a>,
+    ) -> impl Iterator<Item = &'a operandi_core::Item> {
+        let all = &items.display_scene.items;
+        items
+            .orbit_items
+            .projected
+            .iter()
+            .map(move |&i| &all[i])
+            .filter(|i| !self.gpu_memory.unloaded(i.id))
+    }
+
     /// The front-facing polygons of the items the graphics card doesn't
     /// hold, each projected once.
     pub(super) fn projected_faces<'a>(&self, items: &ProjectedItems<'a>) -> Vec<ProjectedFace<'a>> {
@@ -215,24 +230,15 @@ impl Operandi {
             display_scene,
             r,
             surface_cell,
-            resident,
-            display_hidden,
             live_item,
             ..
         } = *items;
         let surface_cache = &self.surface_cache;
         let subdivision_cache = &self.subdivision_cache;
-        let shown = |i: &operandi_core::Item| {
-            i.visible && !display_hidden.contains(&i.id) && !self.show_meshes_hides(i)
-        };
         let (eye, _, _, forward) = self.camera.basis();
         let mut faces = Vec::new();
         let mut looks = self.resident_cache.face_looks();
-        for item in display_scene
-            .items
-            .iter()
-            .filter(|i| shown(i) && !resident.contains(&i.id) && !self.gpu_memory.unloaded(i.id))
-        {
+        for item in self.projected_items(items) {
             // This view's look for the item (view_display.rs); the
             // projected path colours each face the way the shader would
             // (display_shading.rs).
@@ -593,8 +599,6 @@ impl Operandi {
             display_scene,
             r,
             surface_cell,
-            resident,
-            display_hidden,
             active_now,
             ..
         } = *items;
@@ -608,19 +612,14 @@ impl Operandi {
         } = *marks;
         let surface_cache = &self.surface_cache;
         let subdivision_cache = &self.subdivision_cache;
-        let shown = |i: &operandi_core::Item| {
-            i.visible && !display_hidden.contains(&i.id) && !self.show_meshes_hides(i)
-        };
         let shading = self.face_shading();
         let mut looks = self.resident_cache.face_looks();
         // N09: every selected item shows selected in Item mode, not
         // only the primary (a set: one lookup per face).
-        for item in display_scene.items.iter().filter(|i| {
-            shown(i)
-                && !resident.contains(&i.id)
-                && !self.gpu_memory.unloaded(i.id)
-                && operandi_core::subdivision::slot_has_smooth(&i.mesh)
-        }) {
+        for item in self
+            .projected_items(items)
+            .filter(|i| operandi_core::subdivision::slot_has_smooth(&i.mesh))
+        {
             let Some(look) = items.orbit_items.look(item.id) else {
                 continue;
             };

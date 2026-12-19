@@ -5483,7 +5483,7 @@ impl Resident {
     pub fn park<'a>(
         &mut self,
         items: impl Iterator<Item = &'a Item>,
-        shown: &BTreeSet<u64>,
+        shown: &operandi_core::fxhash::FxHashSet<u64>,
         room: bool,
     ) -> &BTreeSet<u64> {
         let mut parked = std::mem::take(&mut self.parked);
@@ -5524,7 +5524,7 @@ impl Resident {
     }
 
     /// Forget items no longer drawn, but for the parked ones (`park`).
-    pub fn retain(&mut self, live: &BTreeSet<u64>) {
+    pub fn retain(&mut self, live: &operandi_core::fxhash::FxHashSet<u64>) {
         if !self.parked.is_empty() {
             let parked = std::mem::take(&mut self.parked);
             let users = &mut self.pool_users;
@@ -8750,13 +8750,17 @@ mod tests {
     fn a_hidden_item_stays_built_while_there_is_room() {
         let item = box_and_moved().0;
         let scene = [item.clone()];
-        let (shown, nobody) = (BTreeSet::from([item.id]), BTreeSet::new());
+        let (shown, nobody) = ([item.id].into_iter().collect(), Default::default());
         let mut resident = Resident::default();
         drawn(&mut resident, &item);
         // Shown: nothing is parked.
         assert!(resident.park(scene.iter(), &shown, true).is_empty());
         // Its eye goes off: parked, and `retain` keeps it.
-        assert_eq!(resident.park(scene.iter(), &nobody, true), &shown);
+        assert!(
+            resident
+                .park(scene.iter(), &nobody, true)
+                .contains(&item.id)
+        );
         resident.retain(&nobody);
         assert!(resident.holds(item.id) && resident.parked(item.id));
         // Shown again: the same geometry, nothing built.
