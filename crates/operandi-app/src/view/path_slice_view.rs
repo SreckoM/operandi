@@ -187,6 +187,15 @@ impl Operandi {
                 })
             }
             Tool::AxisSlice => {
+                // AXR-02/06/07: a press starts the tool. A plain click cuts
+                // at the remembered values; a drag carries on from the
+                // remembered Offset.
+                if !p.slice.axis_slice.started {
+                    p.slice.axis_slice.started = true;
+                    if !self.slice_publish(p.clone()) {
+                        return None;
+                    }
+                }
                 let (_, right, up, _) = self.camera.basis();
                 let right = nearest_axis(right, None);
                 let up = nearest_axis(up, Some(right.0));
@@ -454,6 +463,11 @@ impl Operandi {
             }
             Tool::AxisSlice => {
                 let o = &p.slice.axis_slice;
+                // Planes only once a click or drag has cut them (#1694):
+                // before that, Drop keeps nothing, so none are drawn.
+                if !o.started {
+                    return;
+                }
                 let Some((lo, hi)) = self.axis_slice_box() else {
                     return;
                 };
