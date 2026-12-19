@@ -9,7 +9,9 @@
 //! defaults are provisional (PHYS-Q21).
 use crate::*;
 use operandi_core::physics_commands::PhysicsCommand;
-use operandi_core::physics_smoke::{DomainEdit, SmokeDomain, SmokeSource, SourceEdit};
+use operandi_core::physics_smoke::{
+    DomainEdit, MAX_CFL, MAX_SUBSTEPS, MIN_CFL, SmokeDomain, SmokeSource, SourceEdit,
+};
 use operandi_core::physics_smoke_commands::SmokeCommand;
 
 /// The Properties tab of a Smoke Domain.
@@ -169,7 +171,8 @@ fn distance(ui: &mut Ui, label: &str, value: &mut f64, range: (f64, f64), tip: &
     });
 }
 
-/// Enable, Solver, Voxel Size, Size, Grow, Substeps.
+/// Enable, Solver, Voxel Size, Size, Grow, Substeps, Max Substeps, CFL
+/// Number.
 fn domain_rows(ui: &mut Ui, id: u64, next: &mut SmokeDomain, solvers: &[(Option<u64>, String)]) {
     crate::option_row::check(ui, "Enable", &mut next.enabled)
         .on_hover_text("Off leaves the domain empty without simulating it");
@@ -218,6 +221,30 @@ fn domain_rows(ui: &mut Ui, id: u64, next: &mut SmokeDomain, solvers: &[(Option<
         "The fewest steps per frame",
     );
     next.substeps = steps.round() as u32;
+    // The fewest steps are never more than the most (as `DomainEdit` has it).
+    next.max_substeps = next.max_substeps.max(next.substeps);
+    let mut most = f64::from(next.max_substeps);
+    number(
+        ui,
+        "Max Substeps",
+        &mut most,
+        1.0,
+        (1.0, f64::from(MAX_SUBSTEPS)),
+        "",
+        "The most steps per frame, however fast the air: fewer is faster, more is finer",
+    );
+    next.max_substeps = most.round() as u32;
+    next.substeps = next.substeps.min(next.max_substeps);
+    number(
+        ui,
+        "CFL Number",
+        &mut next.cfl,
+        0.1,
+        (MIN_CFL, MAX_CFL),
+        "",
+        "Fast air takes more steps, up to Max Substeps: none moves it further \
+         than this many voxels. Higher is faster and coarser",
+    );
 }
 
 /// Buoyancy, Weight, Fade, Cooling, Swirl, Collide, Closed Floor.
@@ -415,6 +442,8 @@ fn domain_change(old: &SmokeDomain, new: &SmokeDomain) -> Option<DomainEdit> {
         (old.voxel_size != new.voxel_size).then_some(DomainEdit::VoxelSize(new.voxel_size)),
         (old.size != new.size).then_some(DomainEdit::Size(new.size)),
         (old.substeps != new.substeps).then_some(DomainEdit::Substeps(new.substeps)),
+        (old.max_substeps != new.max_substeps).then_some(DomainEdit::MaxSubsteps(new.max_substeps)),
+        (old.cfl != new.cfl).then_some(DomainEdit::Cfl(new.cfl)),
         (old.buoyancy != new.buoyancy).then_some(DomainEdit::Buoyancy(new.buoyancy)),
         (old.weight != new.weight).then_some(DomainEdit::Weight(new.weight)),
         (old.fade != new.fade).then_some(DomainEdit::Fade(new.fade)),

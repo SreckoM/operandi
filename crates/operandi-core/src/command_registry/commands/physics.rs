@@ -91,12 +91,12 @@ const CONTINUUM_SET_ARGS: &[JsonArg] = &[
     jreq(
         "attr",
         "string",
-        "enable, solver, type, preset, resolution, domainMargin, domain, grow, velocity, gravityScale, collide, pushBodies, friction, frictionAngle, cohesion, stiffness, density, poissonRatio, criticalCompression, criticalStretch, hardening, bulkModulus, viscosity, splash, noSlip, openTop, apic, reseed, surfaceTension, narrowBand, method or iterations.",
+        "enable, solver, type, preset, resolution, domainMargin, domain, grow, velocity, gravityScale, collide, pushBodies, friction, frictionAngle, cohesion, stiffness, density, poissonRatio, criticalCompression, criticalStretch, hardening, bulkModulus, viscosity, splash, noSlip, openTop, apic, reseed, surfaceTension, narrowBand, cfl, maxSubsteps, method or iterations.",
     ),
     jreq(
         "value",
         "any",
-        "The new value: a number, on/off, a type word, [x, y, z] (velocity), auto or [minX, minY, minZ, maxX, maxY, maxZ] (domain), or an item id (solver; none for the first). SI units: resolution and domainMargin m, frictionAngle degrees, cohesion and stiffness Pa (0 the material's own), density kg/m³ (0 the material's own), poissonRatio 0 to 0.49, criticalCompression and criticalStretch shares of 1 (snow), hardening (snow), bulkModulus Pa (slurry) (these five: own for the type's own value), viscosity Pa·s, surfaceTension N/m; splash 0 calm to 1 lively; narrowBand 0 (off) or 2 to 16 voxels; method mls or positionBased (sand, snow, soil, slurry); iterations 1 to 64 (positionBased). preset fills the type and every material value: drySand, gravel, fineSand, packedSnow, powderSnow, wetSnow, crustySnow, dampSoil, wetSand, clay, slurry, mud, honey or water.",
+        "The new value: a number, on/off, a type word, [x, y, z] (velocity), auto or [minX, minY, minZ, maxX, maxY, maxZ] (domain), or an item id (solver; none for the first). SI units: resolution and domainMargin m, frictionAngle degrees, cohesion and stiffness Pa (0 the material's own), density kg/m³ (0 the material's own), poissonRatio 0 to 0.49, criticalCompression and criticalStretch shares of 1 (snow), hardening (snow), bulkModulus Pa (slurry) (these five: own for the type's own value), viscosity Pa·s, surfaceTension N/m; splash 0 calm to 1 lively; narrowBand 0 (off) or 2 to 16 voxels; cfl 0.5 to 16 voxels a step and maxSubsteps 1 to 64 steps a frame (liquid); method mls or positionBased (sand, snow, soil, slurry); iterations 1 to 64 (positionBased). preset fills the type and every material value: drySand, gravel, fineSand, packedSnow, powderSnow, wetSnow, crustySnow, dampSoil, wetSand, clay, slurry, mud, honey or water.",
     ),
     ITEM,
 ];
@@ -130,12 +130,12 @@ const SMOKE_SET_ARGS: &[JsonArg] = &[
     jreq(
         "attr",
         "string",
-        "enable, solver, voxelSize, size, buoyancy, weight, fade, cooling, swirl, collide, closedFloor, grow, ignition, burnRate, flameHeat, flameSmoke or substeps.",
+        "enable, solver, voxelSize, size, buoyancy, weight, fade, cooling, swirl, collide, closedFloor, grow, ignition, burnRate, flameHeat, flameSmoke, substeps, cfl or maxSubsteps.",
     ),
     jreq(
         "value",
         "any",
-        "The new value: a number, on/off, [x, y, z] (size, m), or an item id (solver; none for the first). voxelSize m; buoyancy m/s² per kelvin; weight m/s² per density; fade and cooling share lost per second; ignition and flameHeat kelvin.",
+        "The new value: a number, on/off, [x, y, z] (size, m), or an item id (solver; none for the first). voxelSize m; buoyancy m/s² per kelvin; weight m/s² per density; fade and cooling share lost per second; ignition and flameHeat kelvin; substeps the fewest and maxSubsteps the most steps a frame (1 to 64); cfl 0.5 to 16 voxels a step.",
     ),
     ITEM,
 ];

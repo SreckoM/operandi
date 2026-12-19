@@ -60,6 +60,25 @@ impl Boundary<'_> {
     }
 }
 
+/// The voxels below and above face `face` across `axis` (`None` beyond
+/// the domain), as [`for_each_face`] hands them out.
+pub(crate) fn face_sides(d: &Dims, axis: usize, face: usize) -> (Option<usize>, Option<usize>) {
+    let size = d.face_size(axis);
+    let ijk = [
+        face % size[0],
+        (face / size[0]) % size[1],
+        face / (size[0] * size[1]),
+    ];
+    let at = ijk[axis];
+    let mut cell = ijk;
+    let upper = (at < d.n[axis]).then(|| d.cell(cell[0], cell[1], cell[2]));
+    let lower = (at > 0).then(|| {
+        cell[axis] = at - 1;
+        d.cell(cell[0], cell[1], cell[2])
+    });
+    (lower, upper)
+}
+
 /// Calls `visit(face, lower, upper)` for every face across `axis`, with
 /// the voxels on either side (`None` beyond the domain), in face order.
 pub(crate) fn for_each_face(

@@ -77,11 +77,17 @@ fn simulated(kind: &str) -> (Editor, u64) {
             "operandi.physics.continuum.set item:{block} attr:domain value:[-0.6,0,-0.6,0.6,1.4,0.6]"
         ),
     );
-    // Pushing bodies would need a newer file.
-    ok(
-        &mut e,
-        &format!("operandi.physics.continuum.set item:{block} attr:pushBodies value:off"),
-    );
+    // Pushing bodies and a liquid's capped steps would need a newer file.
+    for old in [
+        "pushBodies value:off",
+        "cfl value:2",
+        "maxSubsteps value:64",
+    ] {
+        ok(
+            &mut e,
+            &format!("operandi.physics.continuum.set item:{block} attr:{old}"),
+        );
+    }
     ok(&mut e, "operandi.physics.simulate frame:12");
     (e, block)
 }
@@ -248,6 +254,10 @@ fn liquid_quality_settings_run_and_a_narrow_band_shows_whole() {
         "attr:apic value:off",
         "attr:surfaceTension value:0.073",
         "attr:narrowBand value:2",
+        // Pushing bodies and capped steps would need a newer file.
+        "attr:pushBodies value:off",
+        "attr:cfl value:2",
+        "attr:maxSubsteps value:64",
     ] {
         ok(
             &mut e,

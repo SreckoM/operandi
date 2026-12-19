@@ -303,7 +303,7 @@ fn ng459_layout_and_unplugged_steps_are_saved_with_the_scene() {
     let bytes = persistence::encode(&e.scene).unwrap();
     let doc: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
     if !doc.is_null() {
-        assert_eq!(doc["version"], 157);
+        assert_eq!(doc["version"], 159);
     }
     let scene = persistence::decode(&bytes).unwrap();
     let reopened = Editor {

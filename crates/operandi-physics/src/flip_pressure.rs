@@ -24,6 +24,13 @@
 //!   Density Projection for Volume Conserving Liquids", in its simplest
 //!   form: a target divergence).
 //!
+//! * **Bodies the liquid pushes** (optional, `flip_couple.rs`; Batty,
+//!   Bertails and Bridson 2007, section 4): such a body's velocity is
+//!   solved together with the pressure. What the pressure on its covered
+//!   faces does to it within the step counts in every voxel's flow, which
+//!   adds a low-rank term per body to the system, so even a light body
+//!   in heavy liquid stays stable.
+//!
 //! The system stays symmetric and positive, solved by conjugate gradients
 //! with a modified incomplete Cholesky preconditioner (MIC(0), Bridson and
 //! Müller-Fischer's 2007 course notes) per slab of [`SLAB_LAYERS`] Z
@@ -44,6 +51,8 @@ use crate::smoke_advect::{Dims, par_map};
 const SLAB_LAYERS: usize = 8;
 /// Voxels per block of a sum.
 const SUM_BLOCK: usize = 4096;
+/// kg/m³: what a floater weighs against (water, as for the forces).
+const LIQUID_DENSITY: f64 = 1000.0;
 /// MIC(0)'s tuning and safety, as for the smoke.
 const MIC_TUNING: f64 = 0.97;
 const MIC_SAFETY: f64 = 0.25;
@@ -73,6 +82,59 @@ pub(crate) struct LiquidBoundary<'a> {
     pub surface_pressure: Option<&'a [f32]>,
     /// Extra outflow to aim for per voxel, m/s (the volume correction).
     pub target: Option<&'a [f32]>,
+    /// The bodies the liquid pushes; their velocity in `solid_velocity`
+    /// is the one before the pressure acts.
+    pub floaters: &'a [Floater],
+}
+
+/// A body the liquid pushes, as the projection sees it.
+pub(crate) struct Floater {
+    /// Per voxel with a face the body covers: what the body's velocity
+    /// (linear, then angular about its centre of mass) adds to the voxel's
+    /// weighted outflow. Voxel order.
+    pub rows: Vec<(u32, [f64; 6])>,
+    /// What an impulse (linear, then its moment about the centre of mass)
+    /// changes of that velocity: the inverse of its mass and inertia.
+    /// All zero for a body that takes the pressure without giving way.
+    pub light: [[f64; 6]; 6],
+}
+
+impl Floater {
+    /// The pressure's pull on the body, summed over its voxels: an
+    /// impulse (and moment) once times the liquid's density and a face's
+    /// area.
+    fn pull(&self, p: &[f64], unknown: &[bool]) -> [f64; 6] {
+        let mut sum = [0.0f64; 6];
+        for (c, row) in &self.rows {
+            let c = *c as usize;
+            if unknown[c] {
+                for (s, r) in sum.iter_mut().zip(row) {
+                    *s += r * p[c];
+                }
+            }
+        }
+        sum
+    }
+
+    /// The body's change of velocity for a pull, per unit of `scale`.
+    fn gives(&self, pull: [f64; 6]) -> [f64; 6] {
+        self.light
+            .map(|row| row.iter().zip(&pull).map(|(l, g)| l * g).sum())
+    }
+}
+
+/// What a projection did besides changing the velocity.
+pub(crate) struct Projected {
+    /// Conjugate gradient iterations taken.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub iterations: u32,
+    /// Per floater, the impulse the pressure gave it and its moment about
+    /// the centre of mass (N·s and N·m·s).
+    pub impulses: Vec<[f64; 6]>,
+    /// The pressure per voxel (folded, as solved) and which voxels have
+    /// one; only kept with floaters.
+    pub pressure: Vec<f64>,
+    pub unknown: Vec<bool>,
 }
 
 /// A face's index in its axis's face grid, from the voxel below it.
@@ -146,7 +208,7 @@ fn open_share(d: &Dims, b: &LiquidBoundary, ijk: [usize; 3], axis: usize, up: bo
 }
 
 /// The weighted Poisson system over the liquid voxels.
-struct System {
+struct System<'a> {
     unknown: Vec<bool>,
     diag: Vec<f64>,
     /// Per voxel, the weight of its link to the next voxel along x, y and
@@ -156,6 +218,10 @@ struct System {
     stride: [usize; 3],
     /// Some voxel touches air or an open wall, so the pressure is pinned.
     pinned: bool,
+    /// The bodies whose velocity is solved along, and a voxel of liquid's
+    /// mass, kg: with it a floater's `light` is in the system's units.
+    floaters: &'a [Floater],
+    voxel_mass: f64,
 }
 
 /// The weighted outflow of voxel `c`: each face's velocity counted by its
@@ -181,8 +247,8 @@ fn outflow(d: &Dims, vel: &Faces, b: &LiquidBoundary, ijk: [usize; 3]) -> f64 {
     out
 }
 
-impl System {
-    fn new(d: &Dims, vel: &Faces, b: &LiquidBoundary) -> System {
+impl<'a> System<'a> {
+    fn new(d: &Dims, vel: &Faces, b: &LiquidBoundary<'a>) -> System<'a> {
         let n = d.n;
         let stride = [1, n[0], n[0] * n[1]];
         let dx = f64::from(d.dx);
@@ -234,6 +300,8 @@ impl System {
             unknown,
             stride,
             pinned,
+            floaters: b.floaters,
+            voxel_mass: LIQUID_DENSITY * dx * dx * dx,
         };
         // A link to a voxel that got no unknown (shut all round) is no link.
         for (c, (link, diag)) in sys.link.iter_mut().zip(sys.diag.iter_mut()).enumerate() {
@@ -291,6 +359,19 @@ impl System {
                 *o = sum;
             }
         });
+        // A floater gives way to the pressure on it, which lets liquid
+        // out of (or into) every voxel it covers a face of. One thread, in
+        // voxel order: the same bits anywhere.
+        for f in self.floaters {
+            let gives = f.gives(f.pull(s, &self.unknown));
+            for (c, row) in &f.rows {
+                let c = *c as usize;
+                if self.unknown[c] {
+                    let flow: f64 = row.iter().zip(&gives).map(|(r, g)| r * g).sum();
+                    out[c] += self.voxel_mass * flow;
+                }
+            }
+        }
     }
 
     fn slab(&self) -> usize {
@@ -544,19 +625,23 @@ pub(crate) fn volume_targets(
 
 /// Makes the liquid's velocity divergence-free (up to the volume
 /// correction's targets): solves for the pressure and takes its gradient
-/// off every open face next to liquid. Returns the iterations taken.
+/// off every open face next to liquid. The faces a floater covers keep
+/// the velocity it had; the impulse it took is handed back.
 pub(crate) fn project_liquid(
     d: &Dims,
     vel: &mut Faces,
     b: &LiquidBoundary,
     iterations: u32,
     tolerance: f32,
-) -> u32 {
+) -> Projected {
     enforce_shut(vel, b.open, b.solid_velocity);
     let mut sys = System::new(d, vel, b);
-    if !sys.pinned {
+    let gives_way = |f: &Floater| f.light.iter().flatten().any(|l| *l != 0.0);
+    if !sys.pinned && !b.floaters.iter().any(gives_way) {
         // Liquid filling a closed box: the pressure is free up to a
         // constant, and only a right-hand side summing to zero is solvable.
+        // (A body that gives way sets the level itself: the pressure
+        // rises until the body has made room.)
         let count = sys.unknown.iter().filter(|&&k| k).count().max(1) as f64;
         let mean = sys.rhs.iter().sum::<f64>() / count;
         for (r, &k) in sys.rhs.iter_mut().zip(&sys.unknown) {
@@ -568,7 +653,24 @@ pub(crate) fn project_liquid(
     let mut p = vec![0.0f64; d.cells()];
     let taken = solve(&sys, &mut p, iterations, f64::from(tolerance));
     subtract_gradient(d, vel, b, &sys.unknown, &p);
-    taken
+    // Folded pressure times density is pressure times the step; times a
+    // face's area it is an impulse.
+    let area = face_impulse(d.dx);
+    let impulses = (b.floaters.iter())
+        .map(|f| f.pull(&p, &sys.unknown).map(|v| v * area))
+        .collect();
+    let keep = !b.floaters.is_empty();
+    Projected {
+        iterations: taken,
+        impulses,
+        pressure: if keep { p } else { Vec::new() },
+        unknown: if keep { sys.unknown } else { Vec::new() },
+    }
+}
+
+/// An impulse per unit of folded pressure on one face of a grid of `dx`.
+pub(crate) fn face_impulse(dx: f32) -> f64 {
+    LIQUID_DENSITY * f64::from(dx) * f64::from(dx)
 }
 
 /// Takes the pressure's gradient off the open faces with an unknown on at
@@ -696,11 +798,78 @@ mod tests {
             closed: [true; 6],
             surface_pressure: None,
             target: None,
+            floaters: &[],
         };
         project_liquid(&d, &mut vel, &b, 500, 1.0e-9);
         let worst = liquid_outflow(&d, &vel, &b)
             .iter()
             .fold(0.0f64, |m, v| m.max(v.abs()));
         assert!(worst < 1.0e-4, "{worst}");
+    }
+
+    /// A light piston coming down on a column of liquid that has nowhere
+    /// to go: the pressure takes all of its momentum, and the solve still
+    /// converges with a body much lighter than the liquid.
+    #[test]
+    fn a_full_column_stops_a_piston() {
+        let d = Dims {
+            n: [3, 6, 3],
+            dx: 0.1,
+            origin: [0.0; 3],
+        };
+        const TOP: usize = 4;
+        let liquid: Vec<bool> = (0..d.cells()).map(|c| (c / 3) % 6 < TOP).collect();
+        let phi: Vec<f32> = (0..d.cells())
+            .map(|c| if liquid[c] { -0.05 } else { 0.05 })
+            .collect();
+        let mut open: Faces = [0, 1, 2].map(|a| vec![1.0f32; d.face_size(a).iter().product()]);
+        let zero: Faces = [0, 1, 2].map(|a| vec![0.0f32; d.face_size(a).iter().product()]);
+        let mut solid_velocity = zero.clone();
+        let mut rows = Vec::new();
+        for axis in 0..3 {
+            let s = d.face_size(axis);
+            for (f, w) in open[axis].iter_mut().enumerate() {
+                let ijk = [f % s[0], (f / s[0]) % s[1], f / (s[0] * s[1])];
+                if ijk[axis] == 0 || ijk[axis] == d.n[axis] {
+                    *w = 0.0;
+                }
+                if axis == 1 && ijk[1] == TOP {
+                    // The piston's face, coming down at 1 m/s.
+                    *w = 0.0;
+                    solid_velocity[1][f] = -1.0;
+                    let below = d.cell(ijk[0], TOP - 1, ijk[2]) as u32;
+                    rows.push((below, [0.0, 1.0, 0.0, 0.0, 0.0, 0.0]));
+                }
+            }
+        }
+        rows.sort_by_key(|r| r.0);
+        const MASS: f64 = 5.0; // the liquid is 36 kg
+        let mut light = [[0.0f64; 6]; 6];
+        for (a, row) in light.iter_mut().enumerate().take(3) {
+            row[a] = 1.0 / MASS;
+        }
+        let floaters = [Floater { rows, light }];
+        let mut vel = zero.clone();
+        let b = LiquidBoundary {
+            liquid: &liquid,
+            phi: &phi,
+            open: &open,
+            solid_velocity: &solid_velocity,
+            closed: [true; 6],
+            surface_pressure: None,
+            target: None,
+            floaters: &floaters,
+        };
+        let done = project_liquid(&d, &mut vel, &b, 500, 1.0e-9);
+        assert!(done.iterations < 100, "{}", done.iterations);
+        let push = done.impulses[0];
+        assert!((push[1] - MASS).abs() < 1.0e-3 * MASS, "{push:?}");
+        assert!(push[0].abs() + push[2].abs() < 1.0e-6, "{push:?}");
+        // The liquid itself has nowhere to go (the piston's own faces
+        // keep the velocity it came with).
+        let fastest = (vel.iter().flatten().zip(open.iter().flatten()))
+            .filter(|(_, w)| **w > 0.0)
+            .fold(0.0f32, |m, (v, _)| m.max(v.abs()));
+        assert!(fastest < 1.0e-3, "{fastest}");
     }
 }

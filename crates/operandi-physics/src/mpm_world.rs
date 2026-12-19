@@ -60,7 +60,7 @@ use crate::smoke::GROW_REACH;
 mod gpu;
 
 #[path = "mpm_couple.rs"]
-mod couple;
+pub(crate) mod couple;
 use couple::Carried;
 pub(crate) use couple::{Meeting, find_supports};
 pub use couple::{Mover, Pushed};

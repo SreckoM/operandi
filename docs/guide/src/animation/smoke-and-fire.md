@@ -23,6 +23,8 @@ A mesh source emits from a thin shell around its surface (**Thickness**). A loca
 - **Size**: the box is X and Z wide around the item, and Y high upward from it. Move the item to move the box. Scaling the item makes the box bigger too (Size times the scale) without stretching the smoke; turning the item doesn't turn the box.
 - **Grow**: on, the box is only where the air starts. It grows with the smoke past its open sides, and a source may stand outside it. The box around all the smoke can grow to 256 × 256 × 256 voxels; past that, smoke that reaches its edge is gone. Off, the box stays as it is and smoke that leaves it is gone. Domains from scenes saved before this setting have it off.
 - **Substeps**: the fewest steps per frame. The solver takes more on its own when the air moves fast.
+- **Max Substeps** (4 by default): the most steps per frame, however fast the air, from 1 to 64. Fewer is faster; more follows fast smoke more finely.
+- **CFL Number** (4 by default): fast air takes more steps, up to Max Substeps, so that no step moves it further than this many voxels (0.5 to 16). Higher is faster and coarser. Domains from scenes saved before these two settings keep 2 and 64, and with them their look and their speed; set 4 and 4 to make fast fire and smoke up to twice as fast.
 
 **Air**
 - **Buoyancy**: how fast hot air rises.

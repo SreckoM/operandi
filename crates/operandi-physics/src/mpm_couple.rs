@@ -149,7 +149,7 @@ const GRIP_ROUNDS: usize = 4;
 const SUPPORT_ROUNDS: usize = 8;
 
 /// A mover while the material steps through a frame.
-pub(super) struct Carried {
+pub(crate) struct Carried {
     mover: Mover,
     /// Centre of mass, velocities and the first member's turn at the
     /// start of the frame.
@@ -173,6 +173,11 @@ pub(super) struct Carried {
     wakes_at: f32,
     /// Impulse handed on at each of the mover's supports.
     loads: Vec<f32>,
+    /// Whether a push off its supports first has to take the solver's
+    /// own press off them (liquid: what rests on the floor lifts only
+    /// when the water carries more than its weight). Sand never lifts,
+    /// so it doesn't ask.
+    unloads: bool,
 }
 
 /// A grid node or a material point inside a carried body.
@@ -241,6 +246,7 @@ impl Carried {
             impulse: Vector::ZERO,
             wakes_at,
             loads: vec![0.0; mover.supports.len()],
+            unloads: false,
             mover,
         })
     }
@@ -371,6 +377,27 @@ impl Carried {
             .collect();
         let lin = sys.lin.x_axis.x + sys.lin.y_axis.y + sys.lin.z_axis.z;
         let hold = SUPPORT_STIFFNESS * lin / 3.0;
+        // With `unloads`, the solver's own press on the supports (which
+        // the path has in it) is taken off first and they hold anew what
+        // it takes: however the solver shared a body's weight out among
+        // its supports, a push lifts the body only when it beats all of
+        // it. Their loads are then the change from the solver's.
+        let press: Vec<f32> = (supports.iter())
+            .map(|s| {
+                if self.unloads {
+                    s.force.max(0.0) * dt
+                } else {
+                    0.0
+                }
+            })
+            .collect();
+        let (mut push, mut spin) = (push, spin);
+        for ((s, &(arm, _)), &press) in supports.iter().zip(&limits).zip(&press) {
+            if press > 0.0 {
+                push += s.normal * press;
+                spin += arm.cross(s.normal) * press;
+            }
+        }
         let mut active = vec![false; supports.len()];
         let mut best = None;
         for _ in 0..SUPPORT_ROUNDS {
@@ -391,8 +418,8 @@ impl Carried {
             let over: Vec<f32> = (supports.iter().zip(&limits))
                 .map(|(s, &(arm, limit))| (v + w.cross(arm)).dot(s.normal) - limit)
                 .collect();
-            let loads = (over.iter().zip(&active))
-                .map(|(o, a)| if *a { (hold * o).max(0.0) } else { 0.0 })
+            let loads = (over.iter().zip(&active).zip(&press))
+                .map(|((o, a), p)| if *a { (hold * o).max(0.0) - p } else { 0.0 - p })
                 .collect();
             best = Some((v, w, loads));
             let next: Vec<bool> = over.iter().map(|o| *o > 0.0).collect();
@@ -423,7 +450,7 @@ impl Carried {
 impl MpmWorld {
     /// The impulse in a frame that wakes `m`.
     fn wakes_at(&self, m: &Mover) -> f32 {
-        WAKE_SHARE * m.mass * self.gravity.length() * self.frame_seconds
+        wake_impulse(m, self.gravity.length(), self.frame_seconds)
     }
 
     /// The movers near `points`, which the material may reach this frame.
@@ -584,35 +611,113 @@ impl MpmWorld {
     /// What the frame did to the carried bodies and, through them, to the
     /// movers they lean on.
     pub(super) fn pushes(&self, carried: &[Carried], movers: &[Mover]) -> Vec<Pushed> {
-        let mut out: Vec<Pushed> = (carried.iter()).filter_map(Carried::pushed).collect();
-        for c in carried {
-            for (s, &load) in c.mover.supports.iter().zip(&c.loads) {
-                let Some(m) = movers.iter().find(|m| m.members.contains(&s.other)) else {
-                    continue;
-                };
-                if load <= 0.0 || (m.asleep && load <= self.wakes_at(m)) {
-                    continue;
-                }
-                let push = s.normal * load;
-                let linear = push / m.mass;
-                let angular = m.inertia.inverse() * (s.at - m.com).cross(push);
-                if linear.is_finite() && angular.is_finite() {
-                    out.push(Pushed {
-                        body: m.members[0],
-                        shift: Vector::ZERO,
-                        turn: Rotation::IDENTITY,
-                        linear,
-                        angular,
-                    });
-                }
-            }
-        }
-        out
+        pushes(carried, movers, |m| self.wakes_at(m))
     }
 }
 
+/// What a frame did to the carried bodies and, through them, to the movers
+/// they lean on. `wakes_at`: the impulse in a frame that wakes a mover.
+pub(crate) fn pushes(
+    carried: &[Carried],
+    movers: &[Mover],
+    wakes_at: impl Fn(&Mover) -> f32,
+) -> Vec<Pushed> {
+    let mut out: Vec<Pushed> = (carried.iter()).filter_map(Carried::pushed).collect();
+    for c in carried {
+        for (s, &load) in c.mover.supports.iter().zip(&c.loads) {
+            let Some(m) = movers.iter().find(|m| m.members.contains(&s.other)) else {
+                continue;
+            };
+            if load <= 0.0 || (m.asleep && load <= wakes_at(m)) {
+                continue;
+            }
+            let push = s.normal * load;
+            let linear = push / m.mass;
+            let angular = m.inertia.inverse() * (s.at - m.com).cross(push);
+            if linear.is_finite() && angular.is_finite() {
+                out.push(Pushed {
+                    body: m.members[0],
+                    shift: Vector::ZERO,
+                    turn: Rotation::IDENTITY,
+                    linear,
+                    angular,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// What the liquid needs of a carried body (`flip_couple.rs`): the same
+/// path, supports and waking as for sand, with the liquid's pressure in
+/// place of the grid nodes' collisions.
+impl Carried {
+    /// `mover` at the start of the frame from `before` to `now`, or `None`
+    /// when one of them doesn't have it. `wakes_at`: the impulse in a frame
+    /// that wakes it.
+    pub(crate) fn begin(
+        mover: Mover,
+        states: (&FrameState, &FrameState),
+        seconds: f32,
+        wakes_at: f32,
+    ) -> Option<Carried> {
+        let mut c = Carried::new(mover, states, seconds, wakes_at)?;
+        c.unloads = true;
+        Some(c)
+    }
+
+    pub(crate) fn mover(&self) -> &Mover {
+        &self.mover
+    }
+
+    /// Where it is `t` through the frame: its centre of mass, the turn
+    /// since the frame's start and its velocities. From here on the body
+    /// moves like that until it is pushed.
+    pub(crate) fn at(&mut self, t: f32, seconds: f32) -> (Vector, Rotation, Vector, Vector) {
+        let (com, linear, angular) = self.motion(t, seconds);
+        let turn = self.turn * turned(Rotation::IDENTITY, self.turn_path * t);
+        (self.v, self.w) = (linear, angular);
+        (com, turn, linear, angular)
+    }
+
+    /// Its centre of mass at the start of the frame.
+    pub(crate) fn start(&self) -> Vector {
+        self.com
+    }
+
+    /// How it moves right now.
+    pub(crate) fn velocity(&self) -> (Vector, Vector) {
+        (self.v, self.w)
+    }
+
+    /// Takes an impulse `push` with moment `spin` about the centre of mass
+    /// over `dt` seconds; what it rests on holds it.
+    pub(crate) fn take_push(&mut self, push: Vector, spin: Vector, dt: f32) {
+        self.take(push, spin, dt);
+    }
+
+    /// What the material has changed of its velocity so far (linear,
+    /// angular).
+    pub(crate) fn changed(&self) -> (Vector, Vector) {
+        (self.dv, self.dw)
+    }
+
+    /// Moves it off the solver's path at `linear` m/s and `angular` rad/s
+    /// for `dt` seconds.
+    pub(crate) fn move_by(&mut self, linear: Vector, angular: Vector, dt: f32) {
+        self.shift += linear * dt;
+        self.turn = turned(self.turn, angular * dt);
+    }
+}
+
+/// The impulse in a frame of `seconds` that wakes `m` under `gravity`
+/// m/s².
+pub(crate) fn wake_impulse(m: &Mover, gravity: f32, seconds: f32) -> f32 {
+    WAKE_SHARE * m.mass * gravity * seconds
+}
+
 /// The bodies after `pushes`, as the next material meets them.
-pub(super) fn move_on(pushes: &[Pushed], movers: &mut [Mover], now: &mut FrameState) {
+pub(crate) fn move_on(pushes: &[Pushed], movers: &mut [Mover], now: &mut FrameState) {
     for p in pushes {
         let Some(m) = movers.iter_mut().find(|m| m.members[0] == p.body) else {
             continue;

@@ -77,7 +77,7 @@ fn spin_kept(desc: FlipDesc, rate: f32, frames: i32) -> f64 {
     }
     let before = spin(&particles[0]);
     for frame in 2..=frames + 1 {
-        world.step(&mut particles, &state, &state, frame);
+        world.step(&mut particles, (&state, &state), Vec::new(), frame);
     }
     spin(&particles[0]) / before
 }
@@ -105,7 +105,7 @@ fn sheet_holes(keep: bool, frames: i32) -> (usize, usize) {
         *v = [RATE * r[0], -2.0 * RATE * r[1], RATE * r[2]];
     }
     for frame in 2..=frames + 1 {
-        world.step(&mut particles, &state, &state, frame);
+        world.step(&mut particles, (&state, &state), Vec::new(), frame);
     }
     let f = &particles[0];
     let wet: std::collections::HashSet<(i32, i32)> = f

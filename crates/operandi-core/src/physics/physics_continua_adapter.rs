@@ -217,6 +217,11 @@ const _: () = assert!(
     crate::physics_continua::MAX_NARROW_BAND == op::MAX_NARROW_BAND,
     "the settings' narrow band limit is the solver's"
 );
+const _: () = assert!(
+    crate::physics_smoke::MAX_SUBSTEPS == op::MAX_FLIP_SUBSTEPS
+        && crate::physics_smoke::MAX_SUBSTEPS == op::MAX_SMOKE_SUBSTEPS,
+    "the settings' step limit is the solvers'"
+);
 
 fn flip_desc(
     id: u64,
@@ -238,6 +243,7 @@ fn flip_desc(
     d.flip_ratio = c.flip_ratio as f32;
     d.gravity_scale = c.gravity_scale as f32;
     d.collide = c.collide;
+    d.push_bodies = c.push_bodies;
     d.no_slip = c.no_slip;
     d.grow = c.grow;
     d.closed_walls = [!c.grow; 6];
@@ -251,6 +257,8 @@ fn flip_desc(
     d.keep_sheets = c.reseed;
     d.surface_tension = c.surface_tension as f32;
     d.narrow_band = c.narrow_band;
+    d.cfl = c.cfl as f32;
+    d.max_substeps = c.max_substeps.max(d.substeps);
     d
 }
 

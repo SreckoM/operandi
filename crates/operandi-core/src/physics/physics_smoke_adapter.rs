@@ -87,6 +87,8 @@ fn domain_desc(scene: &Scene, item: &Item, d: &SmokeDomain) -> Result<op::SmokeD
     desc.closed_walls[2] = d.closed_floor;
     desc.grow = d.grow;
     desc.substeps = d.substeps;
+    desc.cfl = d.cfl as f32;
+    desc.max_substeps = d.max_substeps.max(d.substeps);
     Ok(desc)
 }
 

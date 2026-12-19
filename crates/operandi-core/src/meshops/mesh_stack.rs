@@ -52,7 +52,7 @@ pub struct MeshStack {
     /// Where each node sits on the stack's node graph level, by node key
     /// (`base`, `result`, `op:<id>`, `sel:<id>`...), as drawn (NG-459,
     /// node graph plan 4.6). Layout only: evaluation never reads it.
-    /// Saved from native version 157; empty means "arrange it".
+    /// Saved from native version 159; empty means "arrange it".
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub layout: std::collections::BTreeMap<String, [f32; 2]>,
 }
@@ -76,7 +76,7 @@ impl Default for MeshStack {
 struct SavedStack {
     ops: Vec<MeshOp>,
     next_id: u64,
-    /// The node graph layout (native version 157).
+    /// The node graph layout (native version 159).
     #[serde(default)]
     layout: std::collections::BTreeMap<String, [f32; 2]>,
 }
@@ -137,7 +137,7 @@ pub struct MeshOp {
     /// Off the chain on the node graph (NG-462, node graph plan 4.6): the
     /// step keeps its settings but isn't evaluated, so it passes the mesh
     /// through wherever it sits, and the stack order skips it. Saved from
-    /// native version 157.
+    /// native version 159.
     pub unplugged: bool,
 }
 impl MeshOp {
@@ -423,7 +423,7 @@ struct RawOp {
     /// A Stash step's stored mesh (native version 154).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     stash: Option<Shared<Mesh>>,
-    /// Off the chain on the node graph (native version 157).
+    /// Off the chain on the node graph (native version 159).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     unplugged: bool,
 }

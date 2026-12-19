@@ -264,7 +264,13 @@ pub(crate) struct SolidFaces {
     pub open: Faces,
     /// m/s of whatever covers the face (zero for a wall).
     pub velocity: Faces,
+    /// Which of the placed colliders covers the face ([`NO_BODY`] for
+    /// none, a wall or a face deep inside a body).
+    pub owner: [Vec<u32>; 3],
 }
+
+/// [`SolidFaces::owner`] of a face no placed collider covers.
+pub(crate) const NO_BODY: u32 = u32::MAX;
 
 /// A grid point's signed distance to the nearest body (negative inside)
 /// and which body that is.
@@ -385,7 +391,7 @@ fn triangle_inside(v: [f32; 3]) -> f32 {
 
 /// The share of a square face below zero, from its corners in order
 /// around it: four triangles to the centre, which gets the mean.
-fn square_inside(corners: [f32; 4]) -> f32 {
+pub(crate) fn square_inside(corners: [f32; 4]) -> f32 {
     let centre = corners.iter().sum::<f32>() / 4.0;
     (0..4)
         .map(|n| triangle_inside([corners[n], corners[(n + 1) % 4], centre]))
@@ -408,6 +414,7 @@ pub(crate) fn solid_faces(
     let node = |ijk: [usize; 3]| nodes[ijk[0] + nn[0] * (ijk[1] + nn[1] * ijk[2])];
     let mut open: Faces = [0, 1, 2].map(|a| vec![1.0f32; d.face_size(a).iter().product()]);
     let mut velocity: Faces = [0, 1, 2].map(|a| vec![0.0f32; d.face_size(a).iter().product()]);
+    let mut owner = [0, 1, 2].map(|a| vec![NO_BODY; d.face_size(a).iter().product()]);
     for axis in 0..3 {
         let size = d.face_size(axis);
         let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
@@ -420,7 +427,7 @@ pub(crate) fn solid_faces(
             let wall = (ijk[axis] == 0 && closed[2 * axis])
                 || (ijk[axis] == d.n[axis] && closed[2 * axis + 1]);
             if wall {
-                return (0.0, 0.0);
+                return (0.0, 0.0, NO_BODY);
             }
             let at = |du: usize, dv: usize| {
                 let mut c = ijk;
@@ -436,7 +443,7 @@ pub(crate) fn solid_faces(
                 share.min(1.0)
             };
             if share >= 1.0 {
-                return (1.0, 0.0);
+                return (1.0, 0.0, NO_BODY);
             }
             let nearest = corners
                 .iter()
@@ -446,18 +453,23 @@ pub(crate) fn solid_faces(
                 Some(b) => body_velocity(&bodies[b as usize], d, ijk, axis),
                 None => cell_side_velocity(d, solid, cell_velocity, ijk, axis),
             };
-            (share, speed)
+            (share, speed, nearest.unwrap_or(NO_BODY))
         });
-        for (face, (share, speed)) in faces.into_iter().enumerate() {
+        for (face, (share, speed, body)) in faces.into_iter().enumerate() {
             open[axis][face] = share;
             velocity[axis][face] = speed;
+            owner[axis][face] = body;
         }
     }
-    SolidFaces { open, velocity }
+    SolidFaces {
+        open,
+        velocity,
+        owner,
+    }
 }
 
 /// Body `b`'s velocity along `axis` at the centre of a face.
-fn body_velocity(b: &PlacedCollider, d: &Dims, ijk: [usize; 3], axis: usize) -> f32 {
+pub(crate) fn body_velocity(b: &PlacedCollider, d: &Dims, ijk: [usize; 3], axis: usize) -> f32 {
     let p = d.world(Dims::node_offset(Some(axis)), ijk[0], ijk[1], ijk[2]);
     let x = vector(p);
     array(b.linear + b.angular.cross(x - b.centre))[axis]

@@ -26,6 +26,7 @@ use rapier3d::math::{Pose as RPose, Vector};
 use rapier3d::parry::query::PointQuery;
 use rapier3d::parry::shape::Triangle;
 use rapier3d::prelude::SharedShape;
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{PhysicsError, Result};
@@ -36,12 +37,11 @@ use crate::results::FrameState;
 use crate::setup::{BodyId, IDENTITY_QUAT, Pose, SimSetup};
 use crate::shape_cache::ShapeCache;
 use crate::smoke::{
-    GROW_REACH, MAX_SUBSTEPS, MAX_VOXELS, SmokeAdvection, SmokeDesc, SmokeFrame, SmokeShape,
-    SmokeSource,
+    GROW_REACH, MAX_VOXELS, SmokeAdvection, SmokeDesc, SmokeFrame, SmokeShape, SmokeSource,
 };
 use crate::smoke_advect::{Ambient, Dims, Velocity, advect, par_map};
 use crate::smoke_islands::{Busy, hull, rebox};
-use crate::smoke_pressure::{Boundary, for_each_face, project};
+use crate::smoke_pressure::{Boundary, face_sides, project};
 use crate::smoke_window::{MARGIN, Window, copy_shared};
 
 /// Density or fuel below this is nothing, so the active box stays tight.
@@ -224,6 +224,14 @@ impl SmokeWorld {
         }))
     }
 
+    /// The steps each domain's next frame takes from `grids`.
+    #[cfg(test)]
+    pub(crate) fn steps(&self, grids: &[Vec<SmokeGrid>]) -> Vec<u32> {
+        (self.runs.iter().zip(grids))
+            .map(|(run, boxes)| steps_for(run, boxes, self.frame_seconds).0)
+            .collect()
+    }
+
     /// Every domain empty and still, without a box.
     pub fn start(&self) -> Vec<Vec<SmokeGrid>> {
         self.runs.iter().map(|_| Vec::new()).collect()
@@ -267,7 +275,7 @@ impl SmokeWorld {
         frame: i32,
     ) {
         let d = &run.d;
-        let steps = steps_for(run, boxes, self.frame_seconds);
+        let (steps, capped) = steps_for(run, boxes, self.frame_seconds);
         let h = self.frame_seconds / steps as f32;
         for k in 0..steps {
             let at = Moment {
@@ -277,7 +285,12 @@ impl SmokeWorld {
                 t: (k + 1) as f32 / steps as f32,
                 h,
             };
-            rebox(boxes, &windows(run, boxes, frame, at.t));
+            let reach = if capped {
+                reach_of(run, boxes, h)
+            } else {
+                run.desc.cfl.ceil() as usize
+            };
+            rebox(boxes, &windows(run, boxes, reach, &at));
             for grid in boxes.iter_mut() {
                 let closed = grid.window.closed(d, run.desc.closed_walls);
                 self.step_box(run, &grid.window.dims(d), closed, grid, &at);
@@ -402,13 +415,15 @@ impl SmokeWorld {
         h: f32,
     ) {
         let desc = &run.desc;
+        // Every voxel and face here depends only on its own inputs, so
+        // they go to all cores and the bits stay the same on any count.
         let mut dv = vec![[0.0f32; 3]; d.cells()];
-        for (c, change) in dv.iter_mut().enumerate() {
+        dv.par_iter_mut().enumerate().for_each(|(c, change)| {
             let lift = desc.heat_lift * grid.temperature[c] - desc.density_weight * grid.density[c];
             if lift != 0.0 && !solid[c] {
                 *change = run.up.map(|u| u * lift * h);
             }
-        }
+        });
         let needs_centres = desc.vorticity > 0.0 || !self.forces.is_empty();
         let centres = if needs_centres {
             cell_velocities(d, grid)
@@ -423,14 +438,16 @@ impl SmokeWorld {
         }
         // Each face gets the mean of the voxels on either side.
         let fields = [&mut grid.u, &mut grid.v, &mut grid.w];
+        let dv = &dv;
         for (axis, field) in fields.into_iter().enumerate() {
-            for_each_face(d, axis, |face, lower, upper| {
+            field.par_iter_mut().enumerate().for_each(|(face, v)| {
+                let (lower, upper) = face_sides(d, axis, face);
                 let (sum, count) = [lower, upper]
                     .into_iter()
                     .flatten()
                     .fold((0.0, 0.0), |(s, n), c| (s + dv[c][axis], n + 1.0));
                 if count > 0.0 {
-                    field[face] += sum / count;
+                    *v += sum / count;
                 }
             });
         }
@@ -483,10 +500,12 @@ impl SmokeWorld {
 }
 
 /// The boxes this step works in (`smoke_window.rs`, `smoke_islands.rs`):
-/// around what has anything in it and the sources that are on. None when
-/// there's nothing.
-fn windows(run: &SmokeRun, boxes: &[SmokeGrid], frame: i32, t: f32) -> Vec<Window> {
+/// around what has anything in it and the sources that are on, with room
+/// for air that moves `reach` voxels in the step. None when there's
+/// nothing.
+fn windows(run: &SmokeRun, boxes: &[SmokeGrid], reach: usize, at: &Moment) -> Vec<Window> {
     let d = &run.d;
+    let (frame, t) = (at.frame, at.t);
     if run.desc.cfl <= 0.0 {
         return vec![if run.desc.grow {
             start_box(run)
@@ -504,7 +523,7 @@ fn windows(run: &SmokeRun, boxes: &[SmokeGrid], frame: i32, t: f32) -> Vec<Windo
             busy.add(d.ijk(c));
         }
     }
-    let next = busy.windows(d, MARGIN + run.desc.cfl.ceil() as usize);
+    let next = busy.windows(d, MARGIN + reach);
     if !run.desc.grow || hull(&next) as u64 <= MAX_VOXELS {
         return next;
     }
@@ -564,22 +583,45 @@ pub(crate) fn mark_solids(
 }
 
 /// Steps for this frame: at least the domain's substeps, more when the
-/// fastest air would cross more than `cfl` voxels in one.
-fn steps_for(run: &SmokeRun, boxes: &[SmokeGrid], frame_seconds: f32) -> u32 {
+/// fastest air would cross more than `cfl` voxels in one, up to the
+/// domain's `max_substeps`. Also whether that cap cut them short, so a
+/// step moves air further than `cfl` voxels.
+fn steps_for(run: &SmokeRun, boxes: &[SmokeGrid], frame_seconds: f32) -> (u32, bool) {
     let desc = &run.desc;
     if desc.cfl <= 0.0 {
-        return desc.substeps;
+        return (desc.substeps, false);
     }
-    let fastest = boxes
+    let needed = (fastest(boxes) * frame_seconds / (desc.cfl * run.d.dx)).ceil();
+    if !needed.is_finite() {
+        return (desc.max_substeps, true);
+    }
+    let most = desc.max_substeps.max(desc.substeps);
+    let steps = (needed as u32).clamp(desc.substeps, most);
+    (steps, needed > most as f32)
+}
+
+/// The fastest air along any axis, m/s.
+fn fastest(boxes: &[SmokeGrid]) -> f32 {
+    boxes
         .iter()
         .flat_map(|g| [&g.u, &g.v, &g.w])
         .flatten()
-        .fold(0.0f32, |m, v| m.max(v.abs()));
-    let needed = (fastest * frame_seconds / (desc.cfl * run.d.dx)).ceil();
-    if !needed.is_finite() {
-        return MAX_SUBSTEPS;
+        .fold(0.0f32, |m, v| m.max(v.abs()))
+}
+
+/// Voxels the fastest air crosses in a step of `h` seconds when the
+/// frame's steps were capped: what the boxes leave room for, never less
+/// than the CFL number's own room.
+fn reach_of(run: &SmokeRun, boxes: &[SmokeGrid], h: f32) -> usize {
+    let cfl = run.desc.cfl.ceil() as usize;
+    let voxels = (fastest(boxes) * h / run.d.dx).ceil();
+    if voxels.is_finite() {
+        // A box is never wider than the domain, so neither is its room.
+        let most = run.d.n.into_iter().max().unwrap_or(cfl);
+        (voxels as usize).clamp(cfl, most.max(cfl))
+    } else {
+        cfl
     }
-    (needed as u32).clamp(desc.substeps, MAX_SUBSTEPS)
 }
 
 /// Moves every channel and the velocity with the air for `h` seconds.
@@ -920,7 +962,7 @@ fn add_confinement(
         [g(1, 2) - g(2, 1), g(2, 0) - g(0, 2), g(0, 1) - g(1, 0)]
     });
     let size: Vec<f32> = curl
-        .iter()
+        .par_iter()
         .map(|w| (w[0] * w[0] + w[1] * w[1] + w[2] * w[2]).sqrt())
         .collect();
     let pushes = par_map(d.cells(), |c| {
@@ -941,13 +983,13 @@ fn add_confinement(
             nn[0] * w[1] - nn[1] * w[0],
         ])
     });
-    for (change, push) in dv.iter_mut().zip(pushes) {
+    dv.par_iter_mut().zip(pushes).for_each(|(change, push)| {
         if let Some(push) = push {
             for a in 0..3 {
                 change[a] += scale * push[a];
             }
         }
-    }
+    });
 }
 
 /// The voxels whose centres lie in `lo..=hi`, as inclusive index ranges,

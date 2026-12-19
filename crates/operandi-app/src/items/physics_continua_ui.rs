@@ -14,12 +14,12 @@ use operandi_core::physics_continua::{
     ContinuumSettings, MAX_ITERATIONS, MAX_NARROW_BAND, MAX_POISSON_RATIO, MAX_SURFACE_TENSION,
 };
 use operandi_core::physics_continua_commands::ContinuumCommand;
+use operandi_core::physics_smoke::{MAX_CFL, MAX_SUBSTEPS, MIN_CFL};
 
 /// The Properties tab of a sand, snow, soil or liquid mesh.
 pub(crate) const MATERIAL_TAB: &str = "Material Body";
 
 const COLLIDE_OFF: &str = "Switch Collide on first";
-const LIQUID_DOESNT_PUSH: &str = "Liquid (FLIP) doesn't push bodies yet";
 const NOT_SAND: &str = "Only sand and soil pile at an angle";
 const NOT_SOIL: &str = "Only soil holds together";
 const NOT_SOLID: &str = "Liquids have no stiffness";
@@ -474,19 +474,15 @@ fn behaviour_rows(ui: &mut Ui, next: &mut ContinuumSettings) {
     let mpm = !flip;
     crate::option_row::check(ui, "Collide", &mut next.collide)
         .on_hover_text("Bodies push the material aside");
-    ui.gated_ui(
-        (!next.collide || flip).then_some(if flip {
-            LIQUID_DOESNT_PUSH
+    ui.gated_ui((!next.collide).then_some(COLLIDE_OFF), |ui| {
+        crate::option_row::check(ui, "Push Bodies", &mut next.push_bodies).on_hover_text(if flip {
+            "The liquid pushes the Dynamic bodies it touches: they float, sink or are \
+             carried along"
         } else {
-            COLLIDE_OFF
-        }),
-        |ui| {
-            crate::option_row::check(ui, "Push Bodies", &mut next.push_bodies).on_hover_text(
-                "The material pushes the Dynamic bodies it touches: they land on it, \
-                 are carried along or buried",
-            );
-        },
-    );
+            "The material pushes the Dynamic bodies it touches: they land on it, \
+             are carried along or buried"
+        });
+    });
     ui.gated_ui(
         (!next.collide || flip).then_some(if flip { NOT_LIQUID } else { COLLIDE_OFF }),
         |ui| {
@@ -497,7 +493,7 @@ fn behaviour_rows(ui: &mut Ui, next: &mut ContinuumSettings) {
 }
 
 /// Keep Swirls, Splashiness, Even Particles, Surface Tension, Narrow
-/// Band, Sticky Walls, Open Top (Liquid).
+/// Band, Max Substeps, CFL Number, Sticky Walls, Open Top (Liquid).
 fn liquid_rows(ui: &mut Ui, next: &mut ContinuumSettings) {
     crate::option_row::check(ui, "Keep Swirls", &mut next.apic).on_hover_text(
         "Carries the liquid's turning between particles and grid (APIC): \
@@ -542,6 +538,32 @@ fn liquid_rows(ui: &mut Ui, next: &mut ContinuumSettings) {
              grid, far cheaper for big bodies of water. 0 is off",
         );
         next.narrow_band = narrow_band(next.narrow_band, band);
+    });
+    crate::option_row::field_row(ui, "Max Substeps", |ui| {
+        let mut most = f64::from(next.max_substeps);
+        ui.add(
+            crate::numeric_tab::DragValue::new(&mut most)
+                .speed(0.1)
+                .range(1.0..=f64::from(MAX_SUBSTEPS))
+                .max_decimals(0),
+        )
+        .on_hover_text(
+            "The most steps per frame, however fast the liquid: fewer is \
+             faster, more is finer",
+        );
+        next.max_substeps = most.round() as u32;
+    });
+    crate::option_row::field_row(ui, "CFL Number", |ui| {
+        ui.add(
+            crate::numeric_tab::DragValue::new(&mut next.cfl)
+                .speed(0.1)
+                .range(MIN_CFL..=MAX_CFL)
+                .max_decimals(2),
+        )
+        .on_hover_text(
+            "Fast liquid takes more steps, up to Max Substeps: none moves it \
+             further than this many voxels. Higher is faster and coarser",
+        );
     });
     crate::option_row::check(ui, "Sticky Walls", &mut next.no_slip)
         .on_hover_text("The liquid sticks to bodies instead of sliding along them");
@@ -642,6 +664,9 @@ pub(crate) fn continuum_change(
         (old.surface_tension != new.surface_tension)
             .then_some(ContinuumEdit::SurfaceTension(new.surface_tension)),
         (old.narrow_band != new.narrow_band).then_some(ContinuumEdit::NarrowBand(new.narrow_band)),
+        (old.max_substeps != new.max_substeps)
+            .then_some(ContinuumEdit::MaxSubsteps(new.max_substeps)),
+        (old.cfl != new.cfl).then_some(ContinuumEdit::Cfl(new.cfl)),
         (old.method != new.method).then_some(ContinuumEdit::Method(new.method)),
         (old.iterations != new.iterations).then_some(ContinuumEdit::Iterations(new.iterations)),
     ];

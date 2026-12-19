@@ -5,6 +5,17 @@ Notable changes, newest first. The day-to-day build log is
 
 ## Unreleased
 
+- Liquid pushes the Dynamic bodies it touches (Push Bodies, on for new
+  liquids): wood floats as deep as its density says, a stone sinks
+  slower than it falls, a wave carries a box along and what lies on the
+  floor comes up when it is lighter than the water. Scenes saved before
+  keep it off.
+- Smoke, fire and liquid simulate faster: a frame takes at most Max
+  Substeps steps (4 for new ones) at a CFL Number of 4, where fast
+  smoke and liquid took 6 to 8. A capped dam break runs more than twice
+  as fast, fire about 1.5 times. Scenes saved before keep their steps
+  and their look. Liquid also spreads its particles onto the grid on
+  all cores, and smoke its forces.
 - Sand, snow, soil and slurry push the Dynamic bodies they touch (Push
   Bodies, on for new ones): a box lands on sand instead of falling
   through it. Scenes saved before keep it off.

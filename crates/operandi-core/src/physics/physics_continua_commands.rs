@@ -204,6 +204,8 @@ fn continuum_edit(a: &Args) -> Result<ContinuumEdit> {
         "reseed" => ContinuumEdit::Reseed(boolean(a)?),
         "surfaceTension" => ContinuumEdit::SurfaceTension(number(a)?),
         "narrowBand" => ContinuumEdit::NarrowBand(whole(number(a)?)?),
+        "cfl" => ContinuumEdit::Cfl(number(a)?),
+        "maxSubsteps" => ContinuumEdit::MaxSubsteps(whole(number(a)?)?),
         "method" => ContinuumEdit::Method(method_of(&text(a)?)?),
         "iterations" => ContinuumEdit::Iterations(whole(number(a)?)?),
         "poissonRatio" => ContinuumEdit::PoissonRatio(own_or_number(a)?),
@@ -307,6 +309,8 @@ pub fn query(e: &Editor) -> Vec<Value> {
                 "reseed": c.reseed,
                 "surfaceTension": c.surface_tension,
                 "narrowBand": c.narrow_band,
+                "cfl": c.cfl,
+                "maxSubsteps": c.max_substeps,
                 "method": c.method.word(),
                 "iterations": c.iterations,
                 "material": {

@@ -39,6 +39,16 @@ pub const MAX_SUBSTEPS: u32 = 64;
 /// The most pressure iterations a step may ask for.
 pub const MAX_PRESSURE_ITERATIONS: u32 = 10_000;
 
+/// What a description that names no step cap means: any number of steps
+/// up to the solver's limit, as before the cap.
+fn most_substeps() -> u32 {
+    MAX_SUBSTEPS
+}
+
+fn is_most_substeps(v: &u32) -> bool {
+    *v == MAX_SUBSTEPS
+}
+
 /// Where a source puts smoke, in its frame's space.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type")]
@@ -191,6 +201,11 @@ pub struct SmokeDesc {
     /// More steps when the air moves fast: a step moves nothing further
     /// than this many voxels (the CFL number); 0 keeps `substeps`.
     pub cfl: f32,
+    /// The most steps `cfl` may ask for in a frame, so fast air costs at
+    /// most this many pressure solves; past it a step moves further than
+    /// `cfl` voxels.
+    #[serde(default = "most_substeps", skip_serializing_if = "is_most_substeps")]
+    pub max_substeps: u32,
     /// The pressure solve stops after this many iterations, or once its
     /// residual is below `pressure_tolerance` of where it started.
     pub pressure_iterations: u32,
@@ -225,6 +240,7 @@ impl SmokeDesc {
             closed_walls: [false; 6],
             substeps: 1,
             cfl: 2.0,
+            max_substeps: MAX_SUBSTEPS,
             pressure_iterations: 200,
             pressure_tolerance: 1.0e-4,
             output_velocity: false,
@@ -480,6 +496,11 @@ pub(crate) fn validate_smoke(s: &SmokeDesc, pose_ok: impl Fn(&Pose) -> bool) -> 
     }
     if s.substeps == 0 || s.substeps > MAX_SUBSTEPS {
         return bad(format!("smoke {id}: substeps are 1 to {MAX_SUBSTEPS}"));
+    }
+    if s.max_substeps < s.substeps || s.max_substeps > MAX_SUBSTEPS {
+        return bad(format!(
+            "smoke {id}: max substeps are substeps to {MAX_SUBSTEPS}"
+        ));
     }
     if s.pressure_iterations == 0 || s.pressure_iterations > MAX_PRESSURE_ITERATIONS {
         return bad(format!(

@@ -75,6 +75,18 @@ pub struct SmokeDomain {
     pub flame_smoke: f64,
     /// The fewest steps per frame.
     pub substeps: u32,
+    /// Faster air takes more steps: none moves it further than this many
+    /// voxels (the CFL number). [`OLD_CFL`] in files from before it (native
+    /// version 157).
+    #[serde(default = "old_cfl", skip_serializing_if = "is_old_cfl")]
+    pub cfl: f64,
+    /// The most steps per frame, however fast the air. [`OLD_MAX_SUBSTEPS`]
+    /// in files from before it (native version 157).
+    #[serde(
+        default = "old_max_substeps",
+        skip_serializing_if = "is_old_max_substeps"
+    )]
+    pub max_substeps: u32,
 }
 
 /// What a file that says nothing about growing means: the domain holds
@@ -85,6 +97,38 @@ pub(crate) fn held() -> bool {
 
 pub(crate) fn is_held(grow: &bool) -> bool {
     !*grow
+}
+
+/// The CFL number and the most steps per frame of every smoke domain and
+/// liquid before they were settings: fine steps, as many as it takes.
+pub const OLD_CFL: f64 = 2.0;
+pub const OLD_MAX_SUBSTEPS: u32 = 64;
+/// What new ones start with: half the steps, and at most four a frame
+/// (what Blender's fluid domain starts with too).
+pub const DEFAULT_CFL: f64 = 4.0;
+pub const DEFAULT_MAX_SUBSTEPS: u32 = 4;
+/// The CFL number's range.
+pub const MIN_CFL: f64 = 0.5;
+pub const MAX_CFL: f64 = 16.0;
+/// The most steps per frame the solvers take
+/// (`operandi_physics::MAX_SMOKE_SUBSTEPS` and `MAX_FLIP_SUBSTEPS`, checked
+/// where the adapters build the descriptions).
+pub const MAX_SUBSTEPS: u32 = 64;
+
+pub(crate) fn old_cfl() -> f64 {
+    OLD_CFL
+}
+
+pub(crate) fn is_old_cfl(v: &f64) -> bool {
+    *v == OLD_CFL
+}
+
+pub(crate) fn old_max_substeps() -> u32 {
+    OLD_MAX_SUBSTEPS
+}
+
+pub(crate) fn is_old_max_substeps(v: &u32) -> bool {
+    *v == OLD_MAX_SUBSTEPS
 }
 
 impl Default for SmokeDomain {
@@ -107,6 +151,8 @@ impl Default for SmokeDomain {
             flame_heat: 400.0,
             flame_smoke: 0.5,
             substeps: 1,
+            cfl: DEFAULT_CFL,
+            max_substeps: DEFAULT_MAX_SUBSTEPS,
         }
     }
 }
@@ -240,6 +286,8 @@ pub enum DomainEdit {
     FlameHeat(f64),
     FlameSmoke(f64),
     Substeps(u32),
+    Cfl(f64),
+    MaxSubsteps(u32),
 }
 
 fn between(name: &str, v: f64, lo: f64, hi: f64) -> Result<()> {
@@ -270,6 +318,8 @@ impl DomainEdit {
             DomainEdit::FlameHeat(_) => "Flame Heat",
             DomainEdit::FlameSmoke(_) => "Flame Smoke",
             DomainEdit::Substeps(_) => "Smoke Substeps",
+            DomainEdit::Cfl(_) => "Smoke CFL Number",
+            DomainEdit::MaxSubsteps(_) => "Smoke Max Substeps",
         }
     }
 
@@ -292,8 +342,12 @@ impl DomainEdit {
             DomainEdit::BurnRate(v) => between("Burn Rate", *v, 0.0, 1.0e3)?,
             DomainEdit::FlameHeat(v) => between("Flame Heat", *v, 0.0, 1.0e5)?,
             DomainEdit::FlameSmoke(v) => between("Flame Smoke", *v, 0.0, 1.0e3)?,
-            DomainEdit::Substeps(v) if !(1..=64).contains(v) => {
+            DomainEdit::Substeps(v) if !(1..=MAX_SUBSTEPS).contains(v) => {
                 return Err("Substeps must be between 1 and 64".into());
+            }
+            DomainEdit::Cfl(v) => between("CFL Number", *v, MIN_CFL, MAX_CFL)?,
+            DomainEdit::MaxSubsteps(v) if !(1..=MAX_SUBSTEPS).contains(v) => {
+                return Err("Max Substeps must be between 1 and 64".into());
             }
             _ => {}
         }
@@ -326,7 +380,16 @@ impl DomainEdit {
             DomainEdit::BurnRate(v) => d.burn_rate = *v,
             DomainEdit::FlameHeat(v) => d.flame_heat = *v,
             DomainEdit::FlameSmoke(v) => d.flame_smoke = *v,
-            DomainEdit::Substeps(v) => d.substeps = *v,
+            // The fewest steps are never more than the most.
+            DomainEdit::Substeps(v) => {
+                d.substeps = *v;
+                d.max_substeps = d.max_substeps.max(*v);
+            }
+            DomainEdit::Cfl(v) => d.cfl = *v,
+            DomainEdit::MaxSubsteps(v) => {
+                d.max_substeps = *v;
+                d.substeps = d.substeps.min(*v);
+            }
         }
     }
 }

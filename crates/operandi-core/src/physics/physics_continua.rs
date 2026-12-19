@@ -173,8 +173,9 @@ pub struct ContinuumSettings {
     pub gravity_scale: f64,
     /// Collide with the rigid bodies: they push it aside.
     pub collide: bool,
-    /// And it pushes Dynamic bodies back (MPM). Off in files from before it
-    /// (native version 156).
+    /// And it pushes Dynamic bodies back. Off in files from before it
+    /// (native version 156; a liquid's from before 158, when liquid
+    /// learned to).
     #[serde(
         default = "crate::physics_smoke::held",
         skip_serializing_if = "crate::physics_smoke::is_held"
@@ -216,6 +217,21 @@ pub struct ContinuumSettings {
     /// (particles everywhere), else 2 to 16.
     #[serde(skip_serializing_if = "is_zero_band")]
     pub narrow_band: u32,
+    /// Faster liquid takes more steps (Liquid): none moves it further than
+    /// this many voxels (the CFL number). The old value in files from
+    /// before it (native version 157, `physics_smoke::OLD_CFL`).
+    #[serde(
+        default = "crate::physics_smoke::old_cfl",
+        skip_serializing_if = "crate::physics_smoke::is_old_cfl"
+    )]
+    pub cfl: f64,
+    /// The most steps per frame, however fast the liquid (Liquid). The
+    /// old value in files from before it (native version 157).
+    #[serde(
+        default = "crate::physics_smoke::old_max_substeps",
+        skip_serializing_if = "crate::physics_smoke::is_old_max_substeps"
+    )]
+    pub max_substeps: u32,
     // The material laws' finer settings (native version 116). `None` is
     // the type's own value (`ContinuumKind::own_values`), so a body made
     // before them, or never given one, keeps simulating as it did and its
@@ -292,6 +308,8 @@ impl Default for ContinuumSettings {
             reseed: true,
             surface_tension: 0.0,
             narrow_band: 0,
+            cfl: crate::physics_smoke::DEFAULT_CFL,
+            max_substeps: crate::physics_smoke::DEFAULT_MAX_SUBSTEPS,
             poisson_ratio: None,
             critical_compression: None,
             critical_stretch: None,
@@ -412,6 +430,10 @@ pub enum ContinuumEdit {
     Reseed(bool),
     SurfaceTension(f64),
     NarrowBand(u32),
+    /// Liquid: the CFL number.
+    Cfl(f64),
+    /// Liquid: the most steps per frame.
+    MaxSubsteps(u32),
     /// `None` puts each of these back to the type's own value.
     PoissonRatio(Option<f64>),
     CriticalCompression(Option<f64>),
@@ -473,6 +495,8 @@ impl ContinuumEdit {
             ContinuumEdit::Reseed(_) => "Even Particles",
             ContinuumEdit::SurfaceTension(_) => "Surface Tension",
             ContinuumEdit::NarrowBand(_) => "Narrow Band",
+            ContinuumEdit::Cfl(_) => "Liquid CFL Number",
+            ContinuumEdit::MaxSubsteps(_) => "Liquid Max Substeps",
             ContinuumEdit::PoissonRatio(_) => "Poisson's Ratio",
             ContinuumEdit::CriticalCompression(_) => "Critical Compression",
             ContinuumEdit::CriticalStretch(_) => "Critical Stretch",
@@ -514,6 +538,17 @@ impl ContinuumEdit {
                 "Narrow Band must be 0 (off) or 2 to {}",
                 MAX_NARROW_BAND
             )),
+            ContinuumEdit::Cfl(v) => between(
+                "CFL Number",
+                *v,
+                crate::physics_smoke::MIN_CFL,
+                crate::physics_smoke::MAX_CFL,
+            ),
+            ContinuumEdit::MaxSubsteps(v)
+                if !(1..=crate::physics_smoke::MAX_SUBSTEPS).contains(v) =>
+            {
+                Err("Max Substeps must be between 1 and 64".into())
+            }
             ContinuumEdit::PoissonRatio(Some(v)) => {
                 between("Poisson's Ratio", *v, 0.0, MAX_POISSON_RATIO)
             }
@@ -561,6 +596,8 @@ impl ContinuumEdit {
             ContinuumEdit::Reseed(v) => c.reseed = *v,
             ContinuumEdit::SurfaceTension(v) => c.surface_tension = *v,
             ContinuumEdit::NarrowBand(v) => c.narrow_band = *v,
+            ContinuumEdit::Cfl(v) => c.cfl = *v,
+            ContinuumEdit::MaxSubsteps(v) => c.max_substeps = *v,
             ContinuumEdit::PoissonRatio(v) => c.poisson_ratio = *v,
             ContinuumEdit::CriticalCompression(v) => c.critical_compression = *v,
             ContinuumEdit::CriticalStretch(v) => c.critical_stretch = *v,

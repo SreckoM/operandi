@@ -146,6 +146,10 @@ fn bad_input_is_refused_and_changes_nothing() {
         "attr:size value:[1,0,1]",
         "attr:cooling value:-1",
         "attr:substeps value:0",
+        "attr:maxSubsteps value:0",
+        "attr:maxSubsteps value:65",
+        "attr:cfl value:0.1",
+        "attr:cfl value:17",
         "attr:nonsense value:1",
     ] {
         err(
@@ -265,6 +269,23 @@ fn fire_burns_and_exports_a_sequence() {
 #[test]
 fn smoke_saves_and_reopens() {
     let (mut e, d, source) = simulated("fire");
+    // A new domain's capped steps need a newer file.
+    let bytes = persistence::encode(&e.scene).unwrap();
+    let mut doc: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(doc["version"], 157);
+    let new = e.scene.item(d).unwrap().smoke_domain().unwrap().clone();
+    assert_eq!((new.cfl, new.max_substeps), (4.0, 4));
+    let back = persistence::decode(&bytes).unwrap();
+    assert_eq!(back.item(d).unwrap().smoke_domain(), Some(&new));
+    doc["version"] = 156.into();
+    let older = serde_json::to_vec(&doc).unwrap();
+    assert!(persistence::decode(&older).unwrap_err().contains("157"));
+    for old in ["cfl value:2", "maxSubsteps value:64"] {
+        ok(
+            &mut e,
+            &format!("operandi.physics.smoke.set item:{d} attr:{old}"),
+        );
+    }
     // A growing domain needs a newer file; one that holds its smoke doesn't.
     let bytes = persistence::encode(&e.scene).unwrap();
     let mut doc: Value = serde_json::from_slice(&bytes).unwrap();
@@ -381,4 +402,45 @@ fn scaling_the_domain_grows_its_box_and_keeps_the_smoke_unstretched() {
         item.volume.as_deref().unwrap().bounds,
         Some([dvec3(-1., 0., -1.), dvec3(1., 2., 1.)])
     );
+}
+
+/// Substeps and Max Substeps keep each other in order: the fewest steps
+/// are never more than the most. Each change is one undo step, and an
+/// old domain reads with the steps it was saved with.
+#[test]
+fn the_fewest_steps_stay_under_the_most() {
+    let mut e = Editor::default();
+    ok(&mut e, "operandi.physics.smoke.add");
+    let d = domain(&e);
+    let steps = |e: &Editor| {
+        let s = e.scene.item(d).unwrap().smoke_domain().unwrap();
+        (s.substeps, s.max_substeps)
+    };
+    let set = |attr: &str| format!("operandi.physics.smoke.set item:{d} attr:{attr}");
+    assert_eq!(steps(&e).1, 4);
+    ok(&mut e, &set("substeps value:6"));
+    assert_eq!(steps(&e), (6, 6), "the most went up with the fewest");
+    ok(&mut e, &set("maxSubsteps value:3"));
+    assert_eq!(steps(&e), (3, 3), "the fewest came down with the most");
+    e.dispatch(Command::Undo).unwrap();
+    assert_eq!(steps(&e), (6, 6));
+    let answer = command_line::run_line(&mut e, "operandi.physics.query")
+        .expect("headless")
+        .expect("answers")
+        .expect("json");
+    let doc: Value = serde_json::from_str(&answer).unwrap();
+    let listed = &doc["smokeDomains"][0];
+    assert_eq!(
+        (listed["cfl"].as_f64(), listed["maxSubsteps"].as_u64()),
+        (Some(4.0), Some(6)),
+        "{listed}"
+    );
+
+    // A domain as a build before the cap wrote it: no step settings but
+    // Substeps.
+    let mut old = serde_json::to_value(e.scene.item(d).unwrap().smoke_domain().unwrap()).unwrap();
+    let fields = old.as_object_mut().unwrap();
+    assert!(fields.remove("cfl").is_some() && fields.remove("maxSubsteps").is_some());
+    let read: operandi_core::physics_smoke::SmokeDomain = serde_json::from_value(old).unwrap();
+    assert_eq!((read.cfl, read.max_substeps), (2.0, 64));
 }
