@@ -1499,3 +1499,5 @@ fn test_files_are_listed_in_sorted_order() {
         );
     }
 }
+#[path = "vertex_remove_cases.rs"]
+mod vertex_remove_cases;

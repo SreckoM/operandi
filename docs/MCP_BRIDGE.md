@@ -704,7 +704,7 @@ used in the app; `primitive_add` always starts from the Reset values.
 - **`vert.join`** — Join the selected vertices into one.
   - `average` (boolean): At their average position (true) or the first (false, default).
 - **`vert.collapse`** — Collapse the selected vertices. No arguments.
-- **`vert.remove`** — Remove the selected vertices (and their polygons). No arguments.
+- **`vert.remove`** — Remove the selected vertices from their polygons; a polygon left with fewer than three corners is deleted, and unselected points stay. No arguments.
 - **`vert.removeEdge`** — Remove the selected vertices, keeping polygons. No arguments.
 - **`delete`** — Delete the selection of the current mode: points take their polygons, edges dissolve, polygons go; unused points go too; items are deleted (the Delete and Backspace keys). No arguments.
 - **`vert.weld`** — Weld vertices onto a target vertex.

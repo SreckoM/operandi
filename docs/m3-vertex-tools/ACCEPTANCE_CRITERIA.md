@@ -52,7 +52,7 @@ Common to every row (shared gate):
 | MV-C10 Join | `vert.join`: all selected points weld into the last selected and move to its position; polygons heal. |
 | MV-C11 Join Averaged | `vert.join average:true`: as Join, at the average position. |
 | MV-C12 Collapse | `vert.collapse` (Ctrl+Backspace): each selected point is removed and its incident polygons merge into one polygon (no hole); boundary points are supported. |
-| MV-C13 Remove | `vert.remove` (Shift+Backspace): selected points and every polygon using them are deleted. |
+| MV-C13 Remove | `vert.remove` (Shift+Backspace): selected points leave their polygons (VTO-C13.1..C13.7); a polygon left under three corners is deleted, unselected points stay. |
 | MV-C14 Remove Edge | `vert.removeEdge`: edges whose two endpoints are selected are dissolved (their two polygons merge), as Edge Remove. |
 | MV-C15 Reorder Index | `vert.reorder mode:swap|top|bottom`: point indices permuted per the guide's three modes; faces, selection and point data follow; shape unchanged. |
 | MV-C16 Sync Index Order | `vert.syncOrder`: run once on two selected polygons of the source mesh (captured), then on the same two polygons of the target mesh; the target's points are renumbered to match the source; shape unchanged. *Two-step capture is provisional* (Operandi selection is per item). |

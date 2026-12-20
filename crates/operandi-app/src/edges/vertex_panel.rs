@@ -602,7 +602,7 @@ fn vertex_help(verb: &str, shortcut: impl Fn(&str) -> String) -> String {
             "Vertex Collapse",
         ),
         "vert.remove" => (
-            "vert.remove deletes the selected points and every polygon using them",
+            "vert.remove takes the selected points out of their polygons; a polygon left under three corners goes, other points stay",
             "Vertex Remove",
         ),
         "vert.removeedge" => (
