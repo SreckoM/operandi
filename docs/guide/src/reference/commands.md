@@ -2,7 +2,7 @@
 <!-- Written by crates/operandi-app/src/commands/guide_commands_tests.rs from the command registry. Don't edit by hand: run OPERANDI_BLESS_GUIDE=1 scripts/check-fast.sh guide_commands -->
 # Commands
 
-Every button, menu entry, key and script in Operandi runs a command. This page lists all 1576 of them: 1137 script commands (dotted names such as `poly.flip`) and 439 action phrases (the plain names the **Input Map** and menus use, such as `Grow`). It is made from Operandi's own command list, so it matches the version it came with.
+Every button, menu entry, key and script in Operandi runs a command. This page lists all 1577 of them: 1138 script commands (dotted names such as `poly.flip`) and 439 action phrases (the plain names the **Input Map** and menus use, such as `Grow`). It is made from Operandi's own command list, so it matches the version it came with.
 
 ## How to run a command
 
@@ -154,6 +154,7 @@ Typing `help <command>` in the command line shows one command's help, and `comma
 | `operandi.uvMap.select name:text` | Selects a UV map of the active mesh: the one the UV view, UV tools and Unwrap use. Undoable.<br>`name` (string, required): The map's name. | `operandi.uvMap.select Iris` |
 | `operandi.vertMap.transfer [source:string] [type:string] [space:string] [method:string]` | Copies a vertex map from the background mesh by sampling its surface. Undoable.<br>`source` (string): The map's name (Position needs none).<br>`type` (string): position, weight, uv, morph, rgb or rgba (default position).<br>`space` (string): world (the items' placements count, default) or local.<br>`method` (string): distance (nearest spot, default) or raycast (along each point's normal; misses get no value, GO-34). | `operandi.vertMap.transfer` |
 | `paste` | Pastes the clipboard. Undoable. | `paste` |
+| `pmodel.edgeToCurveCMD [curveType:text] [createNewMesh:bool=false]` | Edges To Curves: makes Polyline, Spline Curve, Bezier Curve or B-Spline Curve curves from the selected edges, in the mesh or in a new Curve Mesh item (E2C-01..17); without curveType: opens its dialog. Undoable. | `pmodel.edgeToCurveCMD` |
 | `poly.align` | Makes the selected polygons face the same way. Undoable. | `poly.align` |
 | `poly.boolean [mode:union\|intersect\|subtract\|add=union] [cutmesh:background\|lastSelected\|item=background] [item:text] [children:bool=false]` | Boolean of the active mesh with its drivers (Union, Intersect, Subtract, Add); bare opens the dialog. Undoable.<br>`mode` (integer\|string): 0 union (default), 1 intersect, 2 subtract, 3 add.<br>`cutmesh` (integer\|string): Drivers: 0 background (default: visible unselected meshes), 1 lastSelected (the selected pieces of the active mesh), 2 item.<br>`item` (integer): Driver item id for cutmesh item (a group drives with its meshes).<br>`children` (boolean): Add the drivers' child meshes; default false. | `poly.boolean mode:subtract` |
 | `poly.cdt [type:constraint\|conforming\|convexPartitioning=constraint] [quad:split1to3\|split2to4\|shortest\|longest=split1to3] [edge:ratio\|length=ratio] [edgeScale:number=50] [edgeSize:number=0.5] [angle:number=20.7]` | CDT Triangulation: splits the selected polygons (all with none selected) into constrained or conforming Delaunay triangles, or into the fewest convex polygons; bare, opens the dialog. Undoable. Also: `CDT Triangulation...`. | `poly.cdt type:conforming edge:length edgeSize:0.1 angle:25` |
@@ -231,7 +232,7 @@ Typing `help <command>` in the command line shows one command's help, and `comma
 | `Edge Spin` | Spins the selected edges. Undoable. | `Edge Spin` |
 | `Edge Split` | Splits along the selected edges. Undoable. | `Edge Split` |
 | `Edge Subdivide [count:int] [percent:number]` | Subdivides the selected edges (count and percent when given). Undoable. | `Edge Subdivide` |
-| `Edges To Curves` | Makes curves from the selected edges. Undoable. | `Edges To Curves` |
+| `Edges To Curves` | Makes curves of a chosen Curve Type from the selected edges (opens its dialog). Undoable. | `Edges To Curves` |
 | `Ellipsoid New Unit` | Adds a unit ellipsoid as a new mesh. Undoable. | `Ellipsoid New Unit` |
 | `Ellipsoid Unit` | Adds a unit ellipsoid to the active mesh. Undoable. | `Ellipsoid Unit` |
 | `Export UVs to EPS...` | Texture > Export UVs to EPS...: the UV map's edges as an EPS drawing of the 0-1 tile (operandi.uv.export). Needs the window. | `Export UVs to EPS...` |

@@ -356,6 +356,8 @@ mod edge_slide_measured;
 mod edge_slide_stop;
 #[path = "edge_zip_spec.rs"]
 mod edge_zip_spec;
+#[path = "edges_to_curves.rs"]
+mod edges_to_curves;
 #[path = "editor_color.rs"]
 mod editor_color;
 #[path = "effector_items.rs"]

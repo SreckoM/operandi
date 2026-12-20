@@ -2305,6 +2305,9 @@ fn retopo_and_polygon_phrases(r: &mut Commands) {
     on_words(r, &["poly.skeleton"], |a, c| {
         a.kit_dialog_line(taz_kits_dialog::KitDialogKind::Skeleton, c.rest)
     });
+    on_words(r, &[edges_to_curves_ui::VERB], |a, c| {
+        a.edges_to_curves_line(c.rest)
+    });
     on(r, &["select.shortestPath"], |a, _| a.shortest_path());
     on(r, &["select.conditionalLoop"], |a, _| a.conditional_loop());
     on(r, &["select.lazyState"], |a, _| {
@@ -2792,6 +2795,12 @@ fn edge_row(a: &mut Operandi, c: &Call<'_>) {
         .iter()
         .find(|&&c| edge_panel::edge_action(c).eq_ignore_ascii_case(&line))
     {
+        // E2C-01: the Edges To Curves button and menu entry run the full
+        // command (its dialog); `edges.toCurve` stays the Polyline one.
+        if command == EdgeCommand::ToCurves {
+            a.edges_to_curves_line("");
+            return;
+        }
         a.run_edge_command(command);
     }
 }

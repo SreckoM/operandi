@@ -9275,9 +9275,17 @@ extrude, smooth-shift-thicken, split, quadruple and flip case).
 - **MOQ-44 Curve Boolean op driver, provisional.** Driver = unselected
   curves; no Selection = all cut each other. Close/Trim/Offset/Self
   Intersection kept, not built.
-- **MOQ-45 Edges to Curves op lists, provisional.** Curve Type Polyline /
-  Curve / Bezier, Mode Continuous / Separate, Delete Geometry removes the
-  polygons the edges belong to; Bezier Tangent Weight kept, not shown.
+- **MOQ-45 Edges to Curves op lists: answered 2026-12-20** by spec
+  edges-to-curves-types v1.1 (E2C-30..34): Curve Type Polyline / Spline
+  Curve / Bezier Curve / B-Spline Curve, Curve Mode Single Curve / Curve
+  Per Edge, Bezier Tangent Weight shapes the handles, no Selection uses
+  every edge. Bezier always works, per edge too (E2C-Q1, Jason).
+- **MOQ-45b Edges To Curves command, provisional.** Selection afterwards
+  is measured (E2C-40..42). Still open: the dialog's first Curve Type
+  before anything is remembered (E2C-Q2; the form's first row, Polyline,
+  until answered). Branch points are answered (E2C-54, Jason: the
+  straightest pair joins). A new Curve Mesh made from a mesh under a parent gets
+  the source's world place in its points (it is top level, E2C-40).
 - **MOQ-46 Curve Rebuild op, provisional.** Evenly spaced by length along
   the drawn shape; result a Curve (lines stay lines). Rebuild Spans
   built 2026-11-27 (MOQ-69).

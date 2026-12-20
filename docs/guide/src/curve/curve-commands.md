@@ -11,7 +11,7 @@ One-click commands for building curves and polygons from them.
 | **Make Open Curve** | Makes an open curve through the selected points, in the order you selected them. |
 | **Make Closed Curves** | Makes a closed curve through the selected points, in the order you selected them. |
 | **Make Curve Fill** | Adds a flat polygon filling each selected closed curve; the curve stays. |
-| **Edges to Curves** | Makes curves along the selected edges. |
+| **Edges to Curves** | Makes Polyline, Spline, Bezier or B-Spline curves along the selected edges; see [Edges To Curves](../edge/edge-commands.md#edges-to-curves). |
 
 ## Curve colour
 

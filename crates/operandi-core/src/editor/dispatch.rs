@@ -305,6 +305,9 @@ impl Editor {
         if let Command::Triangulate(options) = cmd {
             return self.cdt_triangulate(options);
         }
+        if let Command::EdgesToCurves { kind, new_mesh } = cmd {
+            return self.edges_to_curves_command(kind, new_mesh);
+        }
         let Some(cmd) = self.route_direct_edits(cmd)? else {
             return Ok(());
         };

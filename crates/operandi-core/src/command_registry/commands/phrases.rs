@@ -305,8 +305,8 @@ pub(super) const COMMANDS: &[Entry] = &[
         .modo("edge.collapse").undo(),
     action("Edge Remove", Modeling, "Removes the selected edges.")
         .modo("edge.remove").undo(),
-    action("Edges To Curves", Modeling, "Makes curves from the selected edges.")
-        .modo("edges.toCurve").undo(),
+    action("Edges To Curves", Modeling, "Makes curves of a chosen Curve Type from the selected edges (opens its dialog).")
+        .modo("pmodel.edgeToCurveCMD").undo(),
     action("Unbevel", Modeling, "Unbevels the selected edges.")
         .modo("edge.unbevel").undo(),
     action("New Vertex", Modeling, "Opens Create New Vertex.")

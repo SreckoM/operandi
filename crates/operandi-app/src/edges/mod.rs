@@ -8,6 +8,7 @@ pub(crate) mod edge_loop_delete_tests;
 pub(crate) mod edge_panel;
 #[cfg(test)]
 pub(crate) mod edge_tab_tests;
+pub(crate) mod edges_to_curves_ui;
 pub(crate) mod vertex_panel;
 #[cfg(test)]
 pub(crate) mod vertex_panel_tests;

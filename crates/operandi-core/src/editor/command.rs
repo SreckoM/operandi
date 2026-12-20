@@ -907,6 +907,12 @@ pub enum Command {
     },
     /// ME-C01..C13 one-shot Edge command rows on the selected edges.
     EdgeCommand(crate::EdgeCommand),
+    /// E2C-01..17 Edges To Curves (`pmodel.edgeToCurveCMD`) on the
+    /// selected edges: curves of `kind`, in place or in a new mesh item.
+    EdgesToCurves {
+        kind: crate::edges_to_curves::EdgeCurveType,
+        new_mesh: bool,
+    },
     /// CMD-B3-01 Subdivide with a Count (intervals, at least 2) or, with
     /// Count 1, a Percent along each edge.
     SubdivideEdges {

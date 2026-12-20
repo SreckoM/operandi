@@ -117,7 +117,7 @@
     },
     {
       "command": "Edges To Curves",
-      "tooltip": "Edges To Curves · edges.toCurve{binding}",
+      "tooltip": "Edges To Curves · pmodel.edgeToCurveCMD{binding}",
       "icon": "edges-to-curves"
     },
     {

@@ -5662,3 +5662,9 @@ Provisional material, lighting and overlay choices are recorded under
   Mac signature), and swaps it in when Operandi quits or restarts; a
   failed swap puts the old copy back and the next launch says so.
   `files/update_install.rs`. GUI check: `docs/UPDATE_CHECK_GUI_QA.md`.
+- 2026-12-20 Edges To Curves curve types (#1796, spec E2C-01..34): the
+  Edge tab button, Edge menu and Curves tab button run
+  `pmodel.edgeToCurveCMD` (dialog: Polyline / Spline Curve / Bezier Curve
+  / B-Spline Curve, Create New Mesh); the Mesh Stack op gains B-Spline,
+  a working Bezier Tangent Weight and all-edges default.
+  `curve_tools/edges_to_curves.rs`. GUI check: `docs/EDGES_TO_CURVES_GUI_QA.md`.

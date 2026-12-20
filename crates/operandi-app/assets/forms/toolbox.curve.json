@@ -111,7 +111,7 @@
       "icon": "curve-make-fill"
     },
     {
-      "command": "edges.toCurve",
+      "command": "pmodel.edgeToCurveCMD",
       "label": "Edges to Curves",
       "look": "flat",
       "icon": "edges-to-curves"
