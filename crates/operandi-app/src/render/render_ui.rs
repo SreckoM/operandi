@@ -36,7 +36,7 @@ pub(crate) struct Done {
     /// Writing the cache files: an error leaves the render out of the strip.
     pub cached: Result<(), String>,
 }
-type Finished = Result<Done, String>;
+pub(crate) type Finished = Result<Done, String>;
 
 /// The function that renders; tests swap in a stand-in for Cycles.
 pub(crate) type Renderer =
@@ -44,7 +44,7 @@ pub(crate) type Renderer =
 
 /// The renderer one job runs: Cycles (`Renderer`) or a kit's
 /// (`operandi_cycles::kit_renderer`).
-type RunRender = Arc<
+pub(crate) type RunRender = Arc<
     dyn Fn(
             &[RenderMesh],
             &Settings,
@@ -365,7 +365,7 @@ fn output_with_format(base: &std::path::Path, f: crate::image_viewer::SaveFormat
 }
 
 /// 8-bit RGBA: sRGB-encoded, or the linear numbers as they are.
-fn rgba8(rgba: &[f32], srgb: bool) -> Vec<u8> {
+pub(crate) fn rgba8(rgba: &[f32], srgb: bool) -> Vec<u8> {
     if srgb {
         return operandi_cycles::srgb8(rgba);
     }
@@ -608,6 +608,127 @@ impl Operandi {
             settings.light_groups.clear();
             output_notes.extend(plan.notes.iter().cloned());
         }
+        let (note, base) = self.start_picture(region, w, h, &mut settings);
+        // The window follows the render while it runs.
+        self.render.viewer.show_live();
+        // The render becomes this history slot; its files go to the cache.
+        let slot_id = self.render.history.reserve_id();
+        let cache = self.render.history.folder.clone();
+        let thumb_view = self.render.prefs.default_view;
+        let path = self.render_file_path(overrides.path, from_mcp)?;
+        let image_options = self.file_io_preferences.image();
+        let post = self.editor.scene.render.post.clone();
+        let samples_total = settings.samples;
+        self.render.rendering_to = Some(path.clone().unwrap_or_else(|| {
+            Slot {
+                id: slot_id,
+                ..Default::default()
+            }
+            .output_file(&cache, 0)
+        }));
+        // CP-V26: the render camera's Background Image shows through
+        // where nothing covers it; the film renders transparent for it.
+        let background = self.render_camera_background();
+        if background.is_some() {
+            settings.transparent = true;
+        }
+        let run = self.run_render(kit_job, &meshes, &settings);
+        let control = Arc::new(RenderControl::default());
+        let (tx, rx) = mpsc::channel();
+        let renderer = run;
+        let job_region = settings.region;
+        let thread_control = Arc::clone(&control);
+        let finish = crate::render_finish::Finish {
+            outputs,
+            output_context,
+            background,
+            slot_id,
+            cache,
+            thumb_view,
+            path,
+            post,
+            image_options,
+        };
+        std::thread::Builder::new()
+            .name("cycles-render".into())
+            .spawn(move || {
+                let result = finish
+                    .render(&renderer, &meshes, &settings, base, &thread_control)
+                    .and_then(|image| finish.done(image));
+                let _ = tx.send(result);
+            })
+            .map_err(|e| e.to_string())?;
+        self.render.job = Some(Job {
+            rx,
+            control,
+            region: job_region,
+            seen: 0,
+            started: Instant::now(),
+            paused_since: None,
+            paused_for: Duration::ZERO,
+            slot: slot_id,
+            samples_total,
+            triangles,
+            camera,
+            scene: self.scene_label(),
+            pass: overrides.pass.clone(),
+        });
+        let notes: Vec<String> = note.into_iter().chain(output_notes).collect();
+        Ok((!notes.is_empty()).then(|| notes.join(" · ")))
+    }
+
+    /// The renderer a final render runs: Cycles, or a kit's renderer with
+    /// the render snapshot's scene part.
+    fn run_render(
+        &self,
+        kit_job: Option<(
+            operandi_core::kit_render::KitRenderer,
+            operandi_cycles::kit_outputs::Plan,
+        )>,
+        meshes: &[RenderMesh],
+        settings: &Settings,
+    ) -> RunRender {
+        // The snapshot's scene part is made here, where the scene is (the
+        // settings are final now); the geometry on the render thread.
+        match kit_job {
+            Some((kit, plan)) => {
+                let prepared = operandi_cycles::snapshot::prepare(
+                    &self.editor.scene,
+                    meshes,
+                    settings,
+                    &plan.names,
+                );
+                std::sync::Arc::new(move |meshes, settings, base, control| {
+                    operandi_cycles::kit_renderer::render(
+                        &kit,
+                        prepared.clone(),
+                        meshes,
+                        settings,
+                        base,
+                        control,
+                    )
+                })
+            }
+            None => {
+                let renderer = self.render.renderer;
+                std::sync::Arc::new(move |meshes, settings, base, control| {
+                    renderer(meshes, settings, base, control)
+                })
+            }
+        }
+    }
+
+    /// A region render reuses the picture when its size still fits
+    /// (`settings.region` set; the old pixels returned as the base);
+    /// otherwise a fresh picture fills in as it renders. Returns a note when
+    /// a region render became a full one.
+    fn start_picture(
+        &mut self,
+        region: bool,
+        w: u32,
+        h: u32,
+        settings: &mut Settings,
+    ) -> (Option<String>, Option<Vec<f32>>) {
         let mut note = None;
         let mut base = None;
         if region {
@@ -635,15 +756,19 @@ impl Operandi {
             self.render.shown = None;
             self.render.texture_stale = true;
         }
-        // The window follows the render while it runs.
-        self.render.viewer.show_live();
-        // The render becomes this history slot; its files go to the cache.
-        let slot_id = self.render.history.reserve_id();
-        let cache = self.render.history.folder.clone();
-        let thumb_view = self.render.prefs.default_view;
+        (note, base)
+    }
+
+    /// Where a final render is saved outside the cache: an MCP call's own
+    /// path (its folder made), or Pictures when it is on.
+    fn render_file_path(
+        &self,
+        path: Option<PathBuf>,
+        from_mcp: bool,
+    ) -> Result<Option<PathBuf>, String> {
         // Preferences > File I/O: the picture's format and encoding, when
         // it is also saved outside the cache.
-        let path = match overrides.path {
+        Ok(match path {
             Some(path) => {
                 if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
                     std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -655,273 +780,7 @@ impl Operandi {
                 self.file_io_preferences.image_format.extension(),
             )?),
             None => None,
-        };
-        let image_options = self.file_io_preferences.image();
-        let post = self.editor.scene.render.post.clone();
-        let samples_total = settings.samples;
-        self.render.rendering_to = Some(path.clone().unwrap_or_else(|| {
-            Slot {
-                id: slot_id,
-                ..Default::default()
-            }
-            .output_file(&cache, 0)
-        }));
-        // CP-V26: the render camera's Background Image shows through
-        // where nothing covers it; the film renders transparent for it.
-        let background = self.render_camera_background();
-        if background.is_some() {
-            settings.transparent = true;
-        }
-        // The snapshot's scene part is made here, where the scene is (the
-        // settings are final now); the geometry on the render thread.
-        let run: RunRender = match kit_job {
-            Some((kit, plan)) => {
-                let prepared = operandi_cycles::snapshot::prepare(
-                    &self.editor.scene,
-                    &meshes,
-                    &settings,
-                    &plan.names,
-                );
-                std::sync::Arc::new(move |meshes, settings, base, control| {
-                    operandi_cycles::kit_renderer::render(
-                        &kit,
-                        prepared.clone(),
-                        meshes,
-                        settings,
-                        base,
-                        control,
-                    )
-                })
-            }
-            None => {
-                let renderer = self.render.renderer;
-                std::sync::Arc::new(move |meshes, settings, base, control| {
-                    renderer(meshes, settings, base, control)
-                })
-            }
-        };
-        let control = Arc::new(RenderControl::default());
-        let (tx, rx) = mpsc::channel();
-        let renderer = run;
-        let job_region = settings.region;
-        let thread_control = Arc::clone(&control);
-        std::thread::Builder::new()
-            .name("cycles-render".into())
-            .spawn(move || {
-                let result = renderer(&meshes, &settings, base, &thread_control)
-                    .and_then(|mut image| {
-                        // Group D (D-Q2): the lamps-only, shadowless helper
-                        // render after the main one, when an output needs it.
-                        if let Some(helper) =
-                            operandi_cycles::unshadowed_settings(&settings, &outputs)
-                        {
-                            thread_control.set_step(Some(operandi_cycles::UNSHADOWED_STEP));
-                            let done = renderer(&meshes, &helper, None, &thread_control);
-                            thread_control.set_step(None);
-                            operandi_cycles::attach_unshadowed(&mut image, done?);
-                        }
-                        Ok(image)
-                    })
-                    .map(|mut image| {
-                        if let Some((pixels, overscan)) = &background {
-                            crate::camera_props_ui::composite_background(
-                                &mut image.rgba,
-                                image.width,
-                                image.height,
-                                pixels,
-                                *overscan,
-                            );
-                        }
-                        image
-                    })
-                    .and_then(|mut image| {
-                        // Each output's picture, processed; the first Final
-                        // Color output's processing is the picture's own.
-                        let mut pictures =
-                            operandi_cycles::output_pictures_in(&outputs, &image, &output_context);
-                        // Light Path Expressions' hidden light groups are
-                        // neither shown nor saved (RO-Q25).
-                        image
-                            .light_groups
-                            .retain(|(g, _)| !operandi_cycles::is_hidden_group(g));
-                        let first_final = outputs.iter().position(|o| {
-                            o.effect == operandi_core::shader_tree::OutputEffect::FinalColor
-                        });
-                        if let Some(k) = first_final {
-                            image.rgba = pictures.remove(k).1;
-                        }
-                        // Group C: each cached output's kind and colour
-                        // space, the picture first.
-                        let mut meta = vec![first_final.map_or(
-                            image_viewer::OutputMeta {
-                                effect: Some(operandi_core::shader_tree::OutputEffect::FinalColor),
-                                ..Default::default()
-                            },
-                            |k| image_viewer::OutputMeta::of(&outputs[k]),
-                        )];
-                        meta.extend(
-                            outputs
-                                .iter()
-                                .enumerate()
-                                .filter(|(i, _)| Some(*i) != first_final)
-                                .map(|(_, o)| image_viewer::OutputMeta::of(o)),
-                        );
-                        meta.extend(
-                            image
-                                .light_groups
-                                .iter()
-                                .map(|_| image_viewer::OutputMeta::default()),
-                        );
-                        // IV-12: every output, as float EXR, in the cache.
-                        let mut all: Vec<&[f32]> = vec![&image.rgba];
-                        all.extend(pictures.iter().map(|(_, p)| p.as_slice()));
-                        all.extend(image.light_groups.iter().map(|(_, p)| p.as_slice()));
-                        let slot = Slot {
-                            id: slot_id,
-                            width: image.width,
-                            height: image.height,
-                            outputs: vec![String::new(); all.len()],
-                            ..Default::default()
-                        };
-                        let mut cached =
-                            image_viewer::write_slot_files(&cache, &slot, &all, thumb_view);
-                        // Cryptomatte's raw ranked ids, for an OpenEXR
-                        // Multilayer save later.
-                        let crypto = operandi_cycles::cryptomatte_layers(&outputs, &image);
-                        if cached.is_ok() && !crypto.is_empty() {
-                            cached = crate::exr_multilayer::write(
-                                &slot.crypto_file(&cache),
-                                image.width,
-                                image.height,
-                                &[],
-                                &crypto,
-                            );
-                        }
-                        let Some(path) = path else {
-                            let mut pictures = pictures;
-                            pictures.extend(image.light_groups.iter().cloned());
-                            return Ok(Done {
-                                image,
-                                saved: None,
-                                pictures,
-                                meta,
-                                cached,
-                            });
-                        };
-                        // The picture in its colour space (8-bit: sRGB
-                        // unless set Linear).
-                        let picture_srgb = meta[0].writes_srgb(
-                            image_viewer::SaveFormat::Png8,
-                            image_viewer::ViewTransform::Srgb,
-                        );
-                        // Bloom and Glare go on the saved picture; the
-                        // cache and the slot keep it as rendered, so the
-                        // Render window can change them later.
-                        let saved_rgba = if post.is_active() {
-                            let mut px = image.rgba.clone();
-                            operandi_core::post_effects::apply(
-                                &post,
-                                &mut px,
-                                image.width,
-                                image.height,
-                            );
-                            std::borrow::Cow::Owned(px)
-                        } else {
-                            std::borrow::Cow::Borrowed(&image.rgba)
-                        };
-                        crate::file_io_preferences::save_rgba(
-                            &path,
-                            &rgba8(&saved_rgba, picture_srgb),
-                            image.width,
-                            image.height,
-                            image_options,
-                        )?;
-                        // The other outputs next to it: "Render 3 (Depth Output).png".
-                        let others = outputs
-                            .iter()
-                            .enumerate()
-                            .filter(|(i, _)| Some(*i) != first_final)
-                            .map(|(_, o)| o);
-                        for (((_, rgba), output), meta) in
-                            pictures.iter().zip(others).zip(&meta[1..])
-                        {
-                            // The picture already carries its alpha: an
-                            // untouched Alpha output isn't saved apart (RO-Q04).
-                            if output.effect == operandi_core::shader_tree::OutputEffect::Alpha
-                                && output.settings.is_default()
-                            {
-                                continue;
-                            }
-                            let (file, format) = output_file(&path, output);
-                            // Group C: the output's colour space decides
-                            // the numbers written.
-                            match format {
-                                Some(format) => crate::image_viewer::save_output(
-                                    &file,
-                                    rgba,
-                                    image.width,
-                                    image.height,
-                                    format,
-                                    *meta,
-                                    image_viewer::ViewTransform::Srgb,
-                                    image_options,
-                                )?,
-                                None => crate::file_io_preferences::save_rgba(
-                                    &file,
-                                    &rgba8(
-                                        rgba,
-                                        meta.writes_srgb(
-                                            image_viewer::SaveFormat::Png8,
-                                            image_viewer::ViewTransform::Srgb,
-                                        ),
-                                    ),
-                                    image.width,
-                                    image.height,
-                                    image_options,
-                                )?,
-                            }
-                        }
-                        // LP-22: each light group's pass next to it, in the
-                        // same format (Preferences > File I/O).
-                        for (label, rgba) in &image.light_groups {
-                            let pass = light_group_path(&path, label);
-                            crate::file_io_preferences::save_rgba(
-                                &pass,
-                                &operandi_cycles::srgb8(rgba),
-                                image.width,
-                                image.height,
-                                image_options,
-                            )?;
-                        }
-                        pictures.extend(image.light_groups.iter().cloned());
-                        Ok(Done {
-                            image,
-                            saved: Some(path),
-                            pictures,
-                            meta,
-                            cached,
-                        })
-                    });
-                let _ = tx.send(result);
-            })
-            .map_err(|e| e.to_string())?;
-        self.render.job = Some(Job {
-            rx,
-            control,
-            region: job_region,
-            seen: 0,
-            started: Instant::now(),
-            paused_since: None,
-            paused_for: Duration::ZERO,
-            slot: slot_id,
-            samples_total,
-            triangles,
-            camera,
-            scene: self.scene_label(),
-            pass: overrides.pass.clone(),
-        });
-        let notes: Vec<String> = note.into_iter().chain(output_notes).collect();
-        Ok((!notes.is_empty()).then(|| notes.join(" · ")))
+        })
     }
 
     /// Called every frame: pastes in-progress pictures, keeps the pause

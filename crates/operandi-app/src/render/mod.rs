@@ -21,6 +21,7 @@ pub(crate) mod pass_group_tree_ui;
 #[cfg(test)]
 pub(crate) mod pass_group_tree_ui_tests;
 pub(crate) mod post_effects_ui;
+pub(crate) mod render_finish;
 pub(crate) mod render_item_cycles_ui;
 pub(crate) mod render_item_gi_ui;
 pub(crate) mod render_item_ui;

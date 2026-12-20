@@ -11,7 +11,9 @@ renderer: [`operandi-cycles`](../../../operandi-cycles/README.md).
 
 ## Start here
 
-- `render_ui.rs`: Render > Render Viewport.
+- `render_ui.rs`: Render > Render Viewport; `render_finish.rs`: the
+  render thread's work around the renderer (helper render, background,
+  output cache, saving).
 - `preview.rs`, `preview_ui.rs`: the Preview window; `preview_kit.rs`:
   the Preview drawing with a kit's live renderer (Storm, other Hydra
   renderers).
