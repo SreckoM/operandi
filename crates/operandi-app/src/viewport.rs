@@ -1,6 +1,7 @@
 use super::*;
 use theme::viewport as palette;
 pub(crate) mod action_axis_handle;
+mod auto_select;
 mod base_memo;
 mod center_drag;
 pub(crate) mod center_grip;
@@ -63,6 +64,8 @@ use plane_handles::is_plane_handle;
 pub(crate) use view_tool_handles::scale_look_handle;
 #[cfg(test)]
 mod add_loop_gesture_tests;
+#[cfg(test)]
+mod auto_select_tests;
 pub(crate) mod bend_view;
 pub(crate) mod click_start_view;
 #[cfg(test)]

@@ -400,15 +400,22 @@ fn mode_bar_menu_only_offers_top_and_bottom() {
 fn mode_bar_buttons_keep_their_right_click_to_themselves() {
     // #1665: a right-click on a bar button opens that button's own
     // options (or nothing), never the bar's Dock at Top/Bottom menu too.
-    // Parts that fit in the test window (the rest sit in the "»" menu).
+    // Parts that fit in the test window (the rest sit in the "»" menu;
+    // since the four selection switches, Snapping is there at 1440 px).
+    let mut checked = 0;
     for part in ["Snapping", "Mesh Constraint", "Symmetry", "Falloff"] {
         let (mut a, ctx) = one_view();
+        if a.layouts.mode_bar_hidden.iter().any(|p| p.name() == part) {
+            continue;
+        }
+        checked += 1;
         let rect = a.layouts.mode_bar_rects[&format!("part:{part}")];
         let out = right_click_panel(&mut a, &ctx, rect.center());
         for label in ["Dock at Top", "Dock at Bottom"] {
             assert!(menu_label(&out, label).is_none(), "{part} opened {label}");
         }
     }
+    assert!(checked >= 3, "only {checked} parts fit the test window");
 }
 
 #[test]

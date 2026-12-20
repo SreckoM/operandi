@@ -186,6 +186,11 @@ pub struct SelectionPreferences {
     /// Turned on and off by the `Select Through` command only (Jason,
     /// 2026-12-19: not a Preferences row; a small button comes later).
     pub select_through: bool,
+    /// Auto Select (SMB-40..44): in Vertices, Edges or Polygons mode with
+    /// nothing selected, a click on another kind of element switches to its
+    /// mode and selects it. Off by default. Saved like the other selection
+    /// switches (provisional, SMB-08 unmeasured).
+    pub auto_select: bool,
     /// Selection Style: fill and wires, or wires only. Files from before
     /// it load Fill + Wires.
     pub selection_style: SelectionStyle,
@@ -223,6 +228,7 @@ impl Default for SelectionPreferences {
             lazy_selection: false,
             shortest_path_mode: false,
             select_through: false,
+            auto_select: false,
             selection_style: SelectionStyle::FillAndWires,
             selection_fill_opacity: 100,
             item_highlight: ItemHighlight::Outline,

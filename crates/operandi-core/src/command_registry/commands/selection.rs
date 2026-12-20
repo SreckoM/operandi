@@ -42,6 +42,9 @@ pub(super) const COMMANDS: &[Entry] = &[
         .spelled("Shortest Path").undo(),
     action("Shortest Path Mode", Selection, "Toggles Shortest Path Mode: Shift+click adds the element and the path to it.")
         .operandi().ui(),
+    script("componentMode.autoSelect", Selection, "Auto Select: with nothing selected, a click on another kind of element switches to its mode and selects it; bare toggles. Vertices, Edges or Polygons mode only.")
+        .args(&[opt("on", BOOL, N, None)])
+        .ui(),
     script("select.edgeSharp", Selection, "Selects edges whose polygons meet at a normal angle between min and max; bare, opens the dialog.")
         .aliases(&["Sharp..."])
         .args(&[opt("min", FLOAT, N, Some("89.55")), opt("max", FLOAT, N, Some("180"))])

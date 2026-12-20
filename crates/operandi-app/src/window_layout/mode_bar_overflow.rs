@@ -200,6 +200,8 @@ impl Operandi {
         match part {
             ModeBarPart::Components => {
                 use crate::window_layout::button_variants::ButtonId;
+                // SMB-01: the four selection switches come first.
+                self.selection_toggles(ui);
                 // MB-01..15: each mode button swaps to its variants while
                 // Shift, Ctrl or Alt is held (button_variants.rs).
                 for button in [

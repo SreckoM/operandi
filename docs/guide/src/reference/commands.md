@@ -2,7 +2,7 @@
 <!-- Written by crates/operandi-app/src/commands/guide_commands_tests.rs from the command registry. Don't edit by hand: run OPERANDI_BLESS_GUIDE=1 scripts/check-fast.sh guide_commands -->
 # Commands
 
-Every button, menu entry, key and script in Operandi runs a command. This page lists all 1571 of them: 1135 script commands (dotted names such as `poly.flip`) and 436 action phrases (the plain names the **Input Map** and menus use, such as `Grow`). It is made from Operandi's own command list, so it matches the version it came with.
+Every button, menu entry, key and script in Operandi runs a command. This page lists all 1572 of them: 1136 script commands (dotted names such as `poly.flip`) and 436 action phrases (the plain names the **Input Map** and menus use, such as `Grow`). It is made from Operandi's own command list, so it matches the version it came with.
 
 ## How to run a command
 
@@ -327,6 +327,7 @@ Typing `help <command>` in the command line shows one command's help, and `comma
 | Command | What it does | Example |
 |---|---|---|
 | `@ppi_invert_selection.py` | Inverts within connected pieces. Undoable. | `@ppi_invert_selection.py` |
+| `componentMode.autoSelect [on:bool]` | Auto Select: with nothing selected, a click on another kind of element switches to its mode and selects it; bare toggles. Vertices, Edges or Polygons mode only. Needs the window. | `componentMode.autoSelect` |
 | `operandi.groups.borders tag:string [item:integer] [angle:number]` | Selects the edges between a mesh's polygon groups (tag: the item tag that holds them, as a CAD bridge writes it; item: default the active item): the CAD borders. Undoable.<br>`tag` (string, required): The item tag holding the groups (for example PLFG).<br>`item` (integer): The mesh item (default the active item).<br>`angle` (number): Degrees: only borders where the groups meet at more than this, their edges' bends averaged by length (default 0: every border). | `operandi.groups.borders tag:PLFG` |
 | `operandi.groups.parts tag:string [item:integer] [prefix:string]` | Gives each polygon group of a mesh its own Part tag (prefix: default "Face "; tag: the item tag that holds the groups). Undoable.<br>`tag` (string, required): The item tag holding the groups.<br>`item` (integer): The mesh item (default the active item).<br>`prefix` (string): Part name before the group number (default "Face "). | `operandi.groups.parts tag:PLFG` |
 | `operandi.groups.select tag:string [item:integer] [fillets:boolean] [angle:number] [ratio:number]` | Grows the polygon selection to the whole polygon groups it touches (tag: the item tag that holds them; fillets:true also the fillets next to them): Select CAD Faces. Undoable.<br>`tag` (string, required): The item tag holding the groups.<br>`item` (integer): The mesh item (default the active item).<br>`fillets` (boolean): Add the fillets next to the faces.<br>`angle` (number): With fillets: the least bend, degrees (default 5).<br>`ratio` (number): With fillets: the largest area share of a neighbour (default 0.06). | `operandi.groups.select tag:PLFG` |

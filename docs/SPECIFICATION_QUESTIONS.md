@@ -12428,3 +12428,16 @@ Readings taken where the measured spec leaves room; each needs an answer from th
 - Open hand checks O-1..O-9 from the research spec (missing-file look,
   Ctrl+G on an image, drops onto the list) are not built; the list
   takes no drops yet.
+
+## Selection switches left of Vertices (SMB, 2026-12-20)
+
+- **SMB-08 (open, provisional):** whether the switches survive a restart
+  was not measured. Select Through, Shortest Path Mode and Auto Select are
+  saved with the selection preferences; Lasso Partial keeps today's
+  behaviour.
+- **SMB-45/46 (open):** Auto Select acts only on a plain click with no
+  tool live. Shift/Ctrl clicks, double-clicks, lassos and presses while a
+  tool is live (including the Select Through path) keep today's behaviour
+  until research measures them.
+- **SMB-11 (Jason, 2026-12-19):** no Preferences row for Select Through,
+  unlike the spec; the button and the command are its only switches.

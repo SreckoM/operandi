@@ -379,6 +379,8 @@ fn toggle_answers(r: &mut Commands) {
         CommandState::lit(a.selection_preferences.select_through)
     })
     .unwrap_or_else(|e| panic!("{e}"));
+    r.answer("componentMode.autoSelect", |a, _| a.auto_select_state())
+        .unwrap_or_else(|e| panic!("{e}"));
     // Quick Align and Ground Align light while their mode is on.
     for name in ["Quick Align", "Ground Align"] {
         r.answer(name, |a, c| {
@@ -2013,6 +2015,9 @@ fn selection_phrases(r: &mut Commands) {
         a.run(Command::Selection(SelectionOperation::AddPreviousLoop))
     });
     on(r, &["select through"], |a, _| a.toggle_select_through());
+    on_words(r, &["componentMode.autoSelect"], |a, c| {
+        a.auto_select_line(c.rest)
+    });
     on(r, &["close loop"], |a, _| {
         a.run(Command::Selection(SelectionOperation::CloseLoop))
     });

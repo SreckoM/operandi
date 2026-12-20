@@ -103,8 +103,10 @@ fn map_names() -> BTreeSet<String> {
 /// transform.reset and transform.freeze are named by the admitted spec
 /// freeze-transforms-2026-11-14 (section 8); layout.restore by
 /// layouts-2026-11-16 (LAY-30); the history commands by
-/// ui-architecture-2026-11-16 (CMD-40, HIS-11, HIS-22, HIS-50).
+/// ui-architecture-2026-11-16 (CMD-40, HIS-11, HIS-22, HIS-50);
+/// componentMode.autoSelect by selection-mode-buttons-2026-12-20 (SMB-40).
 const RECORDED: &[&str] = &[
+    "componentMode.autoSelect",
     "transform.reset",
     "transform.freeze",
     "layout.restore",

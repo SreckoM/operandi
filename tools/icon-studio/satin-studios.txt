@@ -46,6 +46,7 @@ animate-tree-light satin-silver
 animate-tree-mesh satin-silver
 array-transform satin-silver
 auto-retopology satin-silver
+auto-select selection
 axis-drill satin-silver
 axis-slice satin-silver
 bezier-instance satin-silver
@@ -155,6 +156,7 @@ item-list-vdb-volume satin-silver
 item-merge satin-silver
 item-unmerge satin-silver
 jitter satin-silver
+lasso-partial selection
 linear-align satin-silver
 loop-slice satin-silver
 merge-instance satin-silver
@@ -260,6 +262,7 @@ select-sharp satin-silver
 select-shortest-path satin-silver
 select-shrink satin-silver
 select-symmetrical satin-silver
+select-through selection
 selection-set-assign satin-silver
 selection-set-delete satin-silver
 selection-set-group satin-silver
@@ -285,6 +288,7 @@ setup-parent-group-locator satin-silver
 setup-rig-extract satin-silver
 setup-rig-insert satin-silver
 setup-unparent satin-silver
+shortest-path-mode selection
 sketch satin-silver
 slice-dicer satin-silver
 smooth satin-silver

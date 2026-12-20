@@ -132,6 +132,9 @@ impl Operandi {
             self.empty_expand_double_click(pos, r, modifiers, press_time, double_click_delay)
         {
             kind
+        } else if let Some(kind) = self.auto_select_press(pos, r, modifiers) {
+            // SMB-42: Auto Select switched the mode and picked the element.
+            kind
         } else if let Some(kind) =
             self.polygon_connected_double_click(pos, r, modifiers, press_time, double_click_delay)
         {
