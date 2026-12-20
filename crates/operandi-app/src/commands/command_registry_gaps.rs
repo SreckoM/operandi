@@ -22,6 +22,8 @@ pub(crate) const KNOWN_GAPS: &[&str] = &[
     "preferences/ToolHandles | Outer Range",
     "properties/Camera Effects | Enable",
     "properties/Camera Effects | F-Stop Preset",
+    "properties/Camera Effects | Rolling Shutter",
+    "properties/Camera Effects | Shutter Position",
     "properties/Camera View | Film Back Preset",
     "properties/Camera View | Film Fit",
     "properties/Camera View | Lens Preset",

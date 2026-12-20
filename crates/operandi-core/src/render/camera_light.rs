@@ -121,6 +121,13 @@ pub struct CameraSettings {
     /// CP-V10 Set Focus Distance: Focus Distance follows the target.
     #[serde(default)]
     pub focus_from_target: bool,
+    /// CP-21..CP-25 Motion Blur (renders only; motion_blur.rs). Native
+    /// version 166; left out of the file at its defaults.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::motion_blur::MotionBlur::is_default"
+    )]
+    pub motion_blur: crate::motion_blur::MotionBlur,
 }
 
 /// Camera channels Operandi keeps and shows but doesn't use yet.
@@ -202,6 +209,7 @@ impl Default for CameraSettings {
             background: Default::default(),
             overlay: None,
             focus_from_target: false,
+            motion_blur: Default::default(),
         }
     }
 }
@@ -299,6 +307,7 @@ impl CameraSettings {
             return Err("Invalid camera settings".into());
         }
         self.dof.validate()?;
+        self.motion_blur.validate()?;
         if let Some(o) = &self.overlay {
             o.validate()?;
         }
@@ -1135,6 +1144,14 @@ pub enum CameraEdit {
     ShowOverlay(bool),
     Overlay(OverlayEdit),
     FocusFromTarget(bool),
+    /// CP-21..CP-25 Motion Blur rows.
+    MotionBlur(bool),
+    /// Frames.
+    Shutter(f64),
+    ShutterPosition(crate::motion_blur::ShutterPosition),
+    RollingShutter(crate::motion_blur::RollingShutter),
+    /// 0..1.
+    RollingShutterDuration(f64),
 }
 
 /// One Camera Overlay row (CP-O01..O14).
@@ -1218,6 +1235,11 @@ impl CameraEdit {
             CameraEdit::ShowOverlay(false) => "Hide Camera Overlay",
             CameraEdit::Overlay(e) => e.label(),
             CameraEdit::FocusFromTarget(_) => "Set Focus Distance",
+            CameraEdit::MotionBlur(_) => "Motion Blur",
+            CameraEdit::Shutter(_) => "Shutter",
+            CameraEdit::ShutterPosition(_) => "Shutter Position",
+            CameraEdit::RollingShutter(_) => "Rolling Shutter",
+            CameraEdit::RollingShutterDuration(_) => "Rolling Shutter Duration",
         }
     }
 }
@@ -1519,7 +1541,13 @@ impl CameraSettings {
                 }
             }
             CameraEdit::FocusFromTarget(on) => next.focus_from_target = on,
+            CameraEdit::MotionBlur(on) => next.motion_blur.enable = on,
+            CameraEdit::Shutter(v) => next.motion_blur.shutter = v,
+            CameraEdit::ShutterPosition(p) => next.motion_blur.position = p,
+            CameraEdit::RollingShutter(r) => next.motion_blur.rolling = r,
+            CameraEdit::RollingShutterDuration(v) => next.motion_blur.rolling_duration = v,
         }
+        next.motion_blur.validate()?;
         next.validate().map_err(|_| {
             "Enter a value in range (above 0; Far Clip beyond Near Clip)".to_string()
         })?;

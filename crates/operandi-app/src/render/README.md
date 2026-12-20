@@ -13,7 +13,9 @@ renderer: [`operandi-cycles`](../../../operandi-cycles/README.md).
 
 - `render_ui.rs`: Render > Render Viewport; `render_finish.rs`: the
   render thread's work around the renderer (helper render, background,
-  output cache, saving).
+  output cache, saving); `render_motion.rs`: scene states across the
+  shutter for motion blur; `camera_motion_ui.rs`: the Motion Blur rows
+  (camera) and a mesh item's Render section.
 - `preview.rs`, `preview_ui.rs`: the Preview window; `preview_kit.rs`:
   the Preview drawing with a kit's live renderer (Storm, other Hydra
   renderers).

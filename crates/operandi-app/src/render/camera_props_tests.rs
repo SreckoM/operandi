@@ -147,6 +147,11 @@ fn camera_effects_and_display_rows() {
         "Iris Blades",
         "Iris Rotation",
         "Edge Weighting",
+        "Motion Blur",
+        "Shutter",
+        "Shutter Position",
+        "Rolling Shutter",
+        "Rolling Shutter Duration",
         "Clipping Plane",
         "Clipping Distance",
     ];
@@ -163,7 +168,7 @@ fn camera_effects_and_display_rows() {
 }
 
 #[test]
-fn depth_of_field_and_clipping_toggle_independently() {
+fn depth_of_field_motion_blur_and_clipping_toggle_independently() {
     let mut a = box_app();
     let id = new_camera(&mut a);
     a.run(Command::SetRenderCamera(id));
@@ -191,14 +196,16 @@ fn depth_of_field_and_clipping_toggle_independently() {
             _ => None,
         })
         .collect();
-    let [focus, clip] = toggles.as_slice() else {
-        panic!("expected the two Camera Effects checkboxes, found {toggles:?}");
+    let [focus, blur, clip] = toggles.as_slice() else {
+        panic!("expected the three Camera Effects checkboxes, found {toggles:?}");
     };
-    for (at, dof, clipping) in [
-        (*focus, true, false),
-        (*clip, true, true),
-        (*focus, false, true),
-        (*clip, false, false),
+    for (at, dof, motion, clipping) in [
+        (*focus, true, false, false),
+        (*blur, true, true, false),
+        (*clip, true, true, true),
+        (*focus, false, true, true),
+        (*blur, false, false, true),
+        (*clip, false, false, false),
     ] {
         let undo = a.editor.history.undo.len();
         draw(
@@ -212,7 +219,10 @@ fn depth_of_field_and_clipping_toggle_independently() {
             ],
         );
         let c = camera(&a, id);
-        assert_eq!((c.dof.enable, c.clipping), (dof, clipping));
+        assert_eq!(
+            (c.dof.enable, c.motion_blur.enable, c.clipping),
+            (dof, motion, clipping)
+        );
         assert_eq!(a.editor.history.undo.len(), undo + 1);
         let view = a.render_frame(1.0).unwrap().2;
         assert_eq!(

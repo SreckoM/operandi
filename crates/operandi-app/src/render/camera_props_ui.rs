@@ -88,7 +88,7 @@ impl Operandi {
     /// A camera number shown in `scale` units, blank when the selected
     /// cameras differ. One undo step when the drag or typing ends.
     #[allow(clippy::too_many_arguments)]
-    fn camera_number(
+    pub(crate) fn camera_number(
         &mut self,
         ui: &mut Ui,
         id: u64,
@@ -158,17 +158,17 @@ impl Operandi {
 
     /// A camera checkbox over every selected camera: "(mixed)" where they
     /// differ (UIC-118), filled circle where it isn't a new camera's value.
-    fn camera_check(
+    pub(crate) fn camera_check(
         &mut self,
         ui: &mut Ui,
         id: u64,
         label: &str,
         get: impl Fn(&CameraSettings) -> bool,
         make: impl Fn(bool) -> CameraEdit,
-    ) {
+    ) -> Response {
         let values: Vec<bool> = self.selected_cameras().iter().map(&get).collect();
         let Some(&first) = values.first() else {
-            return;
+            return ui.label("");
         };
         let mixed = values.iter().any(|v| *v != first);
         crate::form::rows::status(first != get(&CameraSettings::default()));
@@ -181,13 +181,15 @@ impl Operandi {
         );
         crate::form::rows::mixed(mixed);
         let mut v = first;
-        if crate::option_row::check(ui, label, &mut v).changed() {
+        let response = crate::option_row::check(ui, label, &mut v);
+        if response.changed() {
             self.camera_edit(id, make(v));
         }
+        response
     }
 
     /// A camera dropdown over every selected camera (see `camera_check`).
-    fn camera_choice<T: Copy + PartialEq>(
+    pub(crate) fn camera_choice<T: Copy + PartialEq>(
         &mut self,
         ui: &mut Ui,
         id: u64,
@@ -195,10 +197,10 @@ impl Operandi {
         get: impl Fn(&CameraSettings) -> T,
         options: &[(T, &str)],
         make: impl Fn(T) -> CameraEdit,
-    ) {
+    ) -> Response {
         let values: Vec<T> = self.selected_cameras().iter().map(&get).collect();
         let Some(&first) = values.first() else {
-            return;
+            return ui.label("");
         };
         let mixed = values.iter().any(|v| *v != first);
         crate::form::rows::status(first != get(&CameraSettings::default()));
@@ -211,14 +213,21 @@ impl Operandi {
         );
         crate::form::rows::mixed(mixed);
         let mut v = first;
-        if crate::option_row::choice(ui, &format!("camera-{label}-{id}"), label, &mut v, options)
-            .inner
-        {
+        let picked =
+            crate::option_row::choice(ui, &format!("camera-{label}-{id}"), label, &mut v, options);
+        if picked.inner {
             self.camera_edit(id, make(v));
         }
+        picked.response
     }
 
-    fn camera_section(ui: &mut Ui, title: &str, _id: u64, open: bool, body: impl FnOnce(&mut Ui)) {
+    pub(crate) fn camera_section(
+        ui: &mut Ui,
+        title: &str,
+        _id: u64,
+        open: bool,
+        body: impl FnOnce(&mut Ui),
+    ) {
         crate::form::rows::section(ui, title, !(open), |ui| {
             ui.spacing_mut().item_spacing.y = 2.;
             body(ui)
@@ -598,8 +607,8 @@ impl Operandi {
         }
     }
 
-    /// Camera Effects tab: Depth of Field and Clipping Plane. Motion Blur
-    /// waits for animation; Stereo is Tier 3.
+    /// Camera Effects tab: Depth of Field, Motion Blur (camera_motion_ui.rs)
+    /// and Clipping Plane. Stereo is Tier 3.
     pub(crate) fn camera_effects_tab(&mut self, ui: &mut Ui) {
         let Some(item) = self
             .editor
@@ -623,6 +632,10 @@ impl Operandi {
         ui.spacing_mut().item_spacing.y = 2.;
         Self::camera_section(ui, "Depth of Field", id, true, |ui| {
             self.camera_dof_rows(ui, item, c);
+        });
+        // CP-21..CP-26: under Depth of Field (placement spec, J1).
+        Self::camera_section(ui, "Motion Blur", id, true, |ui| {
+            self.camera_motion_rows(ui, id, c);
         });
         Self::camera_section(ui, "Clipping Plane", id, true, |ui| {
             ui.push_id((id, "clipping"), |ui| {

@@ -12,6 +12,7 @@ use operandi_core::Result;
 
 pub mod kit_outputs;
 pub mod kit_renderer;
+pub mod motion_samples;
 mod normal_depth_outputs;
 mod outputs;
 pub mod render_card;
@@ -84,6 +85,21 @@ pub struct RenderMesh {
     /// was compiled from it (`None`: the studio clay). Cycles doesn't read
     /// it; render snapshots take their materials from it (KIT-2).
     pub principled: Option<std::sync::Arc<Principled>>,
+    /// Motion blur samples across the shutter (motion_samples.rs); empty
+    /// without motion blur.
+    pub motion: MeshMotion,
+}
+
+/// A mesh's places (and shapes) across an open shutter, for Cycles'
+/// motion blur: Cycles' odd number of samples, evenly spaced from shutter
+/// open to shutter close; the middle one is the shutter's middle.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MeshMotion {
+    /// `transform` at each sample; empty: the mesh doesn't move.
+    pub transforms: Vec<[f32; 12]>,
+    /// The points at each sample (each as many as `positions`); empty:
+    /// the shape doesn't change (or Deformation Blur is off).
+    pub positions: Vec<Vec<[f32; 3]>>,
 }
 
 impl RenderMesh {
@@ -1706,17 +1722,8 @@ pub fn light_volumes(scene: &Scene) -> Result<Vec<RenderMesh>> {
         } else {
             close(&mut positions, &mut triangles, v.sphere_radius, 0, true);
         }
-        if bottom {
-            close(&mut positions, &mut triangles, last_z, last, false);
-        } else {
-            close(
-                &mut positions,
-                &mut triangles,
-                -v.sphere_radius,
-                last,
-                false,
-            );
-        }
+        let cap_z = if bottom { last_z } else { -v.sphere_radius };
+        close(&mut positions, &mut triangles, cap_z, last, false);
         let smooth = vec![0; triangles.len()];
         out.push(RenderMesh {
             positions,
@@ -1727,6 +1734,7 @@ pub fn light_volumes(scene: &Scene) -> Result<Vec<RenderMesh>> {
             material_name: item.name.clone(),
             segment_color: operandi_core::render_outputs::segment_color(item.id, ""),
             item_id: item.id,
+            motion: MeshMotion::default(),
             shader: Some(RenderShader {
                 ops: Vec::new(),
                 inputs: [-1; Input::COUNT],
@@ -2159,6 +2167,26 @@ pub struct Settings {
     /// Group D: only light items light the scene, glowing surfaces light
     /// nothing (the Illumination (Unshadowed) helper render, RO-Q19).
     pub lamps_only: bool,
+    /// CP-21..CP-25: motion blur through the render camera; `None` renders
+    /// one instant (motion_samples.rs).
+    pub motion: Option<CameraMotion>,
+}
+
+/// A final render's shutter (the render camera's Motion Blur rows) and the
+/// camera at each of its samples across it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CameraMotion {
+    /// How long the shutter is open, in frames.
+    pub shutter: f32,
+    /// Cycles' `MotionPosition`: 0 start, 1 center, 2 end on the frame.
+    pub position: u32,
+    /// Rolling Shutter Top to Bottom, and the part of the shutter each
+    /// line takes.
+    pub rolling: bool,
+    pub rolling_duration: f32,
+    /// The camera at each sample, shutter open to close (odd count; the
+    /// middle one is the shutter's middle). Fewer than 2: it doesn't move.
+    pub views: Vec<View>,
 }
 
 /// Kinds of light a render traces. Off means: no light casts shadows, or
@@ -2544,6 +2572,7 @@ impl Settings {
             world_lights_diffuse: true,
             world_lightgroup: None,
             lamps_only: false,
+            motion: None,
         }
     }
 
@@ -3094,6 +3123,7 @@ pub fn light_meshes(scene: &Scene, render_level: bool) -> Result<Vec<RenderMesh>
                     random_id: 0,
                     item_id: item.id,
                     principled: None,
+                    motion: MeshMotion::default(),
                 });
             }
             LightKind::Mesh => {
@@ -3753,6 +3783,20 @@ fn validate_meshes(meshes: &[RenderMesh]) -> Result<()> {
         {
             return Err("Render mesh has an invalid triangle".into());
         }
+        // Motion blur: one place and/or one set of points per sample,
+        // the same number of each, every set as many points as the mesh.
+        let motion = &m.motion;
+        let steps = motion_samples::steps_of(motion);
+        if (!motion.transforms.is_empty() && motion.transforms.len() != steps)
+            || (!motion.positions.is_empty() && motion.positions.len() != steps)
+            || motion
+                .positions
+                .iter()
+                .any(|p| p.len() != m.positions.len())
+            || steps > operandi_core::motion_blur::samples_for_steps(u32::MAX) as usize
+        {
+            return Err("Render mesh has invalid motion blur samples".into());
+        }
     }
     Ok(())
 }
@@ -3992,7 +4036,9 @@ mod abi {
     /// v37: OcSettings volume steps and tiling (RS-C44, C45, C54).
     /// v38: OcSettings.single_gpu (several graphics cards share a render).
     /// v39: OcSurface.image_raw takes OC_IMAGE_SPACE_* codes (RP-02).
-    pub const OC_ABI_VERSION: u32 = 39;
+    /// v40: motion blur (CP-21..CP-28): OcMesh.motion_*, OcSettings
+    /// shutter, rolling shutter and camera_motion.
+    pub const OC_ABI_VERSION: u32 = 40;
 
     /// One shared struct: its name, its size here and its size in the library.
     pub struct StructSize {
@@ -4073,6 +4119,9 @@ mod ffi {
         material_name: *const c_char,
         segment_color: [f32; 3],
         random_id: u32,
+        motion_transforms: *const f32,
+        motion_positions: *const f32,
+        motion_steps: u32,
     }
 
     #[repr(C)]
@@ -4397,6 +4446,13 @@ mod ffi {
         use_tiling: u32,
         tile_size: u32,
         single_gpu: u32,
+        motion_blur: u32,
+        shutter_time: f32,
+        motion_position: u32,
+        rolling_shutter: u32,
+        rolling_shutter_duration: f32,
+        camera_motion: *const f32,
+        camera_motion_steps: u32,
     }
 
     /// Collects Cycles' Cryptomatte manifests (`manifest_user` is a
@@ -4849,13 +4905,15 @@ mod ffi {
         surfaces: &[Option<OcSurface>],
         names: &[[CString; 3]],
         geometry_keys: Option<&[u64]>,
+        motion_points: &[Vec<f32>],
     ) -> Vec<OcMesh> {
         meshes
             .iter()
             .zip(surfaces)
             .zip(names)
+            .zip(motion_points)
             .enumerate()
-            .map(|(index, ((m, surface), names))| OcMesh {
+            .map(|(index, (((m, surface), names), points))| OcMesh {
                 name: names[0].as_ptr(),
                 asset_name: names[1].as_ptr(),
                 material_name: names[2].as_ptr(),
@@ -4887,7 +4945,24 @@ mod ffi {
                 transform: m
                     .transform
                     .unwrap_or([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0]),
-                geometry_key: geometry_keys.map_or_else(|| geometry_key(m), |keys| keys[index]),
+                // Points that change across the shutter are this render's
+                // own: never kept or shared (key 0).
+                geometry_key: if points.is_empty() {
+                    geometry_keys.map_or_else(|| geometry_key(m), |keys| keys[index])
+                } else {
+                    0
+                },
+                motion_transforms: if m.motion.transforms.is_empty() {
+                    std::ptr::null()
+                } else {
+                    m.motion.transforms.as_ptr().cast()
+                },
+                motion_positions: if points.is_empty() {
+                    std::ptr::null()
+                } else {
+                    points.as_ptr()
+                },
+                motion_steps: crate::motion_samples::steps_of(&m.motion) as u32,
                 // The material name is the Cryptomatte Material id, so
                 // equal surfaces of different materials stay apart.
                 surface_key: m
@@ -5184,6 +5259,8 @@ mod ffi {
         /// The `Vec<(u32, String)>` `on_manifest` fills.
         manifest_user: *mut c_void,
         world_group: &'a Option<CString>,
+        /// The camera at each shutter sample (`camera_motion_rows`).
+        camera_motion: &'a [f32],
     }
 
     /// The render settings as the C side reads them.
@@ -5200,6 +5277,7 @@ mod ffi {
             value_out_ptrs,
             manifest_user,
             world_group,
+            camera_motion,
         } = parts;
         let aspect = s.width as f64 / s.height.max(1) as f64;
         // Cycles' orthographic view plane is sized by its shorter side.
@@ -5319,7 +5397,46 @@ mod ffi {
             use_tiling: s.rays.tiles.0 as u32,
             tile_size: s.rays.tiles.1,
             single_gpu: !crate::render_device::combine_cards() as u32,
+            motion_blur: s.motion.is_some() as u32,
+            shutter_time: s.motion.as_ref().map_or(0.0, |m| m.shutter),
+            motion_position: s.motion.as_ref().map_or(1, |m| m.position),
+            rolling_shutter: s.motion.as_ref().is_some_and(|m| m.rolling) as u32,
+            rolling_shutter_duration: s.motion.as_ref().map_or(0.0, |m| m.rolling_duration),
+            camera_motion: camera_motion.as_ptr(),
+            camera_motion_steps: (camera_motion.len() / 12) as u32,
         }
+    }
+
+    /// Each mesh's points at its shutter samples, one after another (empty
+    /// without deformation blur), kept alive for the call.
+    fn motion_points(meshes: &[RenderMesh]) -> Vec<Vec<f32>> {
+        meshes
+            .iter()
+            .map(|m| {
+                m.motion
+                    .positions
+                    .iter()
+                    .flat_map(|step| step.iter().flatten().copied())
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// The camera at each shutter sample: right, up, forward and position,
+    /// 12 floats each (empty when the camera stays put or without motion
+    /// blur).
+    fn camera_motion_rows(s: &Settings) -> Vec<f32> {
+        let Some(m) = s.motion.as_ref().filter(|m| m.views.len() > 1) else {
+            return Vec::new();
+        };
+        m.views
+            .iter()
+            .flat_map(|v| {
+                [v.right, v.up, v.forward, v.position]
+                    .into_iter()
+                    .flat_map(|d| vec3f(d))
+            })
+            .collect()
     }
 
     /// The Cryptomatte manifests the C side reported, by type.
@@ -5362,7 +5479,9 @@ mod ffi {
             .map(|((m, o), group)| oc_surface(m, o, group))
             .collect();
         let names = mesh_names(meshes);
-        let raw = oc_meshes(meshes, &surfaces, &names, geometry_keys);
+        let motion_points = motion_points(meshes);
+        let raw = oc_meshes(meshes, &surfaces, &names, geometry_keys, &motion_points);
+        let camera_motion = camera_motion_rows(s);
         // Keep the C string alive for the whole call.
         let resources = super::resource_path()
             .and_then(|p| CString::new(p.to_string_lossy().into_owned()).ok());
@@ -5411,6 +5530,7 @@ mod ffi {
                 value_out_ptrs: &value_out_ptrs,
                 manifest_user: (&mut manifests as *mut Vec<(u32, String)>).cast(),
                 world_group: &world_group,
+                camera_motion: &camera_motion,
             },
         );
         let mut report = OcReport {

@@ -11,6 +11,8 @@ from the shader tree) and streams progressive renders back.
   implementation. `cycles/patches/` holds our patches to Cycles.
 - `src/lib.rs`: the Rust side (scene hand-off, sessions, the C structs).
 - `src/outputs.rs`: render outputs and passes.
+- `src/motion_samples.rs`: motion blur samples (scene states across the
+  shutter) attached to meshes and the camera.
 - `src/snapshot.rs`: the render snapshot ("ORS") for renderer kits.
 - `src/surface_export.rs`: one item's polygons as render meshes, grouped by shader tree surface.
 - `src/kit_renderer.rs`, `kit_outputs.rs`: outside renderers through kits.

@@ -203,6 +203,16 @@ impl crate::Editor {
             None => shown,
         }
     }
+    /// The scene as `purpose` sees it at `time` instead of the current
+    /// time: the document posed there (keys, then rig and Mesh Stacks).
+    /// Motion blur reads the scene across the shutter through this.
+    /// Physics shows its current state at every time.
+    pub fn evaluated_at(&self, time: crate::time_tick::Tick, purpose: Purpose) -> Scene {
+        let mut posed = self.scene.clone();
+        posed.time.current = time;
+        crate::animation::pose(&mut posed, time);
+        evaluate(&posed, &self.mesh_stack, &self.eval, time, purpose).into_owned()
+    }
     /// The shown scene just before copy expansion. Picking reads the same
     /// point sources as the viewport, and destructive edits use current results.
     pub fn before_replicators(&self, purpose: Purpose) -> Cow<'_, Scene> {

@@ -15,6 +15,8 @@ pub mod light_path_expressions;
 pub mod locator;
 pub mod locator_shape;
 pub(crate) mod locator_shape_channels;
+pub mod motion_blur;
+pub(crate) mod motion_blur_channels;
 pub mod ocio_config;
 pub mod per_light_outputs;
 pub mod photometry;

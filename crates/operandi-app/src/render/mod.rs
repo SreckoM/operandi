@@ -6,6 +6,7 @@ pub(crate) mod backdrop_ui;
 pub(crate) mod background_ui;
 pub(crate) mod camera_light_handles;
 pub(crate) mod camera_light_ui;
+pub(crate) mod camera_motion_ui;
 pub(crate) mod camera_props_ui;
 pub(crate) mod cycles_view;
 pub(crate) mod cycles_view_settings;
@@ -60,6 +61,7 @@ pub(crate) mod preview_ui;
 pub(crate) mod render_item_ui_tests;
 #[cfg(test)]
 pub(crate) mod render_kit_tests;
+pub(crate) mod render_motion;
 #[cfg(test)]
 pub(crate) mod render_outputs_save_tests;
 pub(crate) mod render_passes_ui;

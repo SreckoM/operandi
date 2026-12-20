@@ -135,6 +135,7 @@ pub static TABLES: &[&[Channel]] = &[
     crate::scene_time::CHANNELS,
     crate::anim_camera_channels::CAMERA,
     crate::render::locator_shape_channels::ITEM,
+    crate::render::motion_blur_channels::CHANNELS,
     crate::volume_channels::ITEM,
     crate::splat_channels::ITEM,
     crate::muscle::CHANNELS,

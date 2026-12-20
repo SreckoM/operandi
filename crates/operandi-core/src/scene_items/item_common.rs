@@ -158,6 +158,11 @@ pub struct ItemCommon {
     /// constructor stays as it is. Native version 136.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effector: Option<Box<crate::meshops::meshop_effector::Effector>>,
+    /// A mesh's own motion blur rows (CP-27, CP-28, motion_blur.rs);
+    /// `None` is every default. Kept here so every item kind's constructor
+    /// stays as it is. Native version 166.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motion: Option<Box<crate::motion_blur::ItemMotion>>,
 }
 
 fn is_default_extras(x: &crate::item_extras::ItemExtras) -> bool {
@@ -198,6 +203,8 @@ pub enum ItemCommonEdit {
     /// Change Type (static_mesh.rs, HS-14): to a Static Mesh, or back to
     /// an editable mesh.
     StaticMesh(bool),
+    /// A mesh's Render section motion blur rows (CP-27, CP-28).
+    Motion(crate::motion_blur::ItemMotionEdit),
 }
 
 impl ItemCommonEdit {
@@ -219,6 +226,7 @@ impl ItemCommonEdit {
             ItemCommonEdit::EditorColor(_) => "Editor Color",
             ItemCommonEdit::StaticMesh(true) => "Change Type to Static Mesh",
             ItemCommonEdit::StaticMesh(false) => "Change Type to Mesh",
+            ItemCommonEdit::Motion(e) => e.label(),
         }
     }
 
@@ -284,6 +292,7 @@ impl ItemCommon {
                 self.target.as_mut().ok_or("Set a target first")?.roll = *v
             }
             ItemCommonEdit::Extra(e) => self.apply_extra(e)?,
+            ItemCommonEdit::Motion(e) => self.motion = e.applied(self.motion.as_deref())?,
         }
         Ok(())
     }
@@ -298,6 +307,9 @@ impl ItemCommon {
                 .all(|v| v.is_finite() && v.abs() <= MAX_LABEL_OFFSET)
         {
             return Err("Invalid item display settings".into());
+        }
+        if let Some(m) = &self.motion {
+            m.validate()?;
         }
         self.extras.validate()
     }
@@ -465,6 +477,9 @@ impl Scene {
             ) && !self.items[index].has_locator_shape()
             {
                 return Err("Select a Locator or Group Locator".into());
+            }
+            if matches!(edit, ItemCommonEdit::Motion(_)) && !self.items[index].is_mesh() {
+                return Err("Select a mesh item".into());
             }
             let mut common = self.items[index].common.clone();
             common.apply(edit)?;

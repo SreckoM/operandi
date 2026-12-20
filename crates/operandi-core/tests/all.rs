@@ -837,6 +837,8 @@ mod meshop_weight_ops;
 mod mid_tool_undo;
 #[path = "mode_availability.rs"]
 mod mode_availability;
+#[path = "motion_blur.rs"]
+mod motion_blur;
 #[path = "multi_active_meshes.rs"]
 mod multi_active_meshes;
 #[path = "multi_active_tools.rs"]

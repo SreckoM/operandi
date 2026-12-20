@@ -15,7 +15,7 @@ mesh's own tabs, click the mesh in **Items** again.
 
 | Tab | Holds |
 |---|---|
-| **Mesh** | The item's name, **Item Transform** (position, rotation, scale and shear, with **Reset** and **Freeze**) and **Subdivision**. |
+| **Mesh** | The item's name, **Item Transform** (position, rotation, scale and shear, with **Reset** and **Freeze**), **Subdivision** and **Render** (motion blur settings for this item, folded shut until you open it). |
 | **Surface** | Smoothing and other surface settings. |
 | **Display** | How the item draws in the 3D view. |
 | **Assembly** | Settings for the item's place in an assembly. |
@@ -60,9 +60,17 @@ button's name) shows in full in its tooltip.
 Select the render camera and open **Camera Effects**. Each section has its own **Enable** checkbox.
 
 - Under **Depth of Field**, turn on **Enable** to blur objects away from the **Focus Distance** in a Cycles render. A lower **F-Stop** gives a shallower depth of field.
+- Under **Motion Blur**, turn on **Enable** to blur anything that moves while the shutter is open in a Cycles render. **Shutter** is how long the shutter stays open, in frames (0.5 is half a frame). **Shutter Position** says whether the shutter opens at the frame (**Start on Frame**), closes at it (**End on Frame**) or is centred on it. **Rolling Shutter** set to **Top to Bottom** opens the image a row at a time, like a phone camera; **Rolling Shutter Duration** sets how much of the shutter time that sweep takes.
 - Under **Clipping Plane**, turn on **Enable** to show only geometry between **Clipping Distance** and **Far Clip**.
 
-You can use either effect on its own or both together. Press **F9** to render.
+You can use any of these effects on its own or together. Press **F9** to render.
+
+Motion blur works on final renders (**F9**), not in the live Preview. Each mesh item's **Mesh** tab has a **Render** section for it:
+
+- **Motion Blur Steps** (1 to 7): more steps follow curved or fast movement more closely, at the cost of a slower render. 1 suits straight movement.
+- **Deformation Blur**: also blurs changes in the mesh's shape (a bending arm, not just a moving item). Turn it off to blur only the item's movement.
+
+Lights don't blur yet, and an item that is displaced blurs its movement but not its change of shape.
 
 ## Common tasks
 

@@ -185,8 +185,8 @@ pub use render::ocio_config;
 #[allow(unused_imports)]
 pub use render::{
     backdrop, camera_light, camera_light_defaults, camera_props, environment,
-    light_path_expressions, locator, locator_shape, per_light_outputs, photometry, physical_sun,
-    post_effects, render_outputs, render_passes, render_settings,
+    light_path_expressions, locator, locator_shape, motion_blur, per_light_outputs, photometry,
+    physical_sun, post_effects, render_outputs, render_passes, render_settings,
 };
 mod tools;
 pub use tools::kit_tool;

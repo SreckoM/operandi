@@ -593,6 +593,8 @@ impl Operandi {
         if let Some(samples) = overrides.samples {
             settings.samples = samples;
         }
+        // CP-21..CP-28: the render camera's motion blur.
+        self.add_motion_blur(&mut meshes, &mut settings, overrides.camera)?;
         // Group D: Light Path Expressions' light groups, Shaded AA
         // Samples' pass, and the notes they leave for the status line.
         let output_context = operandi_cycles::OutputContext::of(&self.editor.scene, &settings);

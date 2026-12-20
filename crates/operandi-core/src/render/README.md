@@ -13,6 +13,8 @@ and the app's [`render/`](../../../operandi-app/src/render/README.md).
 - `camera_light.rs` (+ `camera_light_defaults.rs`, `camera_props.rs`):
   camera and light items, every default in one place, and camera
   Properties.
+- `motion_blur.rs` (+ `motion_blur_channels.rs`): camera motion blur
+  settings and each mesh item's motion steps; defaults cited from Cycles.
 - `environment.rs` (+ `environment_channels.rs`): what a ray sees when it
   misses everything.
 - `render_settings.rs`: the Render item at the top of the Shader Tree.

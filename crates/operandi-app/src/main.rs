@@ -233,9 +233,10 @@ use render::usd_render_tests;
 #[allow(unused_imports)]
 use render::{
     backdrop_ui, background_ui, bake_dialogs, camera_light_handles, camera_light_ui,
-    camera_props_ui, environment_preset_ui, environment_ui, exr_multilayer, light_tier2_ui,
-    light_tier3_ui, lpe_rows, pass_group_tree_ui, post_effects_ui, preview, preview_ui,
-    render_finish, render_item_ui, render_passes_ui, render_ui, storm_view,
+    camera_motion_ui, camera_props_ui, environment_preset_ui, environment_ui, exr_multilayer,
+    light_tier2_ui, light_tier3_ui, lpe_rows, pass_group_tree_ui, post_effects_ui, preview,
+    preview_ui, render_finish, render_item_ui, render_motion, render_passes_ui, render_ui,
+    storm_view,
 };
 #[cfg(test)]
 #[allow(unused_imports)]
