@@ -290,113 +290,7 @@ impl crate::Operandi {
         let partial = &mut self.lasso_partial;
         use crate::form::{Unit, rows};
         rows::section(ui, "Selection", false, |ui| {
-            let modes: Vec<_> = [Mode::Vertex, Mode::Edge, Mode::Polygon, Mode::Item]
-                .into_iter()
-                .map(|m| (m, mode_label(m)))
-                .collect();
-            rows::choice_d(
-                ui,
-                "Initial Selection Type",
-                &mut s.initial_mode,
-                &d.initial_mode,
-                &modes,
-                "The selection mode a new session starts in",
-            );
-            let rollovers: Vec<_> = Rollovers::ALL.iter().map(|&r| (r, r.label())).collect();
-            rows::choice_d(
-                ui,
-                "Selection Rollovers",
-                &mut s.rollovers,
-                &d.rollovers,
-                &rollovers,
-                "What the pointer pre-highlights before a click",
-            );
-            rows::check_d(
-                ui,
-                "Mouse Regions Trigger Selections",
-                &mut s.mouse_regions,
-                d.mouse_regions,
-                "Right-click a point, edge or polygon to switch to its mode",
-            );
-            rows::check_d(
-                ui,
-                "Pick Other Meshes in Component Modes",
-                &mut s.pick_other_meshes,
-                d.pick_other_meshes,
-                "In Vertex, Edge and Polygon modes, a click on another mesh makes it \
-                 active. Off: clicks pick only the active mesh, through other meshes",
-            );
-            rows::check_d(
-                ui,
-                "Selecting a Curve Opens Its Tool",
-                &mut s.curve_tool_on_select,
-                d.curve_tool_on_select,
-                "In Polygons mode, a click on a Curve, B-Spline or Bezier turns on that \
-                 tool with the curve's points ready to drag",
-            );
-            rows::number_d(
-                ui,
-                "OpenGL Point Size",
-                &mut s.point_size,
-                d.point_size,
-                Unit::Suffix(" px"),
-                POINT_SIZE_RANGE,
-                "How large points draw in the views",
-            );
-            rows::number_d(
-                ui,
-                "Selected Point Size",
-                &mut s.selected_point_scale,
-                d.selected_point_scale,
-                Unit::Suffix("×"),
-                SELECTED_SCALE_RANGE,
-                "How much larger selected points draw",
-            );
-            rows::number_d(
-                ui,
-                "Selection Hit Size",
-                &mut s.hit_size,
-                d.hit_size,
-                Unit::Suffix(" px"),
-                HIT_SIZE_RANGE,
-                "How near the pointer must be to pick a point or edge",
-            );
-            let polygon: Vec<_> = PolygonSelection::ALL
-                .iter()
-                .map(|&m| (m, m.label()))
-                .collect();
-            rows::choice_d(
-                ui,
-                "Polygon Selection",
-                &mut s.polygon_selection,
-                &d.polygon_selection,
-                &polygon,
-                "Which polygons the lasso takes",
-            );
-            rows::number_d(
-                ui,
-                "Point Selection Priority",
-                &mut s.point_priority,
-                d.point_priority,
-                Unit::Suffix(" px"),
-                POINT_PRIORITY_RANGE,
-                "Where points and edges are picked together, a point wins over an \
-                 edge up to this much nearer",
-            );
-            rows::check_d(
-                ui,
-                "Lasso: Ignore Shading Style",
-                &mut s.lasso_ignore_shading,
-                d.lasso_ignore_shading,
-                "The lasso picks the same elements whatever the view's shading",
-            );
-            rows::check_d(
-                ui,
-                "Lasso: Allow Partial Element Selection",
-                partial,
-                d.lasso_partial,
-                "The lasso takes edges and polygons it only partly covers",
-            );
+            selection_section(ui, s, &d, partial);
         });
         // UIC-105..107 sections, UIC-113 dropdown and number fields (no
         // long sliders; typed values commit as UIC-51), UIC-117 greyed.
@@ -571,6 +465,124 @@ pub(crate) struct BrushInUse {
 /// Display only: the selection itself never changes (UIC-243).
 pub(crate) fn brush_hides_selection(brush: BrushInUse) -> bool {
     brush.paint_tool && !brush.limited_by_selection && !brush.other_task
+}
+
+/// The "Selection" section of Preferences > Input > Selection (split out of
+/// `selection_page` to keep it under the function-size limit).
+fn selection_section(
+    ui: &mut egui::Ui,
+    s: &mut SelectionPreferences,
+    d: &SelectionPreferences,
+    partial: &mut bool,
+) {
+    use crate::form::{Unit, rows};
+    let modes: Vec<_> = [Mode::Vertex, Mode::Edge, Mode::Polygon, Mode::Item]
+        .into_iter()
+        .map(|m| (m, mode_label(m)))
+        .collect();
+    rows::choice_d(
+        ui,
+        "Initial Selection Type",
+        &mut s.initial_mode,
+        &d.initial_mode,
+        &modes,
+        "The selection mode a new session starts in",
+    );
+    let rollovers: Vec<_> = Rollovers::ALL.iter().map(|&r| (r, r.label())).collect();
+    rows::choice_d(
+        ui,
+        "Selection Rollovers",
+        &mut s.rollovers,
+        &d.rollovers,
+        &rollovers,
+        "What the pointer pre-highlights before a click",
+    );
+    rows::check_d(
+        ui,
+        "Mouse Regions Trigger Selections",
+        &mut s.mouse_regions,
+        d.mouse_regions,
+        "Right-click a point, edge or polygon to switch to its mode",
+    );
+    rows::check_d(
+        ui,
+        "Pick Other Meshes in Component Modes",
+        &mut s.pick_other_meshes,
+        d.pick_other_meshes,
+        "In Vertex, Edge and Polygon modes, a click on another mesh makes it \
+         active. Off: clicks pick only the active mesh, through other meshes",
+    );
+    rows::check_d(
+        ui,
+        "Selecting a Curve Opens Its Tool",
+        &mut s.curve_tool_on_select,
+        d.curve_tool_on_select,
+        "In Polygons mode, a click on a Curve, B-Spline or Bezier turns on that \
+         tool with the curve's points ready to drag",
+    );
+    rows::number_d(
+        ui,
+        "OpenGL Point Size",
+        &mut s.point_size,
+        d.point_size,
+        Unit::Suffix(" px"),
+        POINT_SIZE_RANGE,
+        "How large points draw in the views",
+    );
+    rows::number_d(
+        ui,
+        "Selected Point Size",
+        &mut s.selected_point_scale,
+        d.selected_point_scale,
+        Unit::Suffix("×"),
+        SELECTED_SCALE_RANGE,
+        "How much larger selected points draw",
+    );
+    rows::number_d(
+        ui,
+        "Selection Hit Size",
+        &mut s.hit_size,
+        d.hit_size,
+        Unit::Suffix(" px"),
+        HIT_SIZE_RANGE,
+        "How near the pointer must be to pick a point or edge",
+    );
+    let polygon: Vec<_> = PolygonSelection::ALL
+        .iter()
+        .map(|&m| (m, m.label()))
+        .collect();
+    rows::choice_d(
+        ui,
+        "Polygon Selection",
+        &mut s.polygon_selection,
+        &d.polygon_selection,
+        &polygon,
+        "Which polygons the lasso takes",
+    );
+    rows::number_d(
+        ui,
+        "Point Selection Priority",
+        &mut s.point_priority,
+        d.point_priority,
+        Unit::Suffix(" px"),
+        POINT_PRIORITY_RANGE,
+        "Where points and edges are picked together, a point wins over an \
+         edge up to this much nearer",
+    );
+    rows::check_d(
+        ui,
+        "Lasso: Ignore Shading Style",
+        &mut s.lasso_ignore_shading,
+        d.lasso_ignore_shading,
+        "The lasso picks the same elements whatever the view's shading",
+    );
+    rows::check_d(
+        ui,
+        "Lasso: Allow Partial Element Selection",
+        partial,
+        d.lasso_partial,
+        "The lasso takes edges and polygons it only partly covers",
+    );
 }
 
 #[cfg(test)]

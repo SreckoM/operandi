@@ -49,7 +49,6 @@
 222 crates/operandi-app/src/render/pass_group_tree_ui.rs pass_group_menu
 157 crates/operandi-app/src/render/render_ui.rs poll_render
 337 crates/operandi-app/src/render/render_ui.rs prepare_render
-184 crates/operandi-app/src/settings/selection_preferences.rs selection_page
 269 crates/operandi-app/src/slicing/path_slice_panel.rs primitive_slice_form
 192 crates/operandi-app/src/tools/live_fields.rs bevel_form
 216 crates/operandi-app/src/tools/live_fields.rs edge_bevel_form
