@@ -33,6 +33,7 @@ mod pointer_release;
 pub(crate) mod precision_handles;
 pub(crate) mod replica_boxes;
 mod select_click;
+mod select_through;
 pub(crate) mod shift_new_step;
 mod sketch_pen;
 mod stack_ghost;
@@ -85,6 +86,8 @@ pub(crate) mod press_placement;
 pub(crate) mod radial_align_handles;
 pub(crate) mod right_press_center;
 pub(crate) mod ring_depth;
+#[cfg(test)]
+mod select_through_tests;
 #[cfg(test)]
 mod selection_highlight_tests;
 #[cfg(test)]

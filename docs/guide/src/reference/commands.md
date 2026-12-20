@@ -408,7 +408,7 @@ Typing `help <command>` in the command line shows one command's help, and `comma
 | `Previous Loop` | Selects the previous loop. Undoable. | `Previous Loop` |
 | `Select Set name:text` | Selects a polygon set by name. Undoable. | `select set Front` |
 | `Select Symmetrical` | Selects the symmetrical elements. Undoable. | `Select Symmetrical` |
-| `Select Through` | Explains that Select Through is unavailable. Undoable. | `Select Through` |
+| `Select Through` | Toggles Select Through: with a transform tool on, a press on something unselected selects it and drags it. Needs the window. | `Select Through` |
 | `Selection Fill` | Explains Selection Fill (a Shift+Cmd click). Undoable. | `Selection Fill` |
 | `Shortest Path Mode` | Toggles Shortest Path Mode: Shift+click adds the element and the path to it. Needs the window. | `Shortest Path Mode` |
 | `Toggle Item Mode` | Switches between Items and the last Vertices, Edges or Polygons mode. Undoable. | `Toggle Item Mode` |

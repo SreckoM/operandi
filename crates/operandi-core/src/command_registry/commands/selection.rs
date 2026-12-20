@@ -28,8 +28,8 @@ pub(super) const COMMANDS: &[Entry] = &[
         .modo("select.symmetrical").undo(),
     action("Selection Fill", Selection, "Explains Selection Fill (a Shift+Cmd click).")
         .operandi().undo(),
-    action("Select Through", Selection, "Explains that Select Through is unavailable.")
-        .operandi().undo(),
+    action("Select Through", Selection, "Toggles Select Through: with a transform tool on, a press on something unselected selects it and drags it.")
+        .operandi().ui(),
     action("Next Loop", Selection, "Selects the next loop.")
         .modo("select.loop next").undo(),
     action("Previous Loop", Selection, "Selects the previous loop.")

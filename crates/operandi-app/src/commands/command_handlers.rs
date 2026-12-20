@@ -375,6 +375,10 @@ fn toggle_answers(r: &mut Commands) {
         CommandState::lit(a.selection_preferences.shortest_path_mode)
     })
     .unwrap_or_else(|e| panic!("{e}"));
+    r.answer("Select Through", |a, _| {
+        CommandState::lit(a.selection_preferences.select_through)
+    })
+    .unwrap_or_else(|e| panic!("{e}"));
     // Quick Align and Ground Align light while their mode is on.
     for name in ["Quick Align", "Ground Align"] {
         r.answer(name, |a, c| {
@@ -2008,11 +2012,7 @@ fn selection_phrases(r: &mut Commands) {
     on(r, &["add previous loop"], |a, _| {
         a.run(Command::Selection(SelectionOperation::AddPreviousLoop))
     });
-    on(r, &["select through"], |a, _| {
-        a.status =
-            "Select Through is unavailable. Middle-drag the lasso to include hidden components."
-                .into();
-    });
+    on(r, &["select through"], |a, _| a.toggle_select_through());
     on(r, &["close loop"], |a, _| {
         a.run(Command::Selection(SelectionOperation::CloseLoop))
     });

@@ -64,7 +64,7 @@ and the archived reports it links to; they already describe the exact setup.
 
 | Gap | Kind | Questions |
 |---|---|---|
-| Select Through and Previous/Next Loop are not available (the measured Previous/Next cases don't give a consistent rule yet). | Missing | SQ-009, SEL-LP-02..04 |
+| Previous/Next Loop are not available (the measured Previous/Next cases don't give a consistent rule yet). | Missing | SQ-009, SEL-LP-02..04 |
 | Fill refuses areas that reach an open border or don't split the mesh. | Basic limit | SEL-Q-M2 |
 | Selecting a row by clicking a second polygon (vs Fill on Shift+Cmd click). | Missing | SEL-Q-M4 |
 | Select Between now follows the measured behaviour (2026-11-02): one route on a tie, points supported, last pair of 3+ picks. Rectangle order and the tie rule's basis are inferred. | Provisional | SEL-Q-B1, SEL-Q-B2 |
