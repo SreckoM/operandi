@@ -189,7 +189,7 @@ them from a script.
 | Directional, point, spot, area and cylinder lights | Yes, with the same strength units as Cycles. On Linux directional lights cast shadows; on the Mac no light does (see below). |
 | Normal maps | Yes, including those of imported USD materials. |
 | Photometric lights | Lit as point lights; Storm doesn't read the IES profile. |
-| The Environment | Its colours and gradients light the scene and show behind it; a lat-long picture is used as it is. |
+| The Environment | Its colours and gradients light the scene and show behind it; a lat-long picture is used as it is. In the 3D view it shows behind Storm's surfaces only when the view's **Background** is **Environment** (the **Lux** preset sets it); otherwise the view's own background shows there. |
 | Cameras | Perspective and orthographic, with film shift and clipping. |
 
 When something can't be carried over, the Render window lists it in the

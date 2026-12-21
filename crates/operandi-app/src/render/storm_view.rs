@@ -536,6 +536,18 @@ impl Operandi {
         {
             v.last_activity = now;
             v.poses.picture_came(frame.scene_seq);
+            // Storm draws the scene's environment as its sky. It shows only
+            // when the view's Background is Environment (Lux sets it, Quick
+            // doesn't); otherwise the view's own background shows behind
+            // Storm's surfaces, as in every other style (Jason 2026-12-21).
+            let display = if view == self.active_view {
+                Some(&self.display)
+            } else {
+                self.displays.get(&view)
+            };
+            let own_sky = display.is_some_and(|d| {
+                d.settings.drawing.background == crate::view_display::Background::Environment
+            });
             v.picture = Some(ViewportPicture {
                 key: frame.sequence,
                 pixel_size: 1,
@@ -546,6 +558,7 @@ impl Operandi {
                 depth: Some(Arc::new(frame.depth)),
                 perspective: v.perspective,
                 near_or_range: v.near_or_range,
+                own_sky,
             });
         }
         // Pictures come in on their own: keep looking while the helper

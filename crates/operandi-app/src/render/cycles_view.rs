@@ -270,6 +270,7 @@ impl CyclesView {
                 depth: None,
                 perspective: true,
                 near_or_range: 0.,
+                own_sky: true,
             },
             note: None,
         }
@@ -470,6 +471,7 @@ impl CyclesView {
                 depth: None,
                 perspective: true,
                 near_or_range: 0.,
+                own_sky: true,
             });
         }
         self.picture.clone()
@@ -1539,6 +1541,7 @@ mod tests {
                 depth: Some(Arc::new(depth)),
                 perspective: false,
                 near_or_range: 100.,
+                own_sky: true,
             });
             // At this pose and full size: Operandi's overlays draw with it
             // (otherwise the view shows only the picture).
@@ -1556,6 +1559,63 @@ mod tests {
             storm_shows(EMPTY, f32::INFINITY, 2),
             EMPTY,
             "the backdrop shows over the background"
+        );
+    }
+
+    /// Jason 2026-12-21: with no environment in the scene, Storm's empty
+    /// background no longer paints a sky of its own over the view: the
+    /// view's own background shows there. With an environment, Storm's sky
+    /// stays.
+    #[test]
+    fn storm_without_an_environment_shows_the_view_background() {
+        let Some(gpu) = crate::performance_tests::headless_gpu() else {
+            eprintln!("Skipped Storm background readback: no graphics adapter");
+            return;
+        };
+        let ctx = egui::Context::default();
+        crate::theme::install(&ctx);
+        let mut app = Operandi::empty();
+        app.viewport_gpu = Some(crate::gpu::ViewportGpu::new(gpu));
+        app.camera.pitch = 1.3;
+        app.camera.distance = 6.;
+        app.display.settings.drawing.grid = false;
+        app.display.settings.drawing.grid_axes = false;
+        let size = vec2(800., 600.);
+        enable_test_view(&mut app);
+        draw(&mut app, &ctx, size, vec![]);
+        let view = app.active_view;
+        let ([w, h], plain) = app.viewport_gpu.as_ref().unwrap().read_view(view).unwrap();
+        let centre = |bytes: &[u8]| bytes.as_chunks::<4>().0[((h / 2) * w + w / 2) as usize];
+        const SKY: [u8; 4] = [200, 210, 220, 255];
+        let mut storm_shows = |own_sky: bool, key: u64| {
+            let pixels = (w * h) as usize;
+            let cycles = app.storm_views.cycles.as_mut().unwrap();
+            cycles.picture = Some(ViewportPicture {
+                key,
+                pixel_size: 1,
+                hide_overlays: false,
+                width: w,
+                height: h,
+                rgba: Arc::new(SKY.repeat(pixels)),
+                depth: Some(Arc::new(f32::INFINITY.to_le_bytes().repeat(pixels))),
+                perspective: false,
+                near_or_range: 100.,
+                own_sky,
+            });
+            cycles.picture_current = true;
+            draw(&mut app, &ctx, size, vec![]);
+            let (_, bytes) = app.viewport_gpu.as_ref().unwrap().read_view(view).unwrap();
+            centre(&bytes)
+        };
+        assert_eq!(
+            storm_shows(true, 1),
+            SKY,
+            "with an environment, Storm's sky"
+        );
+        assert_eq!(
+            storm_shows(false, 2),
+            centre(&plain),
+            "without one, the view's own background"
         );
     }
 }

@@ -33,6 +33,11 @@ pub struct ViewportPicture {
     /// (perspective) or depth range (orthographic), as `camera_uniform`.
     pub perspective: bool,
     pub near_or_range: f32,
+    /// Keep the picture's own background (the scene's environment as its
+    /// sky; the view's Background is Environment). Off: where it drew
+    /// nothing, the view's own background shows, as in every other display
+    /// style (Jason 2026-12-21).
+    pub own_sky: bool,
 }
 
 const SHADER: &str = r#"
@@ -63,6 +68,8 @@ struct Frag { @location(0) colour: vec4<f32>, @builtin(frag_depth) depth: f32 };
   let c = textureLoad(colour_tex, texel, 0);
   let z = textureLoad(depth_tex, texel, 0).r;
   var d = 1.0;
+  // Nothing drawn here and no sky of its own: the view's background shows.
+  if (z >= 1e30 && p.mode.w < 0.5) { discard; }
   if (z < 1e30) {
     if (p.mode.x > 0.5) {
       d = 1.0 - p.mode.y / max(z, p.mode.y);
@@ -305,7 +312,7 @@ impl Renderer {
             if frame.perspective { 1f32 } else { 0. },
             frame.near_or_range.max(1e-9),
             frame.pixel_size as f32,
-            0.,
+            if frame.own_sky { 1. } else { 0. },
         ]
         .iter()
         .flat_map(|f| f.to_le_bytes())
