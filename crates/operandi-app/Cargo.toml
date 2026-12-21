@@ -49,7 +49,7 @@ half = "=2.7.1"
 # Viewport colour management (gpu/view_colour.rs): a pure-Rust OpenColorIO.
 ocio = "=0.3.1"
 # Labels on the icon studio's contact sheet; already locked through egui.
-ab_glyph = "=0.2.32"
+ab_glyph = "=0.2.33"
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "exr", "tiff", "hdr", "bmp", "tga"] }
 # OpenEXR multilayer render saves (Cryptomatte); the version `image` uses.
 exr = { version = "=1.74.3", default-features = false }

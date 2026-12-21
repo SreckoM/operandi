@@ -15,7 +15,7 @@ operandi-core = { path = "../operandi-core" }
 operandi-cycles = { path = "../operandi-cycles" }
 glam.workspace = true
 tiny-skia = { version = "=0.12.0", default-features = false, features = ["std"] }
-ab_glyph = "=0.2.32"
+ab_glyph = "=0.2.33"
 image = { version = "=0.25.10", default-features = false, features = ["png"] }
 # Egui's own UI font (Ubuntu Light) for the contact sheet's labels.
 epaint_default_fonts = "=0.33.3"
